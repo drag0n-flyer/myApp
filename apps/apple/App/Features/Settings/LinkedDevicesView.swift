@@ -4,43 +4,80 @@ import SwiftUI
 struct LinkedDevicesView: View {
     @Bindable var model: AppModel
     @State private var showingScanner = false
+    @State private var deviceToRemove: DeviceInfo?
 
     var body: some View {
         List {
             Section {
                 ForEach(model.linkedDevices) { device in
                     HStack(spacing: 12) {
-                        Image(systemName: device.platform.symbolName).font(.title2).frame(width: 34)
+                        Image(systemName: device.platform.symbolName)
+                            .font(.title2)
+                            .foregroundStyle(AppColor.onAccentContainer)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(AppColor.accentContainer))
                             .accessibilityLabel(device.platform.displayName)
-                        VStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(device.name)
                             if device.isThisDevice {
-                                Text("Active now").font(.caption).foregroundStyle(.secondary)
+                                Text("This device · Active now").font(.caption).foregroundStyle(AppColor.textSecondary)
                             } else {
-                                Text(device.lastActive, style: .relative).font(.caption).foregroundStyle(.secondary)
+                                Text(device.lastActive, style: .relative).font(.caption).foregroundStyle(AppColor.textSecondary)
                             }
                         }
+                        Spacer(minLength: 8)
+                        if !device.isThisDevice {
+                            Button("Remove", systemImage: "trash", role: .destructive) { deviceToRemove = device }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                                .foregroundStyle(AppColor.danger)
+                                .accessibilityLabel(Text("Remove \(device.name)"))
+                                .accessibilityIdentifier("devices.remove.\(device.id)")
+                        }
                     }
-                    .deleteDisabled(device.isThisDevice)
+                    .accessibilityElement(children: .contain)
+                    #if os(iOS)
+                    .swipeActions {
+                        if !device.isThisDevice {
+                            Button("Remove", role: .destructive) { deviceToRemove = device }
+                        }
+                    }
+                    #endif
                 }
-                .onDelete { offsets in
-                    let ids = offsets.map { model.linkedDevices[$0].id }
-                    Task { for id in ids { await model.removeDevice(id: id) } }
-                }
+            } header: {
+                Text("Devices that can read your messages")
             } footer: {
-                Text("Swipe to remove a device you no longer use.")
+                #if os(iOS)
+                Text("Remove a device you no longer use. It stops receiving new messages straight away.")
+                #else
+                Text("Remove a device you no longer use. To add one, open \(AppBrand.name) on the new device, choose \"I already have an account\" and scan its code with your iPhone.")
+                #endif
             }
             #if os(iOS)
             Section {
                 Button("Link a device", systemImage: "qrcode.viewfinder") { showingScanner = true }
                     .accessibilityIdentifier("devices.link")
+            } footer: {
+                Text("On the new device, choose \"I already have an account\", then scan the code it shows.")
             }
             #endif
         }
         .navigationTitle("Linked devices")
         .task { await model.refreshDevices() }
+        .refreshable { await model.refreshDevices() }
         .sheet(isPresented: $showingScanner) {
             ScanLinkCodeView(model: model)
+        }
+        .confirmationDialog(
+            Text("Remove \(deviceToRemove?.name ?? "")?"),
+            isPresented: Binding(get: { deviceToRemove != nil }, set: { if !$0 { deviceToRemove = nil } }),
+            titleVisibility: .visible,
+            presenting: deviceToRemove
+        ) { device in
+            Button("Remove", role: .destructive) { Task { await model.removeDevice(id: device.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This device will sign out and stop receiving your messages.")
         }
     }
 }

@@ -91,6 +91,7 @@ private struct OnboardingActions<Primary: View, Secondary: View>: View {
             Spacer()
             primary
                 .buttonStyle(.borderedProminent)
+                .tint(AppColor.accent)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
         }
@@ -103,6 +104,8 @@ private struct OnboardingActions<Primary: View, Secondary: View>: View {
             // Flexible sizing stretches the button itself; a frame alone would only widen its hit area.
             primary
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 14))
+                .tint(AppColor.accent)
                 .controlSize(.large)
                 .flexibleButtonWidth()
             secondary.controlSize(.large)
@@ -144,6 +147,7 @@ struct OnboardingPage<Content: View, Primary: View, Secondary: View>: View {
             .frame(maxWidth: onboardingColumnWidth)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             OnboardingActions(primary: { primary }, secondary: { secondary })
         }
@@ -190,6 +194,7 @@ struct OnboardingFormPage<Content: View, Primary: View, Secondary: View>: View {
         .formStyle(.grouped)
         .frame(maxWidth: onboardingColumnWidth)
         .frame(maxWidth: .infinity)
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             OnboardingActions(primary: { primary }, secondary: { secondary })
         }

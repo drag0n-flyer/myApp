@@ -411,6 +411,17 @@
         }
       }
     },
+    "About" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        }
+      }
+    },
     "Accept" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -521,6 +532,17 @@
         }
       }
     },
+    "Appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        }
+      }
+    },
     "Approve" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -627,6 +649,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Call info"
+          }
+        }
+      }
+    },
+    "Calls & Audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls & Audio"
           }
         }
       }
@@ -748,6 +781,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chat"
+          }
+        }
+      }
+    },
+    "Chat folders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat folders"
           }
         }
       }
@@ -1236,6 +1280,17 @@
         }
       }
     },
+    "Devices that can read your messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices that can read your messages"
+          }
+        }
+      }
+    },
     "Direct" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1522,6 +1577,17 @@
         }
       }
     },
+    "Help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
+          }
+        }
+      }
+    },
     "Hold to record, release to send" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1529,6 +1595,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hold to record, release to send"
+          }
+        }
+      }
+    },
+    "How alerts work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How alerts work"
           }
         }
       }
@@ -1738,6 +1815,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Link this device?"
+          }
+        }
+      }
+    },
+    "Linked devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked devices"
           }
         }
       }
@@ -2039,6 +2127,17 @@
         }
       }
     },
+    "New messages and calls reach you when %@ is closed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New messages and calls reach you when %@ is closed."
+          }
+        }
+      }
+    },
     "New messages disappear from this chat after the time you choose. People can still copy or photograph them." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2259,6 +2358,17 @@
         }
       }
     },
+    "Notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
     "Off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2277,6 +2387,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "On the new device, choose \"I already have an account\", then scan the code it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the new device, choose \"I already have an account\", then scan the code it shows."
           }
         }
       }
@@ -2321,6 +2442,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open"
+          }
+        }
+      }
+    },
+    "Open notification settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open notification settings"
           }
         }
       }
@@ -2457,6 +2589,17 @@
         }
       }
     },
+    "Privacy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        }
+      }
+    },
     "Question" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2512,6 +2655,61 @@
         }
       }
     },
+    "Remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@?"
+          }
+        }
+      }
+    },
+    "Remove a device you no longer use. It stops receiving new messages straight away." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove a device you no longer use. It stops receiving new messages straight away."
+          }
+        }
+      }
+    },
+    "Remove a device you no longer use. To add one, open %@ on the new device, choose \"I already have an account\" and scan its code with your iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove a device you no longer use. To add one, open %@ on the new device, choose \"I already have an account\" and scan its code with your iPhone."
+          }
+        }
+      }
+    },
     "Remove option" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2552,6 +2750,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select one or more"
+          }
+        }
+      }
+    },
+    "Server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
+    },
+    "Settings → Storage and data → Limit on mobile data. You can also tap Data during a call." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings → Storage and data → Limit on mobile data. You can also tap Data during a call."
+          }
+        }
+      }
+    },
+    "Sounds, banners, badges and previews are set in the system settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds, banners, badges and previews are set in the system settings."
+          }
+        }
+      }
+    },
+    "Storage and data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage and data"
+          }
+        }
+      }
+    },
+    "Tap to edit your profile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to edit your profile"
+          }
+        }
+      }
+    },
+    "This device will sign out and stop receiving your messages." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device will sign out and stop receiving your messages."
+          }
+        }
+      }
+    },
+    "This device · Active now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device · Active now"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
           }
         }
       }

@@ -6,75 +6,93 @@ import UIKit
 import AppKit
 #endif
 
-#if os(iOS)
-/// The Settings tab.
-struct SettingsView: View {
+/// Every page the Settings root can open. The same list drives the iPhone navigation stack and the Mac
+/// list/detail arrangement.
+enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
+    case profile, privacy, devices, server, folders, appearance, notifications, data, calls, help, licenses
+
+    var id: String { rawValue }
+}
+
+/// The settings root: profile card, then grouped rows with coloured icons. On iPhone each row is a
+/// `NavigationLink(value:)` (add `.navigationDestination(for: SettingsPage.self)` above it); on the Mac
+/// the rows set `selection`, so the host shows `SettingsPageView` in its detail area.
+struct SettingsRootList: View {
     @Bindable var model: AppModel
+    @Binding var selection: SettingsPage?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    NavigationLink { ProfileView(model: model) } label: {
-                        HStack(spacing: 12) {
-                            Avatar(name: model.me.displayName, colorKey: model.me.id, size: 56)
-                            VStack(alignment: .leading) {
-                                Text(model.me.displayName).font(.title3.weight(.semibold))
-                                Text("@\(model.me.username)").foregroundStyle(.secondary)
-                            }
-                        }
+        #if os(iOS)
+        List { rows }
+        #else
+        List(selection: $selection) { rows }
+        #endif
+    }
+
+    @ViewBuilder private var rows: some View {
+        Section {
+            link(.profile) {
+                HStack(spacing: 14) {
+                    Avatar(name: model.me.displayName, colorKey: model.me.id, size: 60)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.me.displayName).font(.title3.weight(.semibold)).lineLimit(1)
+                        Text("@\(model.me.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(1)
+                        Text("Tap to edit your profile").font(.caption).foregroundStyle(AppColor.textSecondary)
                     }
-                    .accessibilityIdentifier("settings.profile")
                 }
-                Section {
-                    NavigationLink { ServerInfoView(model: model) } label: {
-                        row("Server", "house.fill", .indigo) {
-                            Label { Text(model.server.host) } icon: {
-                                Circle().fill(model.connectionStatus.dotColor).frame(width: 7, height: 7)
-                            }
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+            }
+            .accessibilityIdentifier("settings.profile")
+        }
+        Section {
+            link(.privacy) { row("Privacy", "lock.fill", .blue) }
+                .accessibilityIdentifier("settings.privacy")
+            link(.devices) { row("Linked devices", "laptopcomputer.and.iphone", .green, value: "\(model.linkedDevices.count)") }
+                .accessibilityIdentifier("settings.devices")
+            link(.server) {
+                row("Server", "server.rack", .indigo) {
+                    HStack(spacing: 6) {
+                        Circle().fill(model.connectionStatus.dotColor).frame(width: 7, height: 7).accessibilityHidden(true)
+                        Text(model.server.host).lineLimit(1)
                     }
-                    .accessibilityIdentifier("settings.server")
-                    NavigationLink { LinkedDevicesView(model: model) } label: {
-                        row("Linked devices", "laptopcomputer.and.iphone", .gray, value: "\(model.linkedDevices.count)")
-                    }
-                    .accessibilityIdentifier("settings.devices")
-                }
-                Section {
-                    NavigationLink { PrivacyView(model: model) } label: { row("Privacy", "lock.fill", .blue) }
-                        .accessibilityIdentifier("settings.privacy")
-                    NavigationLink { DataStorageView(model: model) } label: {
-                        row("Data & Storage", "circle.lefthalf.filled", .green, value: model.stripLabel)
-                    }
-                    .accessibilityIdentifier("settings.data")
-                    Button { openNotificationSettings() } label: {
-                        row("Notification settings", "bell.badge.fill", .red) {
-                            Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary).accessibilityHidden(true)
-                        }
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityIdentifier("settings.notifications")
-                    NavigationLink { ChatFoldersView(model: model) } label: { row("Chat folders", "folder.fill", .orange) }
-                    NavigationLink { CallsAudioView(model: model) } label: { row("Calls & Audio", "waveform", .teal) }
-                    NavigationLink { AppearanceView() } label: { row("Appearance", "paintbrush.fill", .purple) }
-                }
-                Section {
-                    NavigationLink { HelpView() } label: { row("Help", "questionmark.circle.fill", .gray) }
-                }
-                Section {
-                    NavigationLink { LicensesView() } label: { row("Open-source licenses", "doc.text.fill", .gray) }
-                        .accessibilityIdentifier("settings.licenses")
+                    .font(.subheadline).foregroundStyle(AppColor.textSecondary)
                 }
             }
-            .navigationTitle("Settings")
+            .accessibilityIdentifier("settings.server")
+        }
+        Section {
+            link(.folders) { row("Chat folders", "folder.fill", .orange) }
+                .accessibilityIdentifier("settings.folders")
+            link(.appearance) { row("Appearance", "paintbrush.fill", .purple) }
+                .accessibilityIdentifier("settings.appearance")
+            link(.notifications) { row("Notifications", "bell.badge.fill", .red) }
+                .accessibilityIdentifier("settings.notifications")
+        }
+        Section {
+            link(.data) { row("Storage and data", "internaldrive.fill", .teal, value: model.stripLabel) }
+                .accessibilityIdentifier("settings.data")
+            link(.calls) { row("Calls & Audio", "waveform", .pink) }
+                .accessibilityIdentifier("settings.calls")
+        }
+        Section {
+            link(.help) { row("Help", "questionmark.circle.fill", .blue) }
+                .accessibilityIdentifier("settings.help")
+            link(.licenses) { row("Open-source licenses", "doc.text.fill", .gray) }
+                .accessibilityIdentifier("settings.licenses")
         }
     }
 
-    private func row(_ title: LocalizedStringKey, _ symbol: String, _ color: Color, value: String? = nil) -> some View {
-        row(title, symbol, color) {
-            if let value { Text(value).foregroundStyle(.secondary) }
-        }
+    @ViewBuilder private func link<Content: View>(_ page: SettingsPage, @ViewBuilder label: () -> Content) -> some View {
+        #if os(iOS)
+        NavigationLink(value: page) { label() }
+        #else
+        label().tag(page)
+        #endif
+    }
+
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ color: Color, value: String) -> some View {
+        row(title, symbol, color) { Text(value).foregroundStyle(AppColor.textSecondary) }
     }
 
     private func row<Trailing: View>(_ title: LocalizedStringKey, _ symbol: String, _ color: Color,
@@ -87,31 +105,76 @@ struct SettingsView: View {
                 .background(RoundedRectangle(cornerRadius: 7).fill(color))
                 .accessibilityHidden(true)
             Text(title)
-            Spacer()
+            Spacer(minLength: 8)
             trailing()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ color: Color) -> some View {
+        row(title, symbol, color) { EmptyView() }
+    }
+}
+
+/// The page a Settings row opens.
+struct SettingsPageView: View {
+    @Bindable var model: AppModel
+    let page: SettingsPage
+
+    var body: some View {
+        switch page {
+        case .profile: ProfileView(model: model)
+        case .privacy: PrivacyView(model: model)
+        case .devices: LinkedDevicesView(model: model)
+        case .server: ServerInfoView(model: model)
+        case .folders: ChatFoldersView(model: model)
+        case .appearance: AppearanceView()
+        case .notifications: NotificationSettingsForm()
+        case .data: DataStorageView(model: model)
+        case .calls: CallsAudioView(model: model)
+        case .help: HelpView(model: model)
+        case .licenses: LicensesView()
+        }
+    }
+}
+
+#if os(iOS)
+/// The Settings tab.
+struct SettingsView: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        NavigationStack {
+            SettingsRootList(model: model, selection: .constant(nil))
+                .navigationTitle("Settings")
+                .navigationDestination(for: SettingsPage.self) { SettingsPageView(model: model, page: $0) }
+                .task { await model.refreshDevices() }
         }
     }
 }
 #endif
 
-/// Settings window on the Mac.
+#if os(macOS)
+/// Settings window on the Mac (⌘,): the root list on the leading side, the chosen page beside it.
 struct MacSettingsView: View {
     @Bindable var model: AppModel
+    @State private var selection: SettingsPage? = .profile
 
     var body: some View {
-        TabView {
-            DataStorageView(model: model).tabItem { Label("Data & Storage", systemImage: "circle.lefthalf.filled") }
-            NotificationSettingsForm().tabItem { Label("Notifications", systemImage: "bell") }
-            PrivacyView(model: model).tabItem { Label("Privacy", systemImage: "lock") }
-            CallsAudioView(model: model).tabItem { Label("Calls & Audio", systemImage: "waveform") }
-            ChatFoldersView(model: model).tabItem { Label("Chat folders", systemImage: "folder") }
-            LinkedDevicesView(model: model).tabItem { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
-            ProfileView(model: model).tabItem { Label("Account", systemImage: "person.crop.circle") }
-            NavigationStack { LicensesView() }.tabItem { Label("Licenses", systemImage: "doc.text") }
+        NavigationSplitView {
+            SettingsRootList(model: model, selection: $selection)
+                .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 280)
+        } detail: {
+            NavigationStack {
+                SettingsPageView(model: model, page: selection ?? .profile)
+            }
+            .id(selection)
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 780, height: 540)
+        .task { await model.refreshDevices() }
     }
 }
+#endif
 
 /// Name, username, and account deletion (App Store Guideline 5.1.1(v)).
 struct ProfileView: View {
@@ -243,12 +306,21 @@ func openNotificationSettings() {
     #endif
 }
 
-/// The Mac settings tab for notifications: one button to System Settings.
+/// Notifications: how they work and a button to the system page that holds the switches.
 struct NotificationSettingsForm: View {
     var body: some View {
         Form {
-            Button("Notification settings") { openNotificationSettings() }
-                .accessibilityIdentifier("settings.notifications")
+            Section {
+                Label("New messages and calls reach you when \(AppBrand.name) is closed.", systemImage: "bell.badge")
+            } header: {
+                Text("How alerts work")
+            }
+            Section {
+                Button("Open notification settings", systemImage: "gearshape") { openNotificationSettings() }
+                    .accessibilityIdentifier("notifications.open")
+            } footer: {
+                Text("Sounds, banners, badges and previews are set in the system settings.")
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Notifications")
@@ -264,7 +336,7 @@ extension ConnectionStatus {
         }
     }
 
-    var dotColor: Color { self == .connected ? .green : .gray }
+    var dotColor: Color { self == .connected ? AppColor.accent : .gray }
 }
 
 enum AppearanceChoice: String, CaseIterable {
@@ -303,16 +375,29 @@ struct AppearanceView: View {
 }
 
 struct HelpView: View {
+    let model: AppModel
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "0"
+        let build = info?["CFBundleVersion"] as? String ?? "0"
+        return "\(short) (\(build))"
+    }
+
     var body: some View {
         Form {
             Section("Calls use too much data?") {
-                Text("Settings → Data & Storage → Limit on mobile data. You can also tap Data during a call.")
+                Text("Settings → Storage and data → Limit on mobile data. You can also tap Data during a call.")
             }
             Section("Can't hear the other person clearly?") {
                 Text("Turn on Voice Isolation in Settings → Calls & Audio.")
             }
             Section("Lost your phone?") {
                 Text("Sign in again with your passkey or your email. A new device starts with empty history unless you link it from a device that still has your messages.")
+            }
+            Section("About") {
+                LabeledContent("Version", value: version)
+                LabeledContent("Server", value: model.server.host)
             }
         }
         .formStyle(.grouped)
