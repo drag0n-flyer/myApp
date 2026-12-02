@@ -33,11 +33,11 @@ class MainTabsTest {
     private fun label(tab: MainTab) = context.getString(tab.label)
 
     @Test
-    fun tabsInTelegramOrder() {
+    fun tabsInBriefOrder() {
         launch()
         val tabs = rule.onAllNodes(isTab).fetchSemanticsNodes()
         val names = tabs.map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }
-        assertEquals(listOf("Contacts", "Calls", "Chats", "Settings"), names)
+        assertEquals(listOf("Chats", "Calls", "Contacts", "Settings"), names)
         rule.onNode(isTab and hasText("Chats")).assertIsSelected()
     }
 
@@ -63,7 +63,7 @@ class MainTabsTest {
         rule.setContent { AppTheme { MainTabs(rail = true, detail = { androidx.compose.material3.Text("Detail pane") }) } }
         val names = rule.onAllNodes(isRail).fetchSemanticsNodes()
             .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }
-        assertEquals(listOf("Contacts", "Calls", "Chats", "Settings"), names)
+        assertEquals(listOf("Chats", "Calls", "Contacts", "Settings"), names)
         rule.onNode(isRail and hasText("Chats")).assertIsSelected()
         rule.onNode(hasText("Detail pane")).assertExists()
         rule.onNode(isRail and hasText("Settings")).performClick()

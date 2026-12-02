@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
@@ -33,7 +34,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -62,16 +62,15 @@ fun ChatListScreen(
     selectedChatId: String? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val snackbar = remember { SnackbarHostState() }
     val actions = rememberChatRowActions(viewModel, snackbar)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.tab_chats)) },
+                title = { Text(stringResource(R.string.tab_chats), fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = onSearch) {
                         Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_action))
@@ -89,23 +88,26 @@ fun ChatListScreen(
                         }
                     }
                 },
-                scrollBehavior = scroll,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onNewChat) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.new_chat))
+            FloatingActionButton(onClick = onNewChat, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                Icon(painterResource(R.drawable.ic_chats), contentDescription = stringResource(R.string.new_chat))
             }
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            FolderChips(state.folders, state.selectedFolderId, viewModel::select)
-            StatusStrip(state.serverHost, state.modeKey, state.status, Modifier.padding(top = 8.dp))
+            ConnectionBanner(state.status)
+            FolderChips(state.folders, state.selectedFolderId, viewModel::select, Modifier.padding(vertical = 4.dp))
             if (state.rows.isEmpty() && state.requestCount == 0 && state.archivedRows.isEmpty()) {
                 Column(Modifier.weight(1f).fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(stringResource(R.string.chat_list_empty), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onNewChat, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.new_chat)) }
+                    Icon(painterResource(R.drawable.ic_chats), contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(R.string.chat_list_empty), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Button(onClick = onNewChat, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.chat_list_start)) }
                 }
                 return@Column
             }

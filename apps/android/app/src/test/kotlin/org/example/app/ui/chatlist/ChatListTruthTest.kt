@@ -47,32 +47,32 @@ class ChatListTruthTest {
     private fun empty() = SampleChatStore(SampleData.make(Instant.now()).let { it.copy(chats = emptyList()) })
 
     @Test
-    fun stripShowsTheHostWhenConnected() {
+    fun noServerAddressWhenConnected() {
         launch(full())
-        rule.onNodeWithText("home.example.org").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Connected to home.example.org").assertIsDisplayed()
+        rule.onNodeWithText("home.example.org").assertDoesNotExist()
+        rule.onNodeWithText("No connection").assertDoesNotExist()
     }
 
     @Test
-    fun stripFollowsTheConnection() {
+    fun bannerFollowsTheConnection() {
         launch(full())
         status.value = ConnectionStatus.Connecting
         rule.waitForIdle()
         rule.onNodeWithText("Connecting…").assertIsDisplayed()
-        rule.onNodeWithText("home.example.org").assertDoesNotExist()
         status.value = ConnectionStatus.Offline
         rule.waitForIdle()
         rule.onNodeWithText("No connection").assertIsDisplayed()
         status.value = ConnectionStatus.Connected
         rule.waitForIdle()
-        rule.onNodeWithText("home.example.org").assertIsDisplayed()
+        rule.onNodeWithText("No connection").assertDoesNotExist()
+        rule.onNodeWithText("Connecting…").assertDoesNotExist()
     }
 
     @Test
     fun emptyListHasANewChatButton() {
         launch(empty())
         rule.onNodeWithText("No chats yet").assertIsDisplayed()
-        rule.onNodeWithText("New chat").performClick()
+        rule.onNodeWithText("Start a chat").performClick()
         assertEquals(1, newChats)
     }
 

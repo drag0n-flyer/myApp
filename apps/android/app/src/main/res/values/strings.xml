@@ -75,6 +75,7 @@
     <!-- Chat list -->
     <string name="folder_all">All</string>
     <string name="folder_unread">Unread</string>
+    <string name="folder_groups">Groups</string>
     <string name="folder_unread_count">Unread %1$d</string>
     <string name="requests_row">Message requests · %1$d</string>
     <string name="new_chat">New chat</string>
@@ -83,6 +84,7 @@
     <string name="mark_all_read">Mark all as read</string>
     <string name="unread_badge">%1$d unread</string>
     <string name="chat_list_empty">No chats yet</string>
+    <string name="chat_list_start">Start a chat</string>
     <string name="status_connecting">Connecting…</string>
     <string name="status_offline">No connection</string>
     <string name="status_connected_to">Connected to %1$s</string>
