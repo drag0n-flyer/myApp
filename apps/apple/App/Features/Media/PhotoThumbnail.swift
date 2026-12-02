@@ -68,7 +68,6 @@ struct PhotoThumbnail: View {
             }
         }
         .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Photo"))
         .accessibilityAddTraits(.isImage)

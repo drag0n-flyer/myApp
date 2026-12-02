@@ -57,7 +57,7 @@ struct VideoThumbnail: View {
                 .accessibilityHidden(true)
         }
         .frame(width: width, height: height)
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .bottomLeading) {
             if let duration = info?.duration, duration > 0 {
                 Text(Message.clockText(duration))
                     .font(.caption.monospacedDigit().weight(.semibold))
@@ -68,7 +68,6 @@ struct VideoThumbnail: View {
                     .padding(6)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Play video"))
         .accessibilityValue(Text(info.map { Message.clockText($0.duration) } ?? ""))

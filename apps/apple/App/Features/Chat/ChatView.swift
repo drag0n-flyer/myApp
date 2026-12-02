@@ -79,6 +79,13 @@ struct ChatView: View {
     @FocusState private var searchFocused: Bool
 
     private var chat: Chat? { model.chat(id: chatID) }
+
+    /// Typing, online or last seen; a group shows how many members it has when nobody is typing.
+    private var headerSubtitle: String? {
+        if let status = model.headerStatus(chatID: chatID) { return status }
+        guard ChatID.isGroup(chatID), let info = model.groupInfo(chatID: chatID) else { return nil }
+        return String(localized: "\(info.members.count) members")
+    }
     private var contact: Contact? { chat.flatMap { model.contact(id: $0.contactID) } }
 
     var body: some View {
@@ -117,18 +124,28 @@ struct ChatView: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ChatHeaderView(name: chat.map { model.chatName($0) } ?? "", colorKey: contact?.id ?? (ChatID.isGroup(chatID) ? chatID : nil), status: model.headerStatus(chatID: chatID)) {
+                ChatHeaderView(name: chat.map { model.chatName($0) } ?? "", colorKey: contact?.id ?? (ChatID.isGroup(chatID) ? chatID : nil), status: headerSubtitle) {
                     open(.info(chatID: chatID))
                 }
             }
-            if chat?.isRequest == false, let contactID = chat?.contactID {
+            if chat?.isRequest == false {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button { model.startCall(contactID: contactID, video: false) } label: { Image(systemName: "phone") }
-                        .accessibilityLabel("Audio call")
-                        .accessibilityIdentifier("chat.call.audio")
-                    Button { model.startCall(contactID: contactID, video: true) } label: { Image(systemName: "video") }
-                        .accessibilityLabel("Video call")
-                        .accessibilityIdentifier("chat.call.video")
+                    if let contactID = chat?.contactID {
+                        Button { model.startCall(contactID: contactID, video: true) } label: { Image(systemName: "video") }
+                            .accessibilityLabel("Video call")
+                            .accessibilityIdentifier("chat.call.video")
+                        Button { model.startCall(contactID: contactID, video: false) } label: { Image(systemName: "phone") }
+                            .accessibilityLabel("Audio call")
+                            .accessibilityIdentifier("chat.call.audio")
+                    }
+                    Menu {
+                        Button("Search", systemImage: "magnifyingglass") { startSearch() }
+                            .accessibilityIdentifier("chat.menu.search")
+                        Button("Chat info", systemImage: "info.circle") { open(.info(chatID: chatID)) }
+                            .accessibilityIdentifier("chat.menu.info")
+                    } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityLabel("More")
+                        .accessibilityIdentifier("chat.menu")
                 }
             }
         }
@@ -251,7 +268,7 @@ struct ChatView: View {
             .scrollPosition(id: Binding(get: { _ = scrollTick; return scrollTarget.id }, set: { scrollTarget.id = $0 }),
                             anchor: .bottom)
             .defaultScrollAnchor(.bottom)
-            .background(Color.groupedBackground)
+            .background(AppColor.chatWallpaper)
             .overlay {
                 if all.isEmpty {
                     Text("No messages yet")
@@ -308,20 +325,23 @@ struct ChatView: View {
         case .date(let day):
             Text(dayTitle(day))
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
+                .foregroundStyle(AppColor.textSecondary)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 4)
-                .background(Color.bubbleBackground, in: Capsule())
+                .background(AppColor.bubbleIn, in: Capsule())
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
                 .accessibilityAddTraits(.isHeader)
         case .unreadMarker:
             Text("Unread messages")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(AppColor.onAccentContainer)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(AppColor.accentContainer, in: Capsule())
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
-                .background(Color.accentColor.opacity(0.12))
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("chat.unreadMarker")
         case .message(let message):
@@ -353,6 +373,7 @@ struct ChatView: View {
                 quoteTapped: { if let id = message.replyToID { jump = JumpRequest(messageID: id) } },
                 senderName: ChatID.isGroup(chatID) && GroupLines.showsSender(at: indexByID[message.id] ?? -1, in: all, me: model.me.id)
                     ? model.memberName(message.senderID) : nil,
+                groupAvatarName: ChatID.isGroup(chatID) && !mine ? model.memberName(message.senderID) : nil,
                 showInfo: ChatID.isGroup(chatID) && mine && message.status != .sending && message.status != .failed
                     ? { infoTarget = message } : nil,
                 run: BubbleRun.at(indexByID[message.id] ?? -1, in: all)
@@ -381,7 +402,8 @@ struct ChatView: View {
                 .font(.headline)
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
-                .glassBackground(in: Circle())
+                .background(AppColor.bubbleIn, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
                 .overlay(alignment: .topTrailing) {
                     if count > 0 {
                         Text("\(count)")
@@ -389,7 +411,7 @@ struct ChatView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.accentColor))
+                            .background(Capsule().fill(AppColor.accent))
                             .offset(x: 6, y: -6)
                     }
                 }
@@ -598,6 +620,11 @@ struct ChatView: View {
     private func openSearchIfRequested() {
         guard model.chatSearchRequest == chatID else { return }
         model.chatSearchRequest = nil
+        startSearch()
+    }
+
+    /// Opens the search bar, remembering where the chat was so closing the bar can return there.
+    private func startSearch() {
         if !searching {
             let newest = history.messages(newest: chat?.messages ?? []).last?.id
             let place = scrollTarget.id
@@ -687,7 +714,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(Color.bubbleBackground, in: RoundedRectangle(cornerRadius: 10))
+            .background(AppColor.bubbleIn, in: RoundedRectangle(cornerRadius: 10))
             Button { moveSearch(.previous) } label: { Image(systemName: "chevron.up") }
                 .disabled(hits.isEmpty || !searchAnswered)
                 .accessibilityLabel("Previous result")

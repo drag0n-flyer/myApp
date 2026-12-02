@@ -91,7 +91,7 @@ struct PollBubbleView: View {
     @State private var showVotes = false
 
     private var tally: PollTally { PollTally(content, me: myID) }
-    private var ink: Color { isMine ? .white : .primary }
+    private var ink: Color { .primary }
 
     var body: some View {
         let tally = tally
@@ -104,18 +104,18 @@ struct PollBubbleView: View {
             .accessibilityAddTraits(.isHeader)
             Text(content.poll.multi ? "Select one or more" : "Select one")
                 .font(.caption)
-                .foregroundStyle(isMine ? Color.white.opacity(0.8) : Color.secondary)
+                .foregroundStyle(AppColor.textSecondary)
             ForEach(content.poll.options) { option in
                 optionRow(option, tally: tally)
             }
             Button("View votes") { showVotes = true }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderless)
-                .tint(isMine ? Color.white : Color.accentColor)
+                .tint(AppColor.accent)
                 .disabled(tally.voterCount == 0)
                 .accessibilityIdentifier("poll.viewVotes.\(messageID)")
         }
-        .frame(minWidth: 220, alignment: .leading)
+        .frame(minWidth: 230, alignment: .leading)
         .sheet(isPresented: $showVotes) {
             PollVotesView(content: content, tally: tally, myID: myID, name: name)
         }
@@ -137,7 +137,7 @@ struct PollBubbleView: View {
                     Text("\(count)").font(.subheadline.monospacedDigit())
                 }
                 ProgressView(value: tally.fraction(option.id))
-                    .tint(isMine ? Color.white : Color.accentColor)
+                    .tint(AppColor.accent)
             }
             .contentShape(Rectangle())
         }
