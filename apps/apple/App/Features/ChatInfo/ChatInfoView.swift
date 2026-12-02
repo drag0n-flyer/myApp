@@ -14,11 +14,14 @@ struct ChatInfoView: View {
     private var contact: Contact? { chat.flatMap { model.contact(id: $0.contactID) } }
 
     var body: some View {
-        if ChatID.isGroup(chatID) {
-            GroupInfoView(chatID: chatID, model: model)
-        } else {
-            directBody
+        Group {
+            if ChatID.isGroup(chatID) {
+                GroupInfoView(chatID: chatID, model: model)
+            } else {
+                directBody
+            }
         }
+        .inspectorWidth()
     }
 
     private var directBody: some View {
@@ -27,8 +30,8 @@ struct ChatInfoView: View {
                 Section {
                     VStack(spacing: 8) {
                         Avatar(name: contact.displayName, colorKey: contact.id, size: 96)
-                        Text(contact.displayName).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                        Text("@\(contact.username)").foregroundStyle(.secondary)
+                        Text(contact.displayName).font(.title.weight(.semibold)).multilineTextAlignment(.center)
+                        Text("@\(contact.username)").foregroundStyle(AppColor.textSecondary)
                         HStack(spacing: 10) {
                             action("Audio", "phone") { model.startCall(contactID: contact.id, video: false) }
                             action("Video", "video") { model.startCall(contactID: contact.id, video: true) }
@@ -55,6 +58,10 @@ struct ChatInfoView: View {
                         LabeledContent("Media and files", value: "\(mediaCount(chat))")
                     }
                     .accessibilityIdentifier("chatinfo.media")
+                    Toggle(isOn: Binding(get: { chat.muted }, set: { model.setMuted(chatID, $0) })) {
+                        Label("Mute", systemImage: "bell.slash")
+                    }
+                    .accessibilityIdentifier("chatinfo.mutetoggle")
                     DisappearingMessagesRow(chatID: chatID, model: model)
                 }
 
@@ -85,8 +92,12 @@ struct ChatInfoView: View {
                 }
 
                 Section {
-                    Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
                     Button("Block \(contact.displayName)", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
+                        .foregroundStyle(AppColor.danger)
+                        .accessibilityIdentifier("chatinfo.block")
+                    Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
+                        .foregroundStyle(AppColor.danger)
+                        .accessibilityIdentifier("chatinfo.report")
                 }
             }
         }
@@ -108,6 +119,7 @@ struct ChatInfoView: View {
                 if let id = chat?.contactID { model.block(contactID: id) }
                 dismiss()
             }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -174,5 +186,16 @@ private struct VerifyView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+    }
+}
+
+extension View {
+    /// On the Mac the info page is an inspector-width column, not a stretched phone screen.
+    @ViewBuilder func inspectorWidth() -> some View {
+        #if os(macOS)
+        self.frame(maxWidth: 420).frame(maxWidth: .infinity)
+        #else
+        self
+        #endif
     }
 }

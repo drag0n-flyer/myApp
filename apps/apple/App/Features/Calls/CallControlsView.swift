@@ -8,21 +8,25 @@ struct CallControlsView: View {
     let showData: () -> Void
 
     var body: some View {
-        ViewThatFits {
-            HStack(spacing: 0) { buttons }
-            VStack(spacing: 10) {
-                HStack(spacing: 0) { firstRow }
-                HStack(spacing: 0) { secondRow }
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 0) {
+                firstRow
+                control("End", "phone.down.fill", tint: AppColor.danger, id: "call.ctrl.end") { model.calls.end() }
             }
+            Button(action: showData) {
+                Label("Data", systemImage: "circle.lefthalf.filled")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .glassBackground(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .accessibilityLabel("Data")
+            .accessibilityIdentifier("call.ctrl.data")
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 6)
-        .glassBackground(in: RoundedRectangle(cornerRadius: 34))
-    }
-
-    @ViewBuilder private var buttons: some View {
-        firstRow
-        secondRow
+        .padding(.vertical, 8)
+        .frame(maxWidth: 420)
     }
 
     @ViewBuilder private var firstRow: some View {
@@ -39,11 +43,6 @@ struct CallControlsView: View {
         control("Video", call.isVideoOn ? "video.fill" : "video.slash.fill", isOn: call.isVideoOn, id: "call.ctrl.video") {
             model.calls.setVideo(!call.isVideoOn)
         }
-    }
-
-    @ViewBuilder private var secondRow: some View {
-        control("Data", "circle.lefthalf.filled", id: "call.ctrl.data", action: showData)
-        control("End", "phone.down.fill", tint: AppColor.danger, id: "call.ctrl.end") { model.calls.end() }
     }
 
     private func control(_ title: LocalizedStringKey, _ symbol: String, isOn: Bool = false, tint: Color? = nil,

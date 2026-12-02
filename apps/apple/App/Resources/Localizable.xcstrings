@@ -477,6 +477,17 @@
         }
       }
     },
+    "Add someone by their username, a link or a QR code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add someone by their username, a link or a QR code."
+          }
+        }
+      }
+    },
     "Admin" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -506,6 +517,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Answer"
+          }
+        }
+      }
+    },
+    "Anyone who scans this code can add you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone who scans this code can add you."
           }
         }
       }
@@ -961,6 +983,17 @@
         }
       }
     },
+    "Copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        }
+      }
+    },
     "Copy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -968,6 +1001,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
+          }
+        }
+      }
+    },
+    "Copy link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy link"
           }
         }
       }
@@ -1694,6 +1738,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Its messages and files are removed from this device."
+          }
+        }
+      }
+    },
+    "Jump to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump to %@"
           }
         }
       }

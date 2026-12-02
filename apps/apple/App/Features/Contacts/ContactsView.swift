@@ -54,6 +54,28 @@ struct ContactsContent: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            listView
+                #if os(iOS)
+                .overlay(alignment: .trailing) {
+                    if query.isEmpty, sections.count > 1 {
+                        VStack(spacing: 2) {
+                            ForEach(sections, id: \.letter) { section in
+                                Button(section.letter) { withAnimation { proxy.scrollTo("section-\(section.letter)", anchor: .top) } }
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(AppColor.accent)
+                                    .frame(width: 20, height: 16)
+                                    .accessibilityLabel(Text("Jump to \(section.letter)"))
+                            }
+                        }
+                        .padding(.trailing, 2)
+                    }
+                }
+                #endif
+        }
+    }
+
+    private var listView: some View {
         List {
             if query.isEmpty {
                 Section {
@@ -86,7 +108,7 @@ struct ContactsContent: View {
                     .listRowSeparator(.hidden)
             }
             ForEach(sections, id: \.letter) { section in
-                Section(section.letter) {
+                Section {
                     ForEach(section.people) { person in
                         Button { openChat(person.id) } label: {
                             HStack(spacing: 12) {
@@ -106,6 +128,8 @@ struct ContactsContent: View {
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("contacts.row.\(person.id)")
                     }
+                } header: {
+                    Text(section.letter).id("section-\(section.letter)")
                 }
             }
         }
