@@ -7,18 +7,12 @@
 <title>Server - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="server">
+<body data-page="server" data-title="Server">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-    <p class="who" id="who"></p>
-    <nav id="nav" aria-label="Admin sections"></nav>
-</header>
 <main id="main">
-<h1>Server</h1>
 <div id="notice"></div>
 <div id="lab-banner"></div>
-<div id="server"></div>
+<div id="server" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>

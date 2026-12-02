@@ -1,31 +1,37 @@
-import { api, el, clear, ready, fail, formatTime, table } from "./common.js";
+import { api, el, clear, ready, notice, showError, formatTime, formatNumber, table, emptyState, loading, badge, withBusy } from "./common.js";
 
 const list = document.getElementById("report-list");
 const more = document.getElementById("more");
+const count = document.getElementById("count");
 const select = document.getElementById("state");
 
 let rows = [];
 let next = null;
 
 const name = (v, fallback) => (v === null || v === undefined ? fallback : v);
-
+const REASONS = { spam: "Spam", abuse: "Abuse", other: "Other" };
 
 function render() {
   clear(list);
+  list.removeAttribute("aria-busy");
   if (rows.length === 0) {
-    list.appendChild(el("p", {}, "No reports to show."));
+    const open = select.value === "open";
+    list.appendChild(
+      emptyState(open ? "No open reports" : "No reports to show", open ? "When someone reports an account, it shows up here." : "Try another filter.", "reports"),
+    );
   } else {
     const body = rows.map((r) => [
       el("a", { href: "report.html?id=" + encodeURIComponent(r.id) }, formatTime(r.createdAt)),
-      r.reason,
+      REASONS[r.reason] || r.reason,
       name(r.reportedUsername, "deleted account"),
       name(r.reporterUsername, "deleted"),
       String(r.messageCount),
       r.hasNote ? "Yes" : "No",
-      r.handledAt ? "Handled " + formatTime(r.handledAt) : "Open",
+      r.handledAt ? badge("Handled", "ok") : badge("Open", "warn"),
     ]);
     list.appendChild(table("Reports", ["Reported", "Reason", "Reported account", "Reporter", "Shared messages", "Note", "State"], body));
   }
+  count.textContent = rows.length === 0 ? "" : "Showing " + formatNumber(rows.length) + (next === null ? "" : " so far");
   more.hidden = next === null;
 }
 
@@ -38,12 +44,18 @@ async function load(append) {
     next = data.next || null;
     render();
   } catch (err) {
-    fail(err);
+    if (append) notice(err.message, true);
+    else showError(list, err, () => load(false));
   }
 }
 
-select.addEventListener("change", () => load(false));
-more.addEventListener("click", () => load(true));
+select.addEventListener("change", () => {
+  notice("");
+  clear(list).appendChild(loading());
+  more.hidden = true;
+  load(false);
+});
+more.addEventListener("click", () => withBusy(more, () => load(true)));
 
 await ready;
 await load(false);

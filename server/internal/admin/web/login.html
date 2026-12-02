@@ -7,12 +7,11 @@
 <title>Sign in - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="login">
+<body data-page="login" data-title="Sign in">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-</header>
 <main id="main">
+<div class="login-card">
+<div class="login-brand"><span class="logo" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><p class="brand">Server admin</p></div>
 <h1 id="title">Sign in</h1>
 <div id="notice"></div>
 <form id="setup-form" class="login" method="post" hidden>
@@ -52,6 +51,7 @@
 </div>
 <button type="submit" id="sign-in-code">Sign in</button>
 </form>
+</div>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>

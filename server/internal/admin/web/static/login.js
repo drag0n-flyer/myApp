@@ -31,6 +31,7 @@ loginForm.addEventListener("submit", async (event) => {
   }
   const button = document.getElementById("sign-in");
   button.disabled = true;
+  button.classList.add("busy");
   try {
     const res = await api("POST", "/admin/api/login", { username, password }, { stay: true });
     if (res && res.needsCode) {
@@ -49,6 +50,7 @@ loginForm.addEventListener("submit", async (event) => {
     document.getElementById("password").value = "";
     failure(err, ["That username and password did not work."]);
     button.disabled = false;
+    button.classList.remove("busy");
   }
 });
 
@@ -61,6 +63,7 @@ codeForm.addEventListener("submit", async (event) => {
   }
   const button = document.getElementById("sign-in-code");
   button.disabled = true;
+  button.classList.add("busy");
   try {
     await api("POST", "/admin/api/login/code", { code }, { stay: true });
     window.location.href = "index.html";
@@ -72,6 +75,7 @@ codeForm.addEventListener("submit", async (event) => {
       failure(err);
     }
     button.disabled = false;
+    button.classList.remove("busy");
   }
 });
 
@@ -94,6 +98,7 @@ setupForm.addEventListener("submit", async (event) => {
   }
   const button = document.getElementById("create-first");
   button.disabled = true;
+  button.classList.add("busy");
   try {
     await api("POST", "/admin/api/setup", { username, password }, { stay: true });
     window.location.href = "index.html";
@@ -108,6 +113,7 @@ setupForm.addEventListener("submit", async (event) => {
       title.textContent = "Sign in";
     }
     button.disabled = false;
+    button.classList.remove("busy");
   }
 });
 
