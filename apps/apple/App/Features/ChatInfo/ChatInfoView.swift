@@ -14,11 +14,14 @@ struct ChatInfoView: View {
     private var contact: Contact? { chat.flatMap { model.contact(id: $0.contactID) } }
 
     var body: some View {
-        if ChatID.isGroup(chatID) {
-            GroupInfoView(chatID: chatID, model: model)
-        } else {
-            directBody
+        Group {
+            if ChatID.isGroup(chatID) {
+                GroupInfoView(chatID: chatID, model: model)
+            } else {
+                directBody
+            }
         }
+        .inspectorWidth()
     }
 
     private var directBody: some View {
@@ -26,9 +29,9 @@ struct ChatInfoView: View {
             if let chat, let contact {
                 Section {
                     VStack(spacing: 8) {
-                        Avatar(name: contact.displayName, colorKey: contact.id, size: 84)
-                        Text(contact.displayName).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                        Text("@\(contact.username)").foregroundStyle(.secondary)
+                        Avatar(name: contact.displayName, colorKey: contact.id, size: 96)
+                        Text(contact.displayName).font(.title.weight(.semibold)).multilineTextAlignment(.center)
+                        Text("@\(contact.username)").foregroundStyle(AppColor.textSecondary)
                         HStack(spacing: 10) {
                             action("Audio", "phone") { model.startCall(contactID: contact.id, video: false) }
                             action("Video", "video") { model.startCall(contactID: contact.id, video: true) }
@@ -55,6 +58,10 @@ struct ChatInfoView: View {
                         LabeledContent("Media and files", value: "\(mediaCount(chat))")
                     }
                     .accessibilityIdentifier("chatinfo.media")
+                    Toggle(isOn: Binding(get: { chat.muted }, set: { model.setMuted(chatID, $0) })) {
+                        Label("Mute", systemImage: "bell.slash")
+                    }
+                    .accessibilityIdentifier("chatinfo.mutetoggle")
                     DisappearingMessagesRow(chatID: chatID, model: model)
                 }
 
@@ -63,7 +70,7 @@ struct ChatInfoView: View {
                         // Sending is paused; this replaces the encryption line (Messaging Design 18).
                         Label("The server's settings for this chat don't match the ones it started with. Sending is paused to keep your messages private.",
                               systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppColor.danger)
                             .accessibilityIdentifier("chatinfo.mismatch")
                     } else {
                         Label(chat.encryption.infoText, systemImage: chat.encryption == .endToEnd ? "lock" : "server.rack")
@@ -85,8 +92,12 @@ struct ChatInfoView: View {
                 }
 
                 Section {
-                    Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
                     Button("Block \(contact.displayName)", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
+                        .foregroundStyle(AppColor.danger)
+                        .accessibilityIdentifier("chatinfo.block")
+                    Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
+                        .foregroundStyle(AppColor.danger)
+                        .accessibilityIdentifier("chatinfo.report")
                 }
             }
         }
@@ -108,6 +119,7 @@ struct ChatInfoView: View {
                 if let id = chat?.contactID { model.block(contactID: id) }
                 dismiss()
             }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -119,10 +131,10 @@ struct ChatInfoView: View {
             }
             .frame(minWidth: 64, minHeight: 52)
             .contentShape(RoundedRectangle(cornerRadius: 14))
-            .glassBackground(in: RoundedRectangle(cornerRadius: 14))
+            .background(RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceRaised))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.tint)
+        .foregroundStyle(AppColor.accent)
     }
 
     /// Counts the chat's photos, videos and files that this device has loaded.
@@ -174,5 +186,16 @@ private struct VerifyView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+    }
+}
+
+extension View {
+    /// On the Mac the info page is an inspector-width column, not a stretched phone screen.
+    @ViewBuilder func inspectorWidth() -> some View {
+        #if os(macOS)
+        self.frame(maxWidth: 420).frame(maxWidth: .infinity)
+        #else
+        self
+        #endif
     }
 }

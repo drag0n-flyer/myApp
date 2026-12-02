@@ -10,6 +10,7 @@ struct GroupInfoView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmLeave = false
     @State private var confirmDelete = false
+    @State private var confirmReport = false
     @State private var pendingRemoval: GroupMemberRow?
     @State private var pendingOwner: GroupMemberRow?
     @State private var showingEdit = false
@@ -59,6 +60,12 @@ struct GroupInfoView: View {
         } message: {
             Text("You will stop getting its messages. Its history stays on this device until you delete the chat.")
         }
+        .confirmationDialog("Report this chat?", isPresented: $confirmReport, titleVisibility: .visible) {
+            Button("Report", role: .destructive) { model.report(chatID: chatID) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The last 10 messages will be sent to the server admin.")
+        }
         .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete chat", role: .destructive) {
                 model.deleteChat(chatID: chatID)
@@ -97,12 +104,18 @@ struct GroupInfoView: View {
     private func header(_ info: GroupInfo) -> some View {
         Section {
             VStack(spacing: 8) {
-                GroupPhotoView(photo: info.photo, size: 84)
+                GroupPhotoView(photo: info.photo, size: 96)
                 Text(info.name ?? String(localized: "Group")).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("groupinfo.name")
                 Text("\(info.members.count) members").foregroundStyle(.secondary)
                     .accessibilityIdentifier("groupinfo.count")
                 HStack(spacing: 12) {
+                    if info.myState == .member {
+                        actionButton(chat?.muted == true ? "Unmute" : "Mute", chat?.muted == true ? "bell.slash.fill" : "bell.slash") {
+                            model.setMuted(chatID, !(chat?.muted ?? false))
+                        }
+                        .accessibilityIdentifier("groupinfo.mutebutton")
+                    }
                     actionButton("Search", "magnifyingglass") {
                         // Back to the chat, which opens its own search field.
                         model.chatSearchRequest = chatID
@@ -165,7 +178,11 @@ struct GroupInfoView: View {
     private func leaveSection(_ info: GroupInfo) -> some View {
         if GroupScreenRules.canLeave(myState: info.myState) {
             Section {
+                Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
+                    .foregroundStyle(AppColor.danger)
+                    .accessibilityIdentifier("groupinfo.report")
                 Button("Leave group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
+                    .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("groupinfo.leave")
             }
         }
@@ -175,6 +192,7 @@ struct GroupInfoView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("groupinfo.gone")
                 Button("Delete chat", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("groupinfo.delete")
             }
         }
@@ -281,7 +299,7 @@ struct GroupInfoView: View {
                 Text(title).font(.caption)
             }
             .frame(minWidth: 64, minHeight: 52)
-            .glassBackground(in: RoundedRectangle(cornerRadius: 14))
+            .background(RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceRaised))
         }
         .buttonStyle(.plain)
         .foregroundStyle(.tint)

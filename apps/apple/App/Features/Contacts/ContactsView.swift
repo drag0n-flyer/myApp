@@ -35,7 +35,10 @@ struct ContactsContent: View {
     @Bindable var model: AppModel
     var query: String = ""
     let openChat: (String) -> Void
+    /// Opens a chat by its own ID (a new group). Defaults to the Chats tab.
+    var openChatByID: ((String) -> Void)?
     @State private var showingAdd = false
+    @State private var showingNewGroup = false
     @State private var linkFromAdd: URL?
 
     private var inviteURL: URL {
@@ -51,19 +54,41 @@ struct ContactsContent: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                // Sample invite codes are not real: a live account has no invite row.
-                if model.isSampleData {
-                    ShareLink(item: inviteURL, message: Text("Join me on \(AppBrand.name)")) {
-                        Label("Invite people", systemImage: "person.badge.plus")
+        ScrollViewReader { proxy in
+            listView
+                #if os(iOS)
+                .overlay(alignment: .trailing) {
+                    if query.isEmpty, sections.count > 1 {
+                        VStack(spacing: 2) {
+                            ForEach(sections, id: \.letter) { section in
+                                Button(section.letter) { withAnimation { proxy.scrollTo("section-\(section.letter)", anchor: .top) } }
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(AppColor.accent)
+                                    .frame(width: 20, height: 16)
+                                    .accessibilityLabel(Text("Jump to \(section.letter)"))
+                            }
+                        }
+                        .padding(.trailing, 2)
                     }
-                    .accessibilityIdentifier("contacts.invite")
                 }
-                Button { showingAdd = true } label: {
-                    Label("Add contact", systemImage: "plus.circle")
+                #endif
+        }
+    }
+
+    private var listView: some View {
+        List {
+            if query.isEmpty {
+                Section {
+                    topRow("New contact", "person.badge.plus", id: "contacts.add") { showingAdd = true }
+                    topRow("New group", "person.3.fill", id: "contacts.newgroup") { showingNewGroup = true }
+                    // Sample invite codes are not real: a live account has no invite row.
+                    if model.isSampleData {
+                        ShareLink(item: inviteURL, message: Text("Join me on \(AppBrand.name)")) {
+                            topLabel("Invite people", "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("contacts.invite")
+                    }
                 }
-                .accessibilityIdentifier("contacts.add")
             }
             if model.contacts.isEmpty {
                 ContentUnavailableView {
@@ -83,14 +108,14 @@ struct ContactsContent: View {
                     .listRowSeparator(.hidden)
             }
             ForEach(sections, id: \.letter) { section in
-                Section(section.letter) {
+                Section {
                     ForEach(section.people) { person in
                         Button { openChat(person.id) } label: {
                             HStack(spacing: 12) {
-                                Avatar(name: person.displayName, colorKey: person.id, size: 38)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(person.displayName).foregroundStyle(.primary).lineLimit(1)
-                                    Text("@\(person.username)").font(.caption).foregroundStyle(.secondary)
+                                Avatar(name: person.displayName, colorKey: person.id, size: 46)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(person.displayName).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                                    Text("@\(person.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -103,6 +128,18 @@ struct ContactsContent: View {
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("contacts.row.\(person.id)")
                     }
+                } header: {
+                    Text(section.letter).id("section-\(section.letter)")
+                }
+            }
+        }
+        .listStyle(.plain)
+        .sheet(isPresented: $showingNewGroup) {
+            NewGroupView(model: model) { chatID in
+                showingNewGroup = false
+                if let openChatByID { openChatByID(chatID) } else {
+                    model.openChatID = chatID
+                    model.selectedTab = .chats
                 }
             }
         }
@@ -111,5 +148,26 @@ struct ContactsContent: View {
         }) {
             AddContactView(model: model, onLink: { linkFromAdd = $0 })
         }
+    }
+
+    private func topRow(_ title: LocalizedStringKey, _ symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { topLabel(title, symbol) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id)
+    }
+
+    /// Round accent icon plus title, the same height as a contact row.
+    private func topLabel(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(AppColor.onAccentContainer)
+                .frame(width: 46, height: 46)
+                .background(Circle().fill(AppColor.accentContainer))
+                .accessibilityHidden(true)
+            Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
     }
 }

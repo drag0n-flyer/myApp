@@ -488,6 +488,17 @@
         }
       }
     },
+    "Add someone by their username, a link or a QR code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add someone by their username, a link or a QR code."
+          }
+        }
+      }
+    },
     "Admin" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -517,6 +528,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Answer"
+          }
+        }
+      }
+    },
+    "Anyone who scans this code can add you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone who scans this code can add you."
           }
         }
       }
@@ -642,6 +664,17 @@
         }
       }
     },
+    "Call %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call %@"
+          }
+        }
+      }
+    },
     "Call info" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -649,6 +682,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Call info"
+          }
+        }
+      }
+    },
+    "Calls you did not answer show up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls you did not answer show up here."
           }
         }
       }
@@ -983,6 +1027,17 @@
         }
       }
     },
+    "Copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        }
+      }
+    },
     "Copy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -990,6 +1045,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
+          }
+        }
+      }
+    },
+    "Copy link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy link"
           }
         }
       }
@@ -1654,6 +1720,17 @@
         }
       }
     },
+    "Incoming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incoming"
+          }
+        }
+      }
+    },
     "Incoming call" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1698,6 +1775,17 @@
         }
       }
     },
+    "Invite people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite people"
+          }
+        }
+      }
+    },
     "Invite with a link" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1738,6 +1826,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Its messages and files are removed from this device."
+          }
+        }
+      }
+    },
+    "Jump to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump to %@"
           }
         }
       }
@@ -2028,6 +2127,17 @@
         }
       }
     },
+    "Missed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missed"
+          }
+        }
+      }
+    },
     "Missed call" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2083,6 +2193,17 @@
         }
       }
     },
+    "New call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New call"
+          }
+        }
+      }
+    },
     "New chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2101,6 +2222,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New Chat"
+          }
+        }
+      }
+    },
+    "New contact" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New contact"
           }
         }
       }
@@ -2211,6 +2343,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No archived chats"
+          }
+        }
+      }
+    },
+    "No calls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No calls"
           }
         }
       }
@@ -2413,6 +2556,17 @@
         }
       }
     },
+    "On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
     "On the new device, choose \"I already have an account\", then scan the code it shows." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2530,6 +2684,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Others can see when you were last in the app. If you turn this off, you won't see it for others either."
+          }
+        }
+      }
+    },
+    "Outgoing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outgoing"
           }
         }
       }
@@ -2772,6 +2937,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select one or more"
+          }
+        }
+      }
+    },
+    "Video call %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video call %@"
           }
         }
       }
@@ -4610,6 +4786,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "you@example.com"
+          }
+        }
+      }
+    },
+    "Your calls show up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your calls show up here."
           }
         }
       }

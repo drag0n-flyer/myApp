@@ -165,13 +165,13 @@ private struct AudioStage: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Avatar(name: call.contact.displayName, colorKey: call.contact.id, size: 110)
+            Avatar(name: call.contact.displayName, colorKey: call.contact.id, size: 140)
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
-            Text(call.contact.displayName).font(.title.weight(.semibold))
+            Text(call.contact.displayName).font(.largeTitle.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
             Text(statusText)
                 .font(.title3.monospacedDigit())
-                .foregroundStyle(call.isEnded ? Color.red.opacity(0.9) : Color.secondary)
+                .foregroundStyle(call.isEnded ? AppColor.danger : Color.secondary)
                 .accessibilityLabel(Text(statusAccessibility))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { pills }
@@ -285,7 +285,7 @@ struct MacCallWindow: View {
         Group {
             if model.activeCall != nil {
                 CallView(model: model)
-                    .frame(minWidth: 360, minHeight: 560)
+                    .frame(minWidth: 400, idealWidth: 440, minHeight: 640, idealHeight: 720)
             } else {
                 ContentUnavailableView("No call", systemImage: "phone")
             }

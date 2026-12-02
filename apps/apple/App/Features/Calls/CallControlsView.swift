@@ -8,21 +8,25 @@ struct CallControlsView: View {
     let showData: () -> Void
 
     var body: some View {
-        ViewThatFits {
-            HStack(spacing: 0) { buttons }
-            VStack(spacing: 10) {
-                HStack(spacing: 0) { firstRow }
-                HStack(spacing: 0) { secondRow }
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 0) {
+                firstRow
+                control("End", "phone.down.fill", tint: AppColor.danger, id: "call.ctrl.end") { model.calls.end() }
             }
+            Button(action: showData) {
+                Label("Data", systemImage: "circle.lefthalf.filled")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .glassBackground(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .accessibilityLabel("Data")
+            .accessibilityIdentifier("call.ctrl.data")
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 6)
-        .glassBackground(in: RoundedRectangle(cornerRadius: 34))
-    }
-
-    @ViewBuilder private var buttons: some View {
-        firstRow
-        secondRow
+        .padding(.vertical, 8)
+        .frame(maxWidth: 420)
     }
 
     @ViewBuilder private var firstRow: some View {
@@ -41,18 +45,13 @@ struct CallControlsView: View {
         }
     }
 
-    @ViewBuilder private var secondRow: some View {
-        control("Data", "circle.lefthalf.filled", id: "call.ctrl.data", action: showData)
-        control("End", "phone.down.fill", tint: .red, id: "call.ctrl.end") { model.calls.end() }
-    }
-
     private func control(_ title: LocalizedStringKey, _ symbol: String, isOn: Bool = false, tint: Color? = nil,
                          id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.title3)
-                    .frame(width: 52, height: 52)
+                    .font(.title2)
+                    .frame(width: 56, height: 56)
                     .background(Circle().fill(tint ?? (isOn ? Color.white : Color.white.opacity(0.18))))
                     .foregroundStyle(isOn && tint == nil ? Color.black : Color.white)
                 Text(title).font(.caption2).foregroundStyle(.white)
@@ -61,6 +60,7 @@ struct CallControlsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(isOn && tint == nil ? "On" : ""))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
