@@ -12,6 +12,11 @@ struct ChatRowView: View {
     var previewSender: String?
     /// My own account ID: a status tick shows in front of the preview when the last message is mine.
     var myID: String?
+    #if os(macOS)
+    private static let avatarSize: CGFloat = 44
+    #else
+    private static let avatarSize: CGFloat = 52
+    #endif
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
 
@@ -26,7 +31,7 @@ struct ChatRowView: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Avatar(name: name, colorKey: chat.contactID ?? chat.id, size: 52)
+            Avatar(name: name, colorKey: chat.contactID ?? chat.id, size: Self.avatarSize)
             VStack(alignment: .leading, spacing: 3) {
                 let nameLayout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))

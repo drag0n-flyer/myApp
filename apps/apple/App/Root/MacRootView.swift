@@ -14,25 +14,24 @@ struct MacRootView: View {
     @State private var showingNewChat = false
     @State private var showingNewCall = false
     @State private var linkFromNewChat: URL?
-    @State private var searchPresented = false
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         HStack(spacing: 0) {
             MacRail(model: model, section: $section)
             Divider()
-            NavigationSplitView(columnVisibility: .constant(.all)) {
-                listColumn
-                    .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 380)
-                    .toolbar(removing: .sidebarToggle)
-            } detail: {
-                NavigationStack(path: $detailPath) {
-                    detailRoot
-                        .navigationDestination(for: ChatRoute.self) { route in
-                            ChatDestination(route: route, model: model) { detailPath.append($0) }
-                        }
-                }
+            listColumn
+                .frame(width: 340)
+            Divider()
+            NavigationStack(path: $detailPath) {
+                detailRoot
+                    .navigationDestination(for: ChatRoute.self) { route in
+                        ChatDestination(route: route, model: model) { detailPath.append($0) }
+                    }
             }
+            .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .navigationTitle("")
         .onChange(of: model.openChatID) { _, id in
             guard let id else { return }
             open(.chat(id: id))
@@ -49,7 +48,7 @@ struct MacRootView: View {
         .onChange(of: model.newChatRequests) { _, _ in showingNewChat = true }
         .onChange(of: model.listSearchRequests) { _, _ in
             section = .chats
-            searchPresented = true
+            searchFocused = true
         }
         .onChange(of: model.chatInfoRequests) { _, _ in
             guard let id = selectedChatID else { return }
@@ -87,14 +86,6 @@ struct MacRootView: View {
                 open(.chat(id: model.openChat(with: contactID)))
             }
         }
-        #if DEBUG
-        .toolbar {
-            ToolbarItem {
-                Button("Simulate incoming call", systemImage: "phone.arrow.down.left") { model.simulateIncomingCall() }
-                    .accessibilityIdentifier("mac.simulateIncoming")
-            }
-        }
-        #endif
     }
 
     // MARK: List column
@@ -119,11 +110,34 @@ struct MacRootView: View {
                 .accessibilityIdentifier("mac.newchat")
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            if section == .chats { searchField }
             content
         }
-        .navigationTitle(title)
+        .frame(maxHeight: .infinity)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(AppColor.textSecondary).accessibilityHidden(true)
+            TextField("Search", text: $model.chatListQuery)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .accessibilityIdentifier("mac.search")
+            if !model.chatListQuery.isEmpty {
+                Button { model.chatListQuery = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(AppColor.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(Capsule().fill(AppColor.surfaceRaised))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
     }
 
     private var title: LocalizedStringKey {
@@ -149,7 +163,6 @@ struct MacRootView: View {
             })
         case .chats:
             ChatListContent(model: model, selectedChatID: selectedChatID, newChat: { showingNewChat = true }, open: open)
-                .searchable(text: $model.chatListQuery, isPresented: $searchPresented, placement: .sidebar)
         }
     }
 
@@ -205,6 +218,13 @@ private struct MacRail: View {
             railButton(.calls, symbol: "phone", label: "Calls", id: "mac.sidebar.calls")
             railButton(.contacts, symbol: "person.2", label: "Contacts", id: "mac.sidebar.contacts")
             Spacer(minLength: 0)
+            #if DEBUG
+            // Test hook: an invisible strip above Settings that rings the sample incoming call.
+            Button { model.simulateIncomingCall() } label: { Color.clear.frame(width: 44, height: 10) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Simulate incoming call")
+                .accessibilityIdentifier("mac.simulateIncoming")
+            #endif
             SettingsLink {
                 railIcon("gearshape", selected: false)
             }

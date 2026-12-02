@@ -33,7 +33,7 @@ final class MacLayoutTests: XCTestCase {
         XCTAssertTrue(app.element("mac.sidebar.chats").waitToExist())
         XCTAssertFalse(app.element("chat.composer.field").exists)
         app.typeKey("f", modifierFlags: .command)
-        let field = app.searchFields.firstMatch
+        let field = app.element("mac.search")
         XCTAssertTrue(field.waitToExist())
         let focused = NSPredicate(format: "hasKeyboardFocus == true")
         expectation(for: focused, evaluatedWith: field)

@@ -8,15 +8,16 @@ final class MacScreenshotTourTests: XCTestCase {
 
     func testTour() {
         let tour = TourRecorder(self)
-        let app = XCUIApplication.launched()
+        let app = XCUIApplication.launched(extra: ["-sampleMemberGroup"])
         func shot(_ screen: String) { tour.attach(app.windows.firstMatch.screenshot(), as: screen) }
 
         if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("chat-list") }
         if tourTap(app.element("chatlist.row.chat-riya")) {
             if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("chat-1to1") }
+            shot("window-chat-open")
             if tourTap(app.element("chat.header")), app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("chat-info") }
         }
-        if tourTap(app.element("mac.sidebar.chats")), tourTap(app.element("chatlist.row.g:sample-members")) {
+        if tourTap(app.element("mac.sidebar.chats")), tourTap(app.element("chatlist.row.g:sample-members"), timeout: 4) {
             if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("chat-group") }
         }
         if tourTap(app.element("mac.sidebar.calls")) {

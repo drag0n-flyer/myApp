@@ -217,8 +217,28 @@ struct ChatListContent: View {
         return groupsOnly ? chats.filter { ChatID.isGroup($0.id) } : chats
     }
 
+    /// Folder chips and the connection banner, right under the title.
+    private var chipsBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FolderChipsView(model: model, groupsOnly: $groupsOnly)
+            if model.connectionStatus != .connected {
+                StatusStripView(status: model.connectionStatus)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         List {
+            #if os(iOS)
+            // A list row, not a safe-area inset: an inset over the list hides the large "Chats" title.
+            chipsBar
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            #endif
             if let title = model.messageRequestsRowTitle {
                 Button { open(.requests) } label: {
                     Label(title, systemImage: "tray")
@@ -288,19 +308,9 @@ struct ChatListContent: View {
             }
         }
         .listStyle(.plain)
-        // Chips stay under the title while the chats scroll beneath them; the banner shows only when not connected.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                FolderChipsView(model: model, groupsOnly: $groupsOnly)
-                if model.connectionStatus != .connected {
-                    StatusStripView(status: model.connectionStatus)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.bar)
-        }
+        #if os(macOS)
+        .safeAreaInset(edge: .top, spacing: 0) { chipsBar.background(.bar) }
+        #endif
         .alert("You can pin up to 5 chats.", isPresented: $showingPinLimit) {
             Button("OK", role: .cancel) {}
         }

@@ -338,6 +338,8 @@ struct MessageBubbleView: View {
         return Text(text + spacer)
             .font(.body)
             .tint(AppColor.accent)
+            // VoiceOver and UI tests get exactly the message text, not the filler that makes room for the time.
+            .accessibilityLabel(Text(verbatim: String(text.characters)))
             .overlay(alignment: .bottomTrailing) {
                 MetaLine(message: message, isMine: isMine, onMedia: false, retry: retry)
             }

@@ -21,7 +21,7 @@ struct MainTabView: View {
     private var floatingTabs: some View {
         TabView(selection: $model.selectedTab) {
             Tab("Chats", systemImage: "bubble.left.and.bubble.right", value: AppTab.chats) {
-                ChatListView(model: model, showsSearchField: false)
+                ChatListView(model: model, showsSearchField: true)
             }
             Tab("Calls", systemImage: "phone", value: AppTab.calls) {
                 CallHistoryView(model: model)

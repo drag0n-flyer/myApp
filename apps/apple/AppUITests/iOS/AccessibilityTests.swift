@@ -52,6 +52,6 @@ final class AccessibilityTests: XCTestCase {
     private func assertLabelled(_ app: XCUIApplication, screen: String) {
         let buttons = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
         let unlabelled = buttons.filter { $0.label.trimmingCharacters(in: .whitespaces).isEmpty }
-        XCTAssertTrue(unlabelled.isEmpty, "Buttons without a VoiceOver label on \(screen): \(unlabelled.map(\.identifier))")
+        XCTAssertTrue(unlabelled.isEmpty, "Buttons without a VoiceOver label on \(screen): \(unlabelled.map { "\($0.identifier)@\($0.frame)" })")
     }
 }
