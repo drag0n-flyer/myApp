@@ -1,7 +1,10 @@
 package org.example.app.ui.onboarding
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.widthIn
@@ -77,9 +80,20 @@ fun OnboardingPage(
 /** The page's main button; shows a spinner and ignores taps while [busy]. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled && !busy) {
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled && !busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) {
         if (busy) CircularProgressIndicator(Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
         Text(text)
+    }
+}
+
+/** A large round tile with one icon, the hero of steps that have no other picture. */
+@Composable
+fun HeroIcon(@androidx.annotation.DrawableRes icon: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(88.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
     }
 }
 
@@ -145,7 +159,7 @@ fun TextEntry(hint: Int, confirm: Int, onDismiss: () -> Unit, onConfirm: (String
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
             TextButton(onDismiss) { Text(stringResource(R.string.cancel)) }
-            TextButton({ onConfirm(text) }, enabled = text.isNotBlank()) { Text(stringResource(confirm)) }
+            androidx.compose.material3.Button({ onConfirm(text) }, enabled = text.isNotBlank()) { Text(stringResource(confirm)) }
         }
     }
 }

@@ -1,5 +1,10 @@
 package org.example.app.ui.lock
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,10 +53,23 @@ fun LockCover(lock: AppLock, auth: DeviceAuth, modifier: Modifier = Modifier) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
-            Button(onClick = { ask() }, modifier = Modifier.semantics { contentDescription = title }) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(96.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_lock), contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(44.dp),
+                )
+            }
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Button(
+                onClick = { ask() },
+                modifier = Modifier.widthIn(min = 200.dp).heightIn(min = 52.dp).semantics { contentDescription = title },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+            ) {
                 Text(stringResource(R.string.applock_unlock))
             }
         }

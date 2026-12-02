@@ -1,6 +1,13 @@
 package org.example.app.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
@@ -74,40 +81,48 @@ fun ProfileScreen(
 
     SettingsPage(stringResource(R.string.settings_profile), onBack, modifier) {
         item {
+            Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val change = stringResource(R.string.profile_change_photo)
+                Box(Modifier.size(128.dp).clickable(enabled = !busy, onClickLabel = change, role = Role.Button) { choosingPhoto = true }) {
+                    Avatar(me.displayName, size = 128.dp, colorKey = me.id)
+                    Box(Modifier.align(Alignment.BottomEnd).size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+                    }
+                }
+                TextButton(onClick = { choosingPhoto = true }, enabled = !busy) { Text(stringResource(R.string.profile_change_photo)) }
+                if (hasPhoto) TextButton(onClick = { viewModel.removePhoto() }, enabled = !busy) { Text(stringResource(R.string.profile_remove_photo)) }
+            }
+        }
+        item {
             val editLabel = stringResource(R.string.profile_edit_name)
             ListItem(
                 modifier = Modifier.clickable(enabled = !busy, onClickLabel = editLabel, role = Role.Button) { viewModel.openNameEditor() },
-                leadingContent = { Avatar(me.displayName, size = 56.dp, colorKey = me.id) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                overlineContent = { Text(stringResource(R.string.ob_name)) },
                 headlineContent = { Text(me.displayName, style = MaterialTheme.typography.titleMedium) },
-                supportingContent = { Text(usernameText(me.username)) },
-                trailingContent = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null) },
+                trailingContent = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             )
-            HorizontalDivider()
+            ListItem(
+                leadingContent = { Icon(painterResource(R.drawable.ic_key), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                overlineContent = { Text(stringResource(R.string.ob_username)) },
+                headlineContent = { Text(usernameText(me.username)) },
+                supportingContent = { Text(stringResource(R.string.profile_username_note)) },
+            )
         }
         if (onMyQr != null) item {
             ListItem(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onMyQr),
-                leadingContent = { Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text(stringResource(R.string.my_qr_title)) },
                 trailingContent = { Icon(painterResource(R.drawable.ic_chevron), contentDescription = null) },
             )
-            HorizontalDivider()
         }
-        item {
-            ListItem(
-                modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { choosingPhoto = true },
-                headlineContent = { Text(stringResource(R.string.profile_change_photo)) },
-            )
-            if (hasPhoto) ListItem(
-                modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { viewModel.removePhoto() },
-                headlineContent = { Text(stringResource(R.string.profile_remove_photo)) },
-            )
-            HorizontalDivider()
-        }
+        item { HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
         item {
             val working = stringResource(R.string.profile_signing_out)
             ListItem(
                 modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = SIGN_OUT },
+                leadingContent = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                 headlineContent = { Text(stringResource(R.string.profile_sign_out), color = MaterialTheme.colorScheme.error) },
                 trailingContent = if (state.busy == ProfileAction.SigningOut) ({
                     CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
@@ -118,6 +133,7 @@ fun ProfileScreen(
             val working = stringResource(R.string.profile_deleting)
             ListItem(
                 modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = DELETE },
+                leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                 headlineContent = { Text(stringResource(R.string.profile_delete), color = MaterialTheme.colorScheme.error) },
                 trailingContent = if (state.busy == ProfileAction.Deleting) ({
                     CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
