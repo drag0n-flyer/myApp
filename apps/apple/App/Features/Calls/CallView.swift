@@ -171,7 +171,7 @@ private struct AudioStage: View {
             Text(call.contact.displayName).font(.title.weight(.semibold))
             Text(statusText)
                 .font(.title3.monospacedDigit())
-                .foregroundStyle(call.isEnded ? Color.red.opacity(0.9) : Color.secondary)
+                .foregroundStyle(call.isEnded ? AppColor.danger : Color.secondary)
                 .accessibilityLabel(Text(statusAccessibility))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { pills }

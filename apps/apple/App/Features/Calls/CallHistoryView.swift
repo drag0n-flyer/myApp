@@ -45,68 +45,96 @@ extension AppModel {
 struct CallHistoryView: View {
     @Bindable var model: AppModel
     @State private var missedOnly = false
+    @State private var showingNewCall = false
 
     var body: some View {
         NavigationStack {
-            CallHistoryContent(model: model, missedOnly: $missedOnly)
+            CallHistoryContent(model: model, missedOnly: $missedOnly, newCall: { showingNewCall = true })
                 .navigationTitle("Calls")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { showingNewCall = true } label: { Label("New call", systemImage: "phone.badge.plus") }
+                            .accessibilityIdentifier("calls.new")
+                    }
+                }
         }
+        .sheet(isPresented: $showingNewCall) { NewCallView(model: model) }
     }
 }
 
-/// Shared by the Calls tab and the Mac sidebar.
+/// Shared by the Calls tab and the Mac list column. Looks right in a narrow column.
 struct CallHistoryContent: View {
     @Bindable var model: AppModel
     @Binding var missedOnly: Bool
+    /// Shows the "new call" picker; the Mac list column passes its own.
+    var newCall: (() -> Void)?
 
     var body: some View {
         List {
-            HStack(spacing: 7) {
+            HStack(spacing: 8) {
                 chip("All", selected: !missedOnly, id: "calls.chip.all") { missedOnly = false }
                 chip("Missed", selected: missedOnly, id: "calls.chip.missed") { missedOnly = true }
+                Spacer(minLength: 0)
             }
             .listRowSeparator(.hidden)
             .accessibilityElement(children: .contain)
             let records = model.callHistory.filter { !missedOnly || $0.isMissed }
             if records.isEmpty {
-                ContentUnavailableView(missedOnly ? "No missed calls" : "No calls", systemImage: missedOnly ? "phone.arrow.down.left" : "phone")
-                    .listRowSeparator(.hidden)
+                ContentUnavailableView {
+                    Label(missedOnly ? "No missed calls" : "No calls", systemImage: missedOnly ? "phone.arrow.down.left" : "phone")
+                } description: {
+                    Text(missedOnly ? "Calls you did not answer show up here." : "Your calls show up here.")
+                } actions: {
+                    if let newCall {
+                        Button("New call", action: newCall)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("calls.empty.new")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("calls.empty")
             }
             ForEach(records) { record in
-                HStack(spacing: 11) {
-                    Avatar(name: record.name, colorKey: record.contactID, size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(record.name).font(.headline).foregroundStyle(record.isMissed ? Color.red : Color.primary).lineLimit(1)
-                        HStack(spacing: 4) {
-                            Image(systemName: directionSymbol(record))
-                                .foregroundStyle(record.isMissed ? Color.red : Color.secondary)
-                                .accessibilityHidden(true)
-                            Text(directionText(record))
-                            Image(systemName: record.isVideo ? "video.fill" : "phone.fill")
-                                .imageScale(.small)
-                                .accessibilityHidden(true)
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(TimeLabel.format(record.date)).font(.caption).foregroundStyle(.secondary)
-                    Button {
-                        model.startCall(contactID: record.contactID, video: record.isVideo)
-                    } label: {
-                        Image(systemName: record.isVideo ? "video" : "phone")
-                    }
-                    .buttonStyle(.borderless)
-                    .tint(.accentColor)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel(Text("Call \(record.name)"))
-                    .accessibilityIdentifier("calls.callback.\(record.id)")
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("calls.row.\(record.id)")
+                row(record)
             }
         }
         .listStyle(.plain)
+    }
+
+    private func row(_ record: CallRecord) -> some View {
+        HStack(spacing: 12) {
+            Avatar(name: record.name, colorKey: record.contactID, size: 50)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(record.name).font(.headline)
+                    .foregroundStyle(record.isMissed ? AppColor.danger : Color.primary).lineLimit(1)
+                HStack(spacing: 4) {
+                    Image(systemName: directionSymbol(record))
+                        .imageScale(.small)
+                        .foregroundStyle(record.isMissed ? AppColor.danger : AppColor.textSecondary)
+                        .accessibilityHidden(true)
+                    Text(directionText(record) + " · " + TimeLabel.format(record.date))
+                        .lineLimit(1)
+                }
+                .font(.subheadline).foregroundStyle(AppColor.textSecondary)
+            }
+            Spacer(minLength: 4)
+            Button {
+                model.startCall(contactID: record.contactID, video: record.isVideo)
+            } label: {
+                Image(systemName: record.isVideo ? "video" : "phone")
+                    .font(.title3)
+                    .foregroundStyle(AppColor.accent)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text(record.isVideo ? "Video call \(record.name)" : "Call \(record.name)"))
+            .accessibilityIdentifier("calls.callback.\(record.id)")
+        }
+        .frame(minHeight: 60)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("calls.row.\(record.id)")
     }
 
     private func directionSymbol(_ record: CallRecord) -> String {
@@ -123,13 +151,79 @@ struct CallHistoryContent: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .foregroundStyle(selected ? Color.white : Color.primary)
-                .background(Capsule().fill(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .foregroundStyle(selected ? AppColor.onAccentContainer : Color.primary)
+                .background(Capsule().fill(selected ? AppColor.accentContainer : AppColor.surfaceRaised))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+}
+
+/// "New call": pick a contact, then call by voice or video.
+struct NewCallView: View {
+    let model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var people: [Contact] {
+        model.contacts
+            .filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
+            .sorted { $0.displayName.localizedCompare($1.displayName) == .orderedAscending }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if model.contacts.isEmpty {
+                    ContentUnavailableView("No contacts yet", systemImage: "person.2")
+                        .frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                } else if people.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                }
+                ForEach(people) { person in
+                    HStack(spacing: 12) {
+                        Avatar(name: person.displayName, colorKey: person.id, size: 44)
+                        Text(person.displayName).lineLimit(1)
+                        Spacer(minLength: 4)
+                        callButton(person, video: false)
+                        callButton(person, video: true)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("newcall.row.\(person.id)")
+                }
+            }
+            .listStyle(.plain)
+            .searchable(text: $query, prompt: "Search")
+            .navigationTitle("New call")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 340, minHeight: 420)
+        #endif
+    }
+
+    private func callButton(_ person: Contact, video: Bool) -> some View {
+        Button {
+            dismiss()
+            model.startCall(contactID: person.id, video: video)
+        } label: {
+            Image(systemName: video ? "video" : "phone")
+                .font(.title3)
+                .foregroundStyle(AppColor.accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(video ? "Video call \(person.displayName)" : "Call \(person.displayName)"))
+        .accessibilityIdentifier("newcall.\(video ? "video" : "audio").\(person.id)")
     }
 }

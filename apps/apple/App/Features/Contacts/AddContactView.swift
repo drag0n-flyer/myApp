@@ -24,7 +24,7 @@ struct AddContactView: View {
                         .onSubmit(add)
                 } footer: {
                     if notFound {
-                        Text("No one with that username on this server.").foregroundStyle(.red)
+                        Text("No one with that username on this server.").foregroundStyle(AppColor.danger)
                     }
                 }
                 Section {

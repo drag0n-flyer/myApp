@@ -43,7 +43,7 @@ struct CallControlsView: View {
 
     @ViewBuilder private var secondRow: some View {
         control("Data", "circle.lefthalf.filled", id: "call.ctrl.data", action: showData)
-        control("End", "phone.down.fill", tint: .red, id: "call.ctrl.end") { model.calls.end() }
+        control("End", "phone.down.fill", tint: AppColor.danger, id: "call.ctrl.end") { model.calls.end() }
     }
 
     private func control(_ title: LocalizedStringKey, _ symbol: String, isOn: Bool = false, tint: Color? = nil,
@@ -51,8 +51,8 @@ struct CallControlsView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.title3)
-                    .frame(width: 52, height: 52)
+                    .font(.title2)
+                    .frame(width: 56, height: 56)
                     .background(Circle().fill(tint ?? (isOn ? Color.white : Color.white.opacity(0.18))))
                     .foregroundStyle(isOn && tint == nil ? Color.black : Color.white)
                 Text(title).font(.caption2).foregroundStyle(.white)
@@ -61,6 +61,7 @@ struct CallControlsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(isOn && tint == nil ? "On" : ""))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(id)
     }

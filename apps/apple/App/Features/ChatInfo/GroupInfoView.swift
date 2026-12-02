@@ -97,7 +97,7 @@ struct GroupInfoView: View {
     private func header(_ info: GroupInfo) -> some View {
         Section {
             VStack(spacing: 8) {
-                GroupPhotoView(photo: info.photo, size: 84)
+                GroupPhotoView(photo: info.photo, size: 96)
                 Text(info.name ?? String(localized: "Group")).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("groupinfo.name")
                 Text("\(info.members.count) members").foregroundStyle(.secondary)
@@ -281,7 +281,7 @@ struct GroupInfoView: View {
                 Text(title).font(.caption)
             }
             .frame(minWidth: 64, minHeight: 52)
-            .glassBackground(in: RoundedRectangle(cornerRadius: 14))
+            .background(RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceRaised))
         }
         .buttonStyle(.plain)
         .foregroundStyle(.tint)

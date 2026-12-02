@@ -26,7 +26,7 @@ struct ChatInfoView: View {
             if let chat, let contact {
                 Section {
                     VStack(spacing: 8) {
-                        Avatar(name: contact.displayName, colorKey: contact.id, size: 84)
+                        Avatar(name: contact.displayName, colorKey: contact.id, size: 96)
                         Text(contact.displayName).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                         Text("@\(contact.username)").foregroundStyle(.secondary)
                         HStack(spacing: 10) {
@@ -63,7 +63,7 @@ struct ChatInfoView: View {
                         // Sending is paused; this replaces the encryption line (Messaging Design 18).
                         Label("The server's settings for this chat don't match the ones it started with. Sending is paused to keep your messages private.",
                               systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppColor.danger)
                             .accessibilityIdentifier("chatinfo.mismatch")
                     } else {
                         Label(chat.encryption.infoText, systemImage: chat.encryption == .endToEnd ? "lock" : "server.rack")
@@ -119,10 +119,10 @@ struct ChatInfoView: View {
             }
             .frame(minWidth: 64, minHeight: 52)
             .contentShape(RoundedRectangle(cornerRadius: 14))
-            .glassBackground(in: RoundedRectangle(cornerRadius: 14))
+            .background(RoundedRectangle(cornerRadius: 14).fill(AppColor.surfaceRaised))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.tint)
+        .foregroundStyle(AppColor.accent)
     }
 
     /// Counts the chat's photos, videos and files that this device has loaded.
