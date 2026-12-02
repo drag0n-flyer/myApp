@@ -44,7 +44,9 @@ class CallLandscapeTest {
         val mute = rule.onNodeWithContentDescription("Mute").getUnclippedBoundsInRoot()
         val end = rule.onNodeWithContentDescription("End").getUnclippedBoundsInRoot()
         // One column: the same horizontal position, the second below the first.
-        assertTrue(mute.left == end.left && end.top > mute.top, "controls in a column: $mute $end")
+        val midMute = (mute.left.value + mute.right.value) / 2
+        val midEnd = (end.left.value + end.right.value) / 2
+        assertTrue(kotlin.math.abs(midMute - midEnd) < 1f && end.top > mute.top, "controls in a column: $mute $end")
         // Along the end edge, not the start.
         assertTrue(mute.left.value > 400f, "at the end: $mute")
     }

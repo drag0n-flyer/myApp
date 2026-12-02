@@ -77,7 +77,7 @@ fun CallControls(
             isOn = call.isVideoOn, onClick = onVideo, modifier = item(),
         )
         CallControl(stringResource(R.string.call_ctrl_data), R.drawable.ic_data_usage, onClick = onData, modifier = item())
-        CallControl(stringResource(R.string.call_ctrl_end), R.drawable.ic_call_end, tint = EndRed, onClick = onEnd, modifier = item())
+        CallControl(stringResource(R.string.call_ctrl_end), R.drawable.ic_call_end, tint = EndRed, onClick = onEnd, modifier = item(), buttonSize = 64.dp)
     }
     if (vertical) {
         // Landscape: the controls run along the short edge, and scroll when the window is too short for all five.
@@ -106,9 +106,9 @@ fun CallControl(
     modifier: Modifier = Modifier,
     isOn: Boolean = false,
     tint: Color? = null,
-    buttonSize: androidx.compose.ui.unit.Dp = 52.dp,
+    buttonSize: androidx.compose.ui.unit.Dp = 56.dp,
 ) {
-    val fill = tint ?: if (isOn) Color.White else Color.White.copy(alpha = 0.18f)
+    val fill = tint ?: if (isOn) Color.White else Color.White.copy(alpha = 0.20f)
     val content = if (tint == null && isOn) Color.Black else Color.White
     Column(
         modifier
@@ -127,6 +127,6 @@ fun CallControl(
         Box(Modifier.size(buttonSize).background(fill, CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = null, tint = content)
         }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
     }
 }

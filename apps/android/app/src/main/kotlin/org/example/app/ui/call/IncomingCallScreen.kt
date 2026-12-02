@@ -62,13 +62,13 @@ fun IncomingCallContent(name: String, onDecline: () -> Unit, onAnswer: () -> Uni
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Avatar(name, size = 128.dp, modifier = Modifier.padding(bottom = 8.dp), colorKey = colorKey)
-                    Text(name, style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
+                    Avatar(name, size = 160.dp, modifier = Modifier.padding(bottom = 8.dp), colorKey = colorKey)
+                    Text(name, style = MaterialTheme.typography.headlineLarge, color = Color.White, textAlign = TextAlign.Center)
                     Text(stringResource(if (isVideo) R.string.call_incoming_video else R.string.call_incoming), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
                 }
             }
-            val decline: @Composable () -> Unit = { CallControl(stringResource(R.string.call_decline), R.drawable.ic_call_end, tint = EndRed, onClick = onDecline, buttonSize = 72.dp) }
-            val answer: @Composable () -> Unit = { CallControl(stringResource(R.string.call_answer), if (isVideo) R.drawable.ic_videocam else R.drawable.ic_call, tint = AnswerGreen, onClick = onAnswer, buttonSize = 72.dp) }
+            val decline: @Composable () -> Unit = { CallControl(stringResource(R.string.call_decline), R.drawable.ic_call_end, tint = EndRed, onClick = onDecline, buttonSize = 76.dp) }
+            val answer: @Composable () -> Unit = { CallControl(stringResource(R.string.call_answer), if (isVideo) R.drawable.ic_videocam else R.drawable.ic_call, tint = AnswerGreen, onClick = onAnswer, buttonSize = 76.dp) }
             if (landscape) {
                 // The two buttons sit along the short edge, beside the name.
                 Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp), verticalAlignment = Alignment.CenterVertically) {

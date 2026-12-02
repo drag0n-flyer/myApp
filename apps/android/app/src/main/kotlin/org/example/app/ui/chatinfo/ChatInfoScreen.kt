@@ -3,6 +3,14 @@ package org.example.app.ui.chatinfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,7 +21,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -100,80 +107,99 @@ fun ChatInfoScreen(
         // Members that cannot be read: no number, no verified state, no Verify; chat info says why.
         val unreadable = store.supportsSafetyNumbers && store.membersUnreadable(chatId)
         val verified = store.supportsSafetyNumbers && !unreadable && store.safetyNumber(chatId)?.isVerified == true
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Avatar(contact.displayName, size = 84.dp, colorKey = contact.id)
-                Text(contact.displayName, style = MaterialTheme.typography.titleLarge)
-                Text(usernameText(contact.username), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val muted by store.mutedChatIds.collectAsStateWithLifecycle()
-                val isMuted = chatId in muted || chat.muted
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onCall != null) InfoAction(R.drawable.ic_call, stringResource(R.string.info_audio), Modifier.weight(1f)) { onCall(false) }
-                    if (onCall != null) InfoAction(R.drawable.ic_videocam, stringResource(R.string.info_video), Modifier.weight(1f)) { onCall(true) }
-                    InfoAction(
-                        if (isMuted) R.drawable.ic_bell else R.drawable.ic_bell_off,
-                        stringResource(if (isMuted) R.string.info_unmute else R.string.info_mute),
-                        Modifier.weight(1f),
-                    ) { store.setMuted(chatId, !isMuted); revision++ }
-                    // The chat underneath opens its search field when it is back on top.
-                    InfoAction(R.drawable.ic_search, stringResource(R.string.info_search), Modifier.weight(1f)) { ChatSearchRequests.request(chatId); onBack() }
-                }
+        val muted by store.mutedChatIds.collectAsStateWithLifecycle()
+        val isMuted = chatId in muted || chat.muted
+        val mediaCount = chat.messages.count { it.content is MessageContent.Photo || it.content is MessageContent.File }
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Avatar(contact.displayName, size = 112.dp, colorKey = contact.id)
+                Text(contact.displayName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+                Text(usernameText(contact.username), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
-            HorizontalDivider()
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button, onClick = onOpenGallery),
-                headlineContent = { Text(stringResource(R.string.info_media_and_files)) },
-                trailingContent = { Text(chat.messages.count { it.content is MessageContent.Photo || it.content is MessageContent.File }.toString()) },
-            )
-            HorizontalDivider()
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button) { pickTimer = true },
-                leadingContent = { Icon(painterResource(R.drawable.ic_timer), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.info_disappearing)) },
-                trailingContent = { Text(stringResource(DisappearingChoices.labelFor(chat.timerSeconds))) },
-            )
-            HorizontalDivider()
-            if (chat.modeMismatch) {
-                // Sending is paused; this replaces the encryption line.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onCall != null) InfoAction(R.drawable.ic_call, stringResource(R.string.info_audio), Modifier.weight(1f)) { onCall(false) }
+                if (onCall != null) InfoAction(R.drawable.ic_videocam, stringResource(R.string.info_video), Modifier.weight(1f)) { onCall(true) }
+                // The chat underneath opens its search field when it is back on top.
+                InfoAction(R.drawable.ic_search, stringResource(R.string.info_search), Modifier.weight(1f)) { ChatSearchRequests.request(chatId); onBack() }
+            }
+            InfoSection {
                 ListItem(
-                    leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                    headlineContent = { Text(stringResource(R.string.info_mismatch), color = MaterialTheme.colorScheme.error) },
+                    colors = InfoRowColors,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenGallery),
+                    leadingContent = { Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(stringResource(R.string.info_media_and_files)) },
+                    trailingContent = { Text(mediaCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 )
-            } else {
-                val line = keyString(chat.encryption.infoKey)
+            }
+            InfoSection {
                 ListItem(
-                    modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = line },
-                    leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
-                    headlineContent = { Text(line) },
+                    colors = InfoRowColors,
+                    modifier = Modifier.toggleable(isMuted, role = Role.Switch) { store.setMuted(chatId, it); revision++ },
+                    leadingContent = { Icon(painterResource(if (isMuted) R.drawable.ic_bell_off else R.drawable.ic_bell), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(stringResource(R.string.info_mute_notifications)) },
+                    trailingContent = { Switch(checked = isMuted, onCheckedChange = null) },
                 )
-                if (verified) {
+                ListItem(
+                    colors = InfoRowColors,
+                    modifier = Modifier.clickable(role = Role.Button) { pickTimer = true },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_timer), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(stringResource(R.string.info_disappearing)) },
+                    trailingContent = { Text(stringResource(DisappearingChoices.labelFor(chat.timerSeconds)), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                )
+            }
+            InfoSection {
+                if (chat.modeMismatch) {
+                    // Sending is paused; this replaces the encryption line.
                     ListItem(
-                        leadingContent = { Icon(painterResource(R.drawable.ic_verified), contentDescription = null) },
-                        headlineContent = { Text(stringResource(R.string.info_verified)) },
+                        colors = InfoRowColors,
+                        leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                        headlineContent = { Text(stringResource(R.string.info_mismatch), color = MaterialTheme.colorScheme.error) },
+                    )
+                } else {
+                    val line = keyString(chat.encryption.infoKey)
+                    ListItem(
+                        colors = InfoRowColors,
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = line },
+                        leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(line) },
+                    )
+                    if (verified) {
+                        ListItem(
+                            colors = InfoRowColors,
+                            leadingContent = { Icon(painterResource(R.drawable.ic_verified), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text(stringResource(R.string.info_verified)) },
+                        )
+                    }
+                }
+                if (unreadable) {
+                    ListItem(
+                        colors = InfoRowColors,
+                        leadingContent = { Icon(painterResource(R.drawable.ic_warning), contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.info_members_unreadable)) },
+                    )
+                } else if (store.supportsSafetyNumbers) {
+                    ListItem(
+                        colors = InfoRowColors,
+                        modifier = Modifier.clickable(role = Role.Button) { showVerify = true },
+                        leadingContent = { Icon(painterResource(R.drawable.ic_verified), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(stringResource(R.string.info_verify)) },
                     )
                 }
             }
-            if (unreadable) {
+            InfoSection {
                 ListItem(
-                    leadingContent = { Icon(painterResource(R.drawable.ic_warning), contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.info_members_unreadable)) },
+                    colors = InfoRowColors,
+                    modifier = Modifier.clickable(role = Role.Button) { confirmReport = true },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    headlineContent = { Text(stringResource(R.string.info_report), color = MaterialTheme.colorScheme.error) },
                 )
-            } else if (store.supportsSafetyNumbers) {
                 ListItem(
-                    modifier = Modifier.clickable(role = Role.Button) { showVerify = true },
-                    leadingContent = { Icon(painterResource(R.drawable.ic_verified), contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.info_verify)) },
+                    colors = InfoRowColors,
+                    modifier = Modifier.clickable(role = Role.Button) { confirmBlock = true },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_stop), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    headlineContent = { Text(stringResource(R.string.info_block, contact.displayName), color = MaterialTheme.colorScheme.error) },
                 )
             }
-            HorizontalDivider()
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button) { confirmReport = true },
-                headlineContent = { Text(stringResource(R.string.info_report), color = MaterialTheme.colorScheme.error) },
-            )
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button) { confirmBlock = true },
-                headlineContent = { Text(stringResource(R.string.info_block, contact.displayName), color = MaterialTheme.colorScheme.error) },
-            )
         }
 
         if (showVerify && store.supportsSafetyNumbers && !unreadable) {
@@ -205,7 +231,7 @@ fun ChatInfoScreen(
                 onDismissRequest = { confirmReport = false },
                 title = { Text(stringResource(R.string.report_title)) },
                 text = { Text(stringResource(R.string.report_body)) },
-                confirmButton = { TextButton(onClick = { confirmReport = false; store.report(chatId) }) { Text(stringResource(R.string.info_report)) } },
+                confirmButton = { TextButton(onClick = { confirmReport = false; store.report(chatId) }) { Text(stringResource(R.string.info_report), color = MaterialTheme.colorScheme.error) } },
                 dismissButton = { TextButton(onClick = { confirmReport = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
@@ -213,8 +239,9 @@ fun ChatInfoScreen(
             AlertDialog(
                 onDismissRequest = { confirmBlock = false },
                 title = { Text(stringResource(R.string.block_title)) },
+                text = { Text(stringResource(R.string.info_block_body)) },
                 confirmButton = {
-                    TextButton(onClick = { confirmBlock = false; store.block(contact.id); onBlocked() }) { Text(stringResource(R.string.info_block, contact.displayName)) }
+                    TextButton(onClick = { confirmBlock = false; store.block(contact.id); onBlocked() }) { Text(stringResource(R.string.info_block, contact.displayName), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text(stringResource(R.string.cancel)) } },
             )
@@ -230,14 +257,16 @@ fun ChatInfoScreen(
 internal fun EncryptionInfoRows(chat: org.example.app.core.chats.Chat) {
     if (chat.modeMismatch) {
         ListItem(
+            colors = InfoRowColors,
             leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             headlineContent = { Text(stringResource(R.string.info_mismatch), color = MaterialTheme.colorScheme.error) },
         )
     } else {
         val line = keyString(chat.encryption.infoKey)
         ListItem(
+            colors = InfoRowColors,
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = line },
-            leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+            leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             headlineContent = { Text(line) },
         )
     }
@@ -247,13 +276,27 @@ internal fun EncryptionInfoRows(chat: org.example.app.core.chats.Chat) {
 @Composable
 internal fun InfoAction(@androidx.annotation.DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.material3.Surface(
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.defaultMinSize(minHeight = 64.dp).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
+
+/** A rounded card that groups rows on the info pages. */
+@Composable
+internal fun InfoSection(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    androidx.compose.material3.Surface(
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) { Column(content = content) }
+}
+
+/** Rows inside an [InfoSection] take the card's colour. */
+internal val InfoRowColors: ListItemColors
+    @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)

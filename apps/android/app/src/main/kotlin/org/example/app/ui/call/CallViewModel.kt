@@ -51,12 +51,14 @@ class CallViewModel(
     fun sheetOptions(call: CallState): List<DataSheetOption> =
         DataModePolicy.sheetOptions(server, settings, call.network, call.inCallPreference)
 
+    /** [contactId] may also be the ID of a one-to-one chat (the chat and info pages know the chat, not the person). */
     fun start(contactId: String, video: Boolean) {
         // A group chat ID is no one to call.
         if (org.example.app.core.groups.ChatID.isGroup(contactId)) return
+        val person = if (store.contact(contactId) == null) store.chat(contactId)?.contactId ?: contactId else contactId
         outgoing = true
         recorded = false
-        engine.start(contactId, video)
+        engine.start(person, video)
     }
 
     fun answer(video: Boolean) {
