@@ -66,28 +66,44 @@ extension ArchivedRowView {
     }
 }
 
-/// Swipe actions and the long-press menu of a chat row, shared by the chat list and the archive.
+/// Swipe actions and the long-press / right-click menu of a chat row, shared by the chat list and the archive:
+/// pin, mute, mark as read, archive, and delete (only for a group I have left; the store deletes nothing else).
 struct ChatRowActions: ViewModifier {
     let chat: Chat
     let model: AppModel
     let inArchive: Bool
     /// Called when a pin was refused because 5 chats are already pinned.
     let pinLimit: () -> Void
+    @State private var confirmDelete = false
+
+    private var canDelete: Bool { ChatID.isGroup(chat.id) && chat.myGroupState != .member }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if chat.unreadCount > 0 { markReadButton }
                 if !inArchive { pinButton }
             }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            .swipeActions(edge: .trailing, allowsFullSwipe: !canDelete) {
+                if canDelete { deleteButton }
                 archiveButton
                 if !inArchive { muteButton }
             }
             .contextMenu {
                 if !inArchive { pinButton }
                 muteButton
-                archiveButton
                 if chat.unreadCount > 0 { markReadButton }
+                archiveButton
+                if canDelete { deleteButton }
+            }
+            .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete chat", role: .destructive) {
+                    model.deleteChat(chatID: chat.id)
+                    model.closeChatRequests += 1
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Its messages and files are removed from this device.")
             }
     }
 
@@ -96,11 +112,11 @@ struct ChatRowActions: ViewModifier {
             Button {
                 if !model.setPinned(chat.id, true) { pinLimit() }
             } label: { Label("Pin", systemImage: "pin") }
-                .tint(.orange)
+                .tint(AppColor.accent)
                 .accessibilityIdentifier("chatlist.action.pin")
         } else {
             Button { model.setPinned(chat.id, false) } label: { Label("Unpin", systemImage: "pin.slash") }
-                .tint(.orange)
+                .tint(AppColor.accent)
                 .accessibilityIdentifier("chatlist.action.pin")
         }
     }
@@ -108,11 +124,11 @@ struct ChatRowActions: ViewModifier {
     @ViewBuilder private var muteButton: some View {
         if chat.muted {
             Button { model.setMuted(chat.id, false) } label: { Label("Unmute", systemImage: "bell") }
-                .tint(.indigo)
+                .tint(.gray)
                 .accessibilityIdentifier("chatlist.action.mute")
         } else {
             Button { model.setMuted(chat.id, true) } label: { Label("Mute", systemImage: "bell.slash") }
-                .tint(.indigo)
+                .tint(.gray)
                 .accessibilityIdentifier("chatlist.action.mute")
         }
     }
@@ -131,6 +147,13 @@ struct ChatRowActions: ViewModifier {
 
     private var markReadButton: some View {
         Button { model.markRead(chatID: chat.id) } label: { Label("Mark as read", systemImage: "checkmark.message") }
+            .tint(.teal)
             .accessibilityIdentifier("chatlist.action.markread")
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+            .tint(AppColor.danger)
+            .accessibilityIdentifier("chatlist.action.delete")
     }
 }

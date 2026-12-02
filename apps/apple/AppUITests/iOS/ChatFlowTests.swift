@@ -6,11 +6,9 @@ final class ChatFlowTests: XCTestCase {
 
     func testFoldersFilterAndStrip() {
         let app = XCUIApplication.launched(network: "mobile")
-        let strip = app.element("chatlist.strip")
-        XCTAssertTrue(strip.waitToExist())
-        XCTAssertTrue(strip.label.contains("Data saver"))
-        // Sample mode always reports a connection.
-        XCTAssertTrue(strip.label.contains("Connected"))
+        // Sample mode always reports a connection, so no banner (and no server address) shows.
+        XCTAssertTrue(app.element("chatlist.chip.all").waitToExist())
+        XCTAssertFalse(app.element("chatlist.strip").exists)
         XCTAssertEqual(app.element("chatlist.requests").label, "Message requests · 1")
 
         app.element("chatlist.chip.unread").tap()

@@ -10,66 +10,80 @@ struct ChatRowView: View {
     var typingText: String?
     /// The name in front of a group's last message ("You", or a member's name); `nil` for none.
     var previewSender: String?
+    /// My own account ID: a status tick shows in front of the preview when the last message is mine.
+    var myID: String?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
 
     private var time: String { chat.lastMessage.map { TimeLabel.format($0.sentAt) } ?? "" }
     private var preview: String { chat.lastMessage?.previewText ?? "" }
     private var draftLine: String? { ChatListOrder.draftPreview(chat.draft) }
+    private var unreadAccent: Bool { chat.unreadCount > 0 && !chat.muted }
+    private var ownStatus: DeliveryStatus? {
+        guard let myID, let last = chat.lastMessage, last.senderID == myID else { return nil }
+        return last.status
+    }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 11) {
-            Avatar(name: name, colorKey: chat.contactID ?? chat.id)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: 12) {
+            Avatar(name: name, colorKey: chat.contactID ?? chat.id, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
                 let nameLayout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
                 nameLayout {
                     Text(name)
-                        .font(.headline)
+                        .font(.headline.weight(.semibold))
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
-                    HStack(spacing: 4) {
-                        if chat.pinnedAt != nil { Image(systemName: "pin.fill") }
-                        if chat.muted { Image(systemName: "bell.slash.fill") }
-                        Text(time)
-                            .foregroundStyle(chat.unreadCount > 0 && !chat.muted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
+                    Text(time)
+                        .font(.caption)
+                        .foregroundStyle(unreadAccent ? AppColor.accent : AppColor.textSecondary)
+                        .fixedSize()
                 }
-                HStack(alignment: .center) {
+                HStack(alignment: .center, spacing: 4) {
                     if isTyping {
                         Group {
                             if let typingText { Text(verbatim: typingText) } else { Text("typing…") }
                         }
-                        .font(.subheadline).foregroundStyle(.tint)
+                        .font(.subheadline).foregroundStyle(AppColor.accent)
                         .lineLimit(1)
                     } else if let draftLine {
                         HStack(spacing: 4) {
-                            Text("Draft:").foregroundStyle(.red)
-                            Text(draftLine).foregroundStyle(.secondary)
+                            Text("Draft:").foregroundStyle(AppColor.danger)
+                            Text(draftLine).foregroundStyle(AppColor.textSecondary)
                         }
                         .font(.subheadline)
                         .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     } else {
+                        if let ownStatus { DeliveryTick(status: ownStatus) }
                         PreviewText(message: chat.lastMessage, sender: previewSender)
                             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     }
                     Spacer(minLength: 6)
-                    if chat.unreadCount > 0 {
-                        Text("\(chat.unreadCount)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .frame(minWidth: 20, minHeight: 20)
-                            .background(Capsule().fill(chat.muted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint)))
-                            .fixedSize()
+                    HStack(spacing: 6) {
+                        if chat.muted {
+                            Image(systemName: "bell.slash.fill").font(.caption)
+                        }
+                        if chat.pinnedAt != nil {
+                            Image(systemName: "pin.fill").font(.caption)
+                        }
+                        if chat.unreadCount > 0 {
+                            Text("\(chat.unreadCount)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(colorScheme == .dark ? Color(hex: 0x06231A) : Color.white)
+                                .padding(.horizontal, 7)
+                                .frame(minWidth: 22, minHeight: 22)
+                                .background(Capsule().fill(chat.muted ? AppColor.textSecondary : AppColor.accent))
+                                .fixedSize()
+                        }
                     }
+                    .foregroundStyle(AppColor.textSecondary)
                 }
             }
         }
         .padding(.vertical, 4)
+        .frame(minHeight: 72)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -86,6 +100,42 @@ struct ChatRowView: View {
         parts.append(time)
         if chat.unreadCount > 0 { parts.append(String(localized: "\(chat.unreadCount) unread")) }
         return Text(parts.filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+}
+
+/// The status tick in front of a chat's preview when the last message is mine: a clock while sending, one tick sent,
+/// two ticks delivered, two blue ticks read, a red mark when it failed. Hidden from VoiceOver (the row reads it).
+private struct DeliveryTick: View {
+    let status: DeliveryStatus
+
+    var body: some View {
+        Group {
+            switch status {
+            case .sending:
+                Image(systemName: "clock")
+            case .sent:
+                Image(systemName: "checkmark")
+            case .delivered, .read:
+                ZStack {
+                    Image(systemName: "checkmark").offset(x: -3)
+                    Image(systemName: "checkmark").offset(x: 3)
+                }
+                .frame(width: 20)
+            case .failed:
+                Image(systemName: "exclamationmark.circle.fill")
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(color)
+        .accessibilityHidden(true)
+    }
+
+    private var color: Color {
+        switch status {
+        case .read: AppColor.tickRead
+        case .failed: AppColor.danger
+        default: AppColor.textSecondary
+        }
     }
 }
 
@@ -109,7 +159,7 @@ struct PreviewText: View {
             }
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(AppColor.textSecondary)
     }
 
     /// Localized text for the content kinds that carry fixed wording; everything else uses `previewText`.
@@ -125,13 +175,13 @@ struct PreviewText: View {
 
     private var symbol: (name: String, color: Color)? {
         switch message?.content {
-        case .voice: ("mic.fill", .secondary)
-        case .poll: ("chart.bar", .secondary)
-        case .photo: ("camera.fill", .secondary)
-        case .file: ("doc.fill", .secondary)
-        case .call(.missedAudio), .call(.missedVideo): ("phone.arrow.down.left", .red)
-        case .call(.audio): ("phone.fill", .secondary)
-        case .call(.video): ("video.fill", .secondary)
+        case .voice: ("mic.fill", AppColor.textSecondary)
+        case .poll: ("chart.bar", AppColor.textSecondary)
+        case .photo: ("camera.fill", AppColor.textSecondary)
+        case .file: ("doc.fill", AppColor.textSecondary)
+        case .call(.missedAudio), .call(.missedVideo): ("phone.arrow.down.left", AppColor.danger)
+        case .call(.audio): ("phone.fill", AppColor.textSecondary)
+        case .call(.video): ("video.fill", AppColor.textSecondary)
         case .text, .deleted, .unsupported, .system, nil: nil
         }
     }

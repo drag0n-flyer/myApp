@@ -11,14 +11,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(app.element("data.mobilelimit").waitToExist())
     }
 
-    func testMobileLimitChangesStrip() {
+    /// The chat list no longer shows the data mode or a server address; only a "not connected" banner can appear.
+    func testMobileLimitLeavesChatListClean() {
         let app = XCUIApplication.launched(network: "mobile")
         openData(app)
         app.element("data.mobilelimit").tap()
         app.buttons["Ultra-low"].tap()
         app.tab("Chats").tap()
-        XCTAssertTrue(app.element("chatlist.strip").waitToExist())
-        XCTAssertTrue(app.element("chatlist.strip").label.contains("Ultra-low"))
+        XCTAssertTrue(app.element("chatlist.chip.all").waitToExist())
+        XCTAssertFalse(app.element("chatlist.strip").exists)
     }
 
     func testFooterShowsServerValues() {

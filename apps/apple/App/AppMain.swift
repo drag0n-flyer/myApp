@@ -60,7 +60,7 @@ struct AppMain: App {
                 .onAppear { AppDelegate.model = model }
                 #if os(macOS)
                 // Fits a 1024x768 screen with the Dock: the window is 600 tall, so its bottom edge stays above y=690.
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 900, minHeight: 600)
                 #endif
         }
         #if os(macOS)

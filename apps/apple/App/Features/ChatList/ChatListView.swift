@@ -201,14 +201,21 @@ struct ChatDestination: View {
     }
 }
 
-/// Folder chips, status strip, message requests row, and chats. Shared by iPhone and Mac.
+/// Folder chips, connection banner, message requests row, and chats. Shared by iPhone and Mac.
 struct ChatListContent: View {
     @Bindable var model: AppModel
     var selectedChatID: String?
-    /// The "New chat" button of the empty list.
+    /// The "Start a chat" button of the empty list.
     var newChat: (() -> Void)?
     let open: (ChatRoute) -> Void
     @State private var showingPinLimit = false
+    /// The Groups chip: All chats, only the groups. (Not a stored folder.)
+    @State private var groupsOnly = false
+
+    private var visibleChats: [Chat] {
+        let chats = model.chats(in: model.selectedFolder, matching: model.chatListQuery)
+        return groupsOnly ? chats.filter { ChatID.isGroup($0.id) } : chats
+    }
 
     var body: some View {
         List {
@@ -216,14 +223,15 @@ struct ChatListContent: View {
                 Button { open(.requests) } label: {
                     Label(title, systemImage: "tray")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(AppColor.accent)
+                        .frame(minHeight: 36)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("chatlist.requests")
             }
 
             if !model.archivedChats.isEmpty {
-                Button { open(.archive) } label: { ArchivedRowView(chats: model.archivedChats) }
+                Button { open(.archive) } label: { ArchivedRowView(chats: model.archivedChats).frame(minHeight: 36) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("chatlist.archived")
             }
@@ -231,9 +239,11 @@ struct ChatListContent: View {
             if model.chats(in: .all).isEmpty, model.archivedChats.isEmpty, model.chatListQuery.isEmpty {
                 ContentUnavailableView {
                     Label("No chats yet", systemImage: "bubble.left.and.bubble.right")
+                } description: {
+                    Text("Start a conversation with someone from your contacts.")
                 } actions: {
                     if let newChat {
-                        Button("New chat", action: newChat)
+                        Button("Start a chat", action: newChat)
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("chatlist.empty.new")
                     }
@@ -243,11 +253,13 @@ struct ChatListContent: View {
                 .accessibilityIdentifier("chatlist.empty")
             }
 
-            let visible = model.chats(in: model.selectedFolder, matching: model.chatListQuery)
+            let visible = visibleChats
             if visible.isEmpty, !model.chats(in: .all).isEmpty {
                 Group {
                     if !model.chatListQuery.isEmpty {
                         ContentUnavailableView.search(text: model.chatListQuery)
+                    } else if groupsOnly {
+                        ContentUnavailableView("No groups yet", systemImage: "person.3")
                     } else if model.selectedFolder.id == ChatFolder.unread.id {
                         ContentUnavailableView("Nothing unread", systemImage: "checkmark.message")
                     } else {
@@ -262,26 +274,30 @@ struct ChatListContent: View {
             ForEach(visible) { chat in
                 Button { open(.chat(id: chat.id)) } label: {
                     ChatRowView(chat: chat, name: model.chatName(chat), isTyping: model.isTyping(chatID: chat.id),
-                                    typingText: model.groupTypingText(chatID: chat.id), previewSender: model.previewSenderName(chat))
+                                typingText: model.groupTypingText(chatID: chat.id), previewSender: model.previewSenderName(chat),
+                                myID: model.chatStore.me.id)
                 }
                 .buttonStyle(.plain)
-                // The separator starts at the text, not under the photo (mockup 01).
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 57 }
-                .listRowInsets(EdgeInsets(top: 3, leading: 14, bottom: 3, trailing: 14))
+                // The separator starts at the text, not under the photo.
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 64 }
+                .listRowSeparatorTint(AppColor.divider)
+                .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
                 .modifier(ChatRowActions(chat: chat, model: model, inArchive: chat.archived, pinLimit: { showingPinLimit = true }))
-                .listRowBackground(selectedChatID == chat.id ? Color.accentColor.opacity(0.15) : nil)
+                .listRowBackground(selectedChatID == chat.id ? AppColor.accentContainer : nil)
                 .accessibilityIdentifier("chatlist.row.\(chat.id)")
             }
         }
         .listStyle(.plain)
-        // Chips and status strip stay under the title while the chats scroll beneath them (mockup 01).
+        // Chips stay under the title while the chats scroll beneath them; the banner shows only when not connected.
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                FolderChipsView(model: model)
-                StatusStripView(host: model.server.host, modeLabel: model.stripLabel, status: model.connectionStatus)
+                FolderChipsView(model: model, groupsOnly: $groupsOnly)
+                if model.connectionStatus != .connected {
+                    StatusStripView(status: model.connectionStatus)
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.bar)
         }

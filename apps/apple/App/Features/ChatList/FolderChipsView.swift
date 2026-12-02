@@ -1,28 +1,43 @@
 import AppCore
 import SwiftUI
 
-/// All / Unread / custom folder chips under the title.
+/// All / Unread / Groups / custom folder chips under the title. The Groups chip is a view filter, not a stored folder.
 struct FolderChipsView: View {
     @Bindable var model: AppModel
+    @Binding var groupsOnly: Bool
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(spacing: 8) {
                 ForEach(model.folders) { folder in
-                    let selected = model.selectedFolder.id == folder.id
-                    Button { model.selectedFolder = folder } label: {
-                        Text(model.folderChipTitle(folder))
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .foregroundStyle(selected ? Color.white : Color.primary)
-                            .background(Capsule().fill(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)))
+                    chip(model.folderChipTitle(folder), selected: !groupsOnly && model.selectedFolder.id == folder.id,
+                         id: "chatlist.chip.\(folder.id)") {
+                        groupsOnly = false
+                        model.selectedFolder = folder
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("chatlist.chip.\(folder.id)")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    if folder.kind == .unread {
+                        chip(String(localized: "Groups"), selected: groupsOnly, id: "chatlist.chip.groups") {
+                            groupsOnly = true
+                            model.selectedFolder = .all
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .foregroundStyle(selected ? AppColor.onAccentContainer : Color.primary)
+                .background(Capsule().fill(selected ? AppColor.accentContainer : AppColor.surfaceRaised))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

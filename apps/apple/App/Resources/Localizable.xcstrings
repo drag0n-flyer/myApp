@@ -1522,6 +1522,17 @@
         }
       }
     },
+    "Groups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groups"
+          }
+        }
+      }
+    },
     "Hold to record, release to send" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2156,6 +2167,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No files yet"
+          }
+        }
+      }
+    },
+    "No groups yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No groups yet"
           }
         }
       }
@@ -3305,6 +3327,28 @@
         }
       }
     },
+    "Start a chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a chat"
+          }
+        }
+      }
+    },
+    "Start a conversation with someone from your contacts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a conversation with someone from your contacts."
+          }
+        }
+      }
+    },
     "Start again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4335,6 +4379,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Name"
+          }
+        }
+      }
+    },
+    "Your profile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile"
           }
         }
       }

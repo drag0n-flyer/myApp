@@ -1,20 +1,13 @@
 import CallCore
 import AppCore
-import CallCore
 import SwiftUI
 import UserNotifications
 
 #if os(macOS)
-enum SidebarItem: Hashable {
-    case folder(String)
-    case calls
-    case contacts
-}
-
-/// Sidebar (folders, Calls, Contacts) · list · conversation.
+/// Icon rail (Chats, Calls, Contacts; Settings and the profile photo below) · list column · conversation.
 struct MacRootView: View {
     @Bindable var model: AppModel
-    @State private var sidebar: SidebarItem? = .folder(ChatFolder.all.id)
+    @State private var section: MainSection = .chats
     @State private var selectedChatID: String?
     @State private var detailPath: [ChatRoute] = []
     @State private var missedOnly = false
@@ -23,37 +16,20 @@ struct MacRootView: View {
     @State private var searchPresented = false
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $sidebar) {
-                Section("Chats") {
-                    ForEach(model.folders) { folder in
-                        Label(model.folderChipTitle(folder), systemImage: symbol(for: folder))
-                            .tag(SidebarItem.folder(folder.id))
-                            .accessibilityIdentifier(folder.kind == .all ? "mac.sidebar.chats" : "mac.sidebar.folder.\(folder.id)")
-                    }
+        HStack(spacing: 0) {
+            MacRail(model: model, section: $section)
+            Divider()
+            NavigationSplitView(columnVisibility: .constant(.all)) {
+                listColumn
+                    .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 380)
+                    .toolbar(removing: .sidebarToggle)
+            } detail: {
+                NavigationStack(path: $detailPath) {
+                    detailRoot
+                        .navigationDestination(for: ChatRoute.self) { route in
+                            ChatDestination(route: route, model: model) { detailPath.append($0) }
+                        }
                 }
-                Label("Calls", systemImage: "phone")
-                    .tag(SidebarItem.calls)
-                    .accessibilityIdentifier("mac.sidebar.calls")
-                Label("Contacts", systemImage: "person.2")
-                    .tag(SidebarItem.contacts)
-                    .accessibilityIdentifier("mac.sidebar.contacts")
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 200)
-        } content: {
-            content
-                .navigationSplitViewColumnWidth(min: 280, ideal: 340)
-        } detail: {
-            NavigationStack(path: $detailPath) {
-                detailRoot
-                    .navigationDestination(for: ChatRoute.self) { route in
-                        ChatDestination(route: route, model: model) { detailPath.append($0) }
-                    }
-            }
-        }
-        .onChange(of: sidebar) { _, item in
-            if case .folder(let id) = item, let folder = model.folders.first(where: { $0.id == id }) {
-                model.selectedFolder = folder
             }
         }
         .onChange(of: model.openChatID) { _, id in
@@ -64,18 +40,14 @@ struct MacRootView: View {
         // Menu commands (MainCommands): the model counts up, this view acts. The lock cover removes this view, so
         // nothing here runs while locked, and the model checks the rule again before it counts.
         .onChange(of: selectedChatID) { _, id in model.onScreenChatID = id }
-        .onChange(of: model.requestedSection) { _, section in
-            guard let section else { return }
-            switch section {
-            case .chats: sidebar = .folder(model.selectedFolder.id)
-            case .calls: sidebar = .calls
-            case .contacts: sidebar = .contacts
-            }
+        .onChange(of: model.requestedSection) { _, requested in
+            guard let requested else { return }
+            section = requested
             model.requestedSection = nil
         }
         .onChange(of: model.newChatRequests) { _, _ in showingNewChat = true }
         .onChange(of: model.listSearchRequests) { _, _ in
-            sidebar = .folder(model.selectedFolder.id)
+            section = .chats
             searchPresented = true
         }
         .onChange(of: model.chatInfoRequests) { _, _ in
@@ -105,19 +77,12 @@ struct MacRootView: View {
             }
         }
         .animation(.default, value: model.incomingCaller)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("New chat", systemImage: "square.and.pencil") { showingNewChat = true }
-                    .accessibilityLabel("New chat")
-                    .accessibilityIdentifier("mac.newchat")
-            }
-        }
         .sheet(isPresented: $showingNewChat, onDismiss: {
             if let url = linkFromNewChat { linkFromNewChat = nil; model.handle(url: url) }
         }) {
             NewChatView(model: model, onLink: { url in linkFromNewChat = url; showingNewChat = false }) { contactID in
                 showingNewChat = false
-                sidebar = .folder(ChatFolder.all.id)
+                section = .chats
                 open(.chat(id: model.openChat(with: contactID)))
             }
         }
@@ -131,21 +96,55 @@ struct MacRootView: View {
         #endif
     }
 
+    // MARK: List column
+
+    private var listColumn: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { showingNewChat = true } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.title3)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(AppColor.accent)
+                .help("New chat")
+                .accessibilityLabel("New chat")
+                .accessibilityIdentifier("mac.newchat")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+            content
+        }
+        .navigationTitle(title)
+    }
+
+    private var title: LocalizedStringKey {
+        switch section {
+        case .chats: "Chats"
+        case .calls: "Calls"
+        case .contacts: "Contacts"
+        }
+    }
+
     @ViewBuilder private var content: some View {
-        switch sidebar {
+        switch section {
         case .calls:
             CallHistoryContent(model: model, missedOnly: $missedOnly)
-                .navigationTitle("Calls")
         case .contacts:
             ContactsContent(model: model) { contactID in
-                sidebar = .folder(ChatFolder.all.id)
+                section = .chats
                 open(.chat(id: model.openChat(with: contactID)))
             }
-            .navigationTitle("Contacts")
-        case .folder, nil:
+        case .chats:
             ChatListContent(model: model, selectedChatID: selectedChatID, newChat: { showingNewChat = true }, open: open)
-                .navigationTitle(model.selectedFolder.name)
-                .searchable(text: $model.chatListQuery, isPresented: $searchPresented, placement: .toolbar)
+                .searchable(text: $model.chatListQuery, isPresented: $searchPresented, placement: .sidebar)
         }
     }
 
@@ -154,9 +153,28 @@ struct MacRootView: View {
             ChatView(chatID: id, model: model) { detailPath.append($0) }
                 .id(id)
         } else {
-            ContentUnavailableView("Select a chat", systemImage: "bubble.left.and.bubble.right",
-                                   description: Text("Choose a chat from the list, or start a new one with ⌘N."))
-                .accessibilityIdentifier("mac.detail.empty")
+            VStack(spacing: 12) {
+                Image(systemName: "bubble.left.and.bubble.right")
+                    .font(.system(size: 56))
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+                Text("Select a chat")
+                    .font(.title2.weight(.semibold))
+                Text("Choose a chat from the list, or start a new one with ⌘N.")
+                    .font(.body)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                Button("Start a chat") { showingNewChat = true }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .padding(.top, 4)
+                    .accessibilityIdentifier("mac.detail.new")
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AppColor.chatWallpaper)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("mac.detail.empty")
         }
     }
 
@@ -169,13 +187,61 @@ struct MacRootView: View {
             detailPath = [route]
         }
     }
+}
 
-    private func symbol(for folder: ChatFolder) -> String {
-        switch folder.kind {
-        case .all: "bubble.left.and.bubble.right"
-        case .unread: "envelope.badge"
-        case .custom: "folder"
+/// The slim icon rail: Chats, Calls, Contacts at the top; Settings and the profile photo at the bottom.
+private struct MacRail: View {
+    let model: AppModel
+    @Binding var section: MainSection
+
+    var body: some View {
+        VStack(spacing: 6) {
+            railButton(.chats, symbol: "bubble.left.and.bubble.right", label: "Chats", id: "mac.sidebar.chats")
+            railButton(.calls, symbol: "phone", label: "Calls", id: "mac.sidebar.calls")
+            railButton(.contacts, symbol: "person.2", label: "Contacts", id: "mac.sidebar.contacts")
+            Spacer(minLength: 0)
+            SettingsLink {
+                railIcon("gearshape", selected: false)
+            }
+            .buttonStyle(.plain)
+            .help("Settings")
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("mac.rail.settings")
+            SettingsLink {
+                Avatar(name: model.myStoredName.isEmpty ? AppBrand.name : model.myStoredName,
+                       colorKey: model.chatStore.me.id, size: 32)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Your profile")
+            .accessibilityLabel("Your profile")
+            .accessibilityIdentifier("mac.rail.profile")
         }
+        .padding(.vertical, 12)
+        .frame(width: 60)
+        .frame(maxHeight: .infinity)
+        .background(AppColor.surfaceRaised)
+    }
+
+    private func railButton(_ target: MainSection, symbol: String, label: LocalizedStringKey, id: String) -> some View {
+        Button { section = target } label: {
+            railIcon(symbol, selected: section == target)
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(section == target ? .isSelected : [])
+    }
+
+    private func railIcon(_ symbol: String, selected: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(selected ? AppColor.onAccentContainer : AppColor.textSecondary)
+            .frame(width: 44, height: 44)
+            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? AppColor.accentContainer : Color.clear))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 
