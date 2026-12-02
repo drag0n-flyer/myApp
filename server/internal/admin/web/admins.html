@@ -7,19 +7,15 @@
 <title>Admins - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="admins">
+<body data-page="admins" data-title="Admins">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-    <p class="who" id="who"></p>
-    <nav id="nav" aria-label="Admin sections"></nav>
-</header>
 <main id="main">
-<h1>Admins</h1>
 <div id="notice"></div>
-<div id="admin-list" aria-busy="true"></div>
-<h2>Add an admin</h2>
-<form id="add-form" class="login" method="post">
+<div id="admin-list" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
+<dialog id="add-dialog" aria-labelledby="add-title">
+<form id="add-form" class="dialog-form" method="post">
+<h2 id="add-title">Add an admin</h2>
+<p class="dialog-text">The new admin can sign in to this dashboard with these details.</p>
 <div class="field">
 <label for="new-username">Username</label>
 <input type="text" id="new-username" autocomplete="off" autocapitalize="off" spellcheck="false" required>
@@ -34,8 +30,13 @@
 <label for="new-confirm">Confirm password</label>
 <input type="password" id="new-confirm" autocomplete="new-password" required>
 </div>
+<p class="form-error" id="add-error" role="alert" hidden></p>
+<div class="actions">
+<button type="button" id="add-cancel" class="secondary">Cancel</button>
 <button type="submit" id="add-admin">Add admin</button>
+</div>
 </form>
+</dialog>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>

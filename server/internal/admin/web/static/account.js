@@ -1,4 +1,4 @@
-import { api, el, clear, ready, fail, notice, formatTime, definitionList, table, confirmDialog } from "./common.js";
+import { api, el, clear, ready, fail, notice, showError, formatTime, definitionList, table, panel, emptyState, badge, confirmDialog, withBusy } from "./common.js";
 
 const root = document.getElementById("account");
 const id = new URLSearchParams(window.location.search).get("id");
@@ -8,84 +8,103 @@ const REASONS = [
   ["abuse", "Abuse"],
   ["other", "Other"],
 ];
+const PLATFORMS = { iphone: "iPhone", mac: "Mac", android: "Android" };
 
-async function signOutDevice(acc, dev) {
+async function signOutDevice(acc, dev, button) {
   const ok = await confirmDialog(
     "Sign out " + dev.name + " from " + acc.username + "? That device is signed out now and has to sign in again.",
     null,
-    { title: "Sign out this device", confirmLabel: "Sign out this device" },
+    { title: "Sign out this device", confirmLabel: "Sign out device", danger: true },
   );
   if (!ok) return;
-  try {
-    await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/devices/" + encodeURIComponent(dev.id) + "/revoke");
-    notice("Device signed out.");
-    await load();
-  } catch (err) {
-    fail(err);
-  }
+  await withBusy(button, async () => {
+    try {
+      await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/devices/" + encodeURIComponent(dev.id) + "/revoke");
+      notice("Device signed out.");
+      await load();
+    } catch (err) {
+      fail(err);
+    }
+  });
 }
 
-async function deleteAccount(acc) {
+async function deleteAccount(acc, button) {
   const select = el("select", { id: "delete-reason" }, REASONS.map(([v, l]) => el("option", { value: v }, l)));
-  const extra = el("p", {}, el("label", { for: "delete-reason" }, "Reason"), select);
+  const extra = el("div", { className: "field" }, el("label", { for: "delete-reason" }, "Reason"), select);
   const ok = await confirmDialog(
     "This deletes the account " + acc.username + " and all its devices. It cannot be undone.",
     acc.username,
-    { title: "Delete account", confirmLabel: "Delete account", extra },
+    { title: "Delete account", confirmLabel: "Delete account", extra, danger: true },
   );
   if (!ok) return;
-  try {
-    await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/delete", {
-      confirmUsername: acc.username,
-      reason: select.value,
-    });
-    window.location.href = "accounts.html?deleted=1";
-  } catch (err) {
-    fail(err);
-  }
+  await withBusy(button, async () => {
+    try {
+      await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/delete", {
+        confirmUsername: acc.username,
+        reason: select.value,
+      });
+      window.location.href = "accounts.html?deleted=1";
+    } catch (err) {
+      fail(err);
+    }
+  });
 }
 
 function render(acc) {
   clear(root);
+  root.removeAttribute("aria-busy");
   document.title = acc.username + " - Server admin";
+  const heading = document.querySelector(".topbar h1");
+  if (heading) heading.textContent = acc.username;
+  const devices = acc.devices || [];
   root.appendChild(
-    definitionList([
-      ["Username", acc.username],
-      ["Display name", acc.displayName],
-      ["Email", acc.email],
-      ["Created", formatTime(acc.createdAt)],
-      ["Devices", String((acc.devices || []).length)],
-    ]),
+    panel(
+      "Details",
+      definitionList([
+        ["Username", acc.username],
+        ["Display name", acc.displayName],
+        ["Email", acc.email],
+        ["Created", formatTime(acc.createdAt)],
+        ["Devices", String(devices.length)],
+      ]),
+    ),
   );
-  root.appendChild(el("h2", {}, "Devices"));
-  if ((acc.devices || []).length === 0) {
-    root.appendChild(el("p", {}, "This account has no devices."));
+  const devPanel = el("section", { className: "panel flush" }, el("h2", { className: "panel-title" }, "Devices"));
+  if (devices.length === 0) {
+    devPanel.appendChild(emptyState("No devices", "This account is not signed in anywhere.", "server"));
   } else {
-    const body = acc.devices.map((d) => {
-      const b = el("button", { type: "button", className: "secondary", "aria-label": "Sign out this device: " + d.name }, "Sign out this device");
-      b.addEventListener("click", () => signOutDevice(acc, d));
-      return [d.name, d.platform, formatTime(d.createdAt), formatTime(d.lastSeenAt), b];
+    const body = devices.map((d) => {
+      const b = el("button", { type: "button", className: "secondary", "aria-label": "Sign out this device: " + d.name }, "Sign out");
+      b.addEventListener("click", () => signOutDevice(acc, d, b));
+      return [d.name, badge(PLATFORMS[d.platform] || d.platform), formatTime(d.createdAt), formatTime(d.lastSeenAt), b];
     });
-    root.appendChild(table("Devices", ["Name", "Type", "Added", "Last seen", "Action"], body));
+    devPanel.appendChild(table("Devices", ["Name", "Type", "Added", "Last seen", "Action"], body));
   }
-  root.appendChild(el("h2", {}, "Delete account"));
-  root.appendChild(el("p", {}, "Deleting an account removes it for good. You will be asked to type the username."));
+  root.appendChild(devPanel);
   const del = el("button", { type: "button", className: "danger" }, "Delete account");
-  del.addEventListener("click", () => deleteAccount(acc));
-  root.appendChild(el("p", {}, del));
+  del.addEventListener("click", () => deleteAccount(acc, del));
+  root.appendChild(
+    el(
+      "section",
+      { className: "panel danger-zone" },
+      el("h2", {}, "Delete account"),
+      el("p", { className: "muted" }, "Deleting an account removes it and its devices for good. You will be asked to type the username."),
+      el("div", { className: "actions start" }, del),
+    ),
+  );
 }
 
 async function load() {
   try {
     render(await api("GET", "/admin/api/accounts/" + encodeURIComponent(id)));
   } catch (err) {
-    clear(root);
-    fail(err.status === 404 ? Object.assign(err, { message: "That account does not exist." }) : err);
+    showError(root, err.status === 404 ? Object.assign(err, { message: "That account does not exist." }) : err, load);
   }
 }
 
 await ready;
 if (!id) {
+  clear(root);
   notice("No account was chosen. Go back to the account search.", true);
 } else {
   await load();

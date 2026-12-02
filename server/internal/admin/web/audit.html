@@ -7,24 +7,18 @@
 <title>Audit log - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="audit">
+<body data-page="audit" data-title="Audit log">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-    <p class="who" id="who"></p>
-    <nav id="nav" aria-label="Admin sections"></nav>
-</header>
 <main id="main">
-<h1>Audit log</h1>
 <div id="notice"></div>
-<form id="audit-form" class="inline">
+<form id="audit-form" class="toolbar">
 <div class="field">
 <label for="action">Action</label>
 <select id="action" name="action"><option value="">All actions</option></select>
 </div>
 </form>
-<div id="audit-list"></div>
-<p><button type="button" id="more" class="secondary" hidden>Load more</button></p>
+<div id="audit-list" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
+<p class="list-foot"><span id="count" class="muted"></span><button type="button" id="more" class="secondary" hidden>Load more</button></p>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>

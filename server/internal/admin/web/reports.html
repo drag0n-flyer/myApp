@@ -7,17 +7,11 @@
 <title>Reports - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="reports">
+<body data-page="reports" data-title="Reports">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-    <p class="who" id="who"></p>
-    <nav id="nav" aria-label="Admin sections"></nav>
-</header>
 <main id="main">
-<h1>Reports</h1>
 <div id="notice"></div>
-<form id="filter-form" class="inline">
+<form id="filter-form" class="toolbar">
 <div class="field">
 <label for="state">Show</label>
 <select id="state" name="state">
@@ -27,8 +21,8 @@
 </select>
 </div>
 </form>
-<div id="report-list"></div>
-<p><button type="button" id="more" class="secondary" hidden>Load more</button></p>
+<div id="report-list" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
+<p class="list-foot"><span id="count" class="muted"></span><button type="button" id="more" class="secondary" hidden>Load more</button></p>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>

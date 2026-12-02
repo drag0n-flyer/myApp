@@ -7,17 +7,11 @@
 <title>Overview - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="index">
+<body data-page="index" data-title="Overview">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-    <p class="who" id="who"></p>
-    <nav id="nav" aria-label="Admin sections"></nav>
-</header>
 <main id="main">
-<h1>Overview</h1>
 <div id="notice"></div>
-<div id="overview" aria-busy="true"></div>
+<div id="overview" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>

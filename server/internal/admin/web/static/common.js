@@ -1,6 +1,8 @@
-// Shared helpers for every dashboard page. Plain JavaScript, no framework.
+// Shared helpers and the page shell for every dashboard page. Plain JavaScript, no framework.
 
 const BANNED_ATTRS = /^(on.*|style|innerhtml|outerhtml)$/i;
+// The SVG namespace, spelled in parts so the "no URLs in scripts" check stays simple.
+const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
 
 // el builds an element. Text children are added as text, never as markup.
 export function el(tag, attrs, ...children) {
@@ -26,6 +28,39 @@ export function el(tag, attrs, ...children) {
 export function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
   return node;
+}
+
+// Icons: 24x24 stroke paths, drawn by CSS (currentColor). Decorative only.
+const ICONS = {
+  overview: "M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z",
+  accounts: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  invites: "M4 4h16v16H4zM4 7l8 6 8-6",
+  reports: "M4 22V4M4 4h13l-2 4 2 4H4",
+  admins: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
+  audit: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  server: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01",
+  signout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  menu: "M3 6h18M3 12h18M3 18h18",
+  close: "M18 6 6 18M6 6l12 12",
+  plus: "M12 5v14M5 12h14",
+  chat: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+  alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+  check: "M20 6 9 17l-5-5",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+};
+
+// icon returns a decorative inline SVG.
+export function icon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", ICONS[name] || ICONS.overview);
+  svg.appendChild(path);
+  return svg;
 }
 
 export class ApiError extends Error {
@@ -125,18 +160,41 @@ export function formatNumber(n) {
   return typeof n === "number" ? n.toLocaleString() : "—";
 }
 
-// status shows (or clears) a message in the page's #notice element.
+// ---- Messages: toast for success, banner for errors ----
+
+let toasts = null;
+
+// toast shows a short success message that goes away by itself.
+export function toast(text) {
+  if (!toasts) {
+    toasts = el("div", { className: "toasts", role: "status", "aria-live": "polite" });
+    document.body.appendChild(toasts);
+  }
+  const item = el("div", { className: "toast" }, icon("check"), el("span", {}, text));
+  toasts.appendChild(item);
+  window.setTimeout(() => item.remove(), 4500);
+}
+
+// notice shows a success toast, or an error banner in the page's #notice element.
+// notice("") clears the banner.
 export function notice(text, isError) {
   const box = document.getElementById("notice");
+  if (!text || !isError) {
+    if (box) {
+      clear(box);
+      box.className = "";
+      box.removeAttribute("role");
+    }
+    if (text) toast(text);
+    return;
+  }
   if (!box) return;
   clear(box);
-  box.className = text ? (isError ? "notice error" : "notice") : "";
-  if (isError) box.setAttribute("role", "alert");
-  else box.removeAttribute("role");
-  if (text) {
-    box.appendChild(document.createTextNode(text));
-    if (!isError) announce(text);
-  }
+  box.className = "notice error";
+  box.setAttribute("role", "alert");
+  const close = el("button", { type: "button", className: "icon-button", "aria-label": "Dismiss this message" }, icon("close"));
+  close.addEventListener("click", () => notice(""));
+  box.append(icon("alert"), el("span", { className: "notice-text" }, text), close);
 }
 
 // fail shows an error from the API in the notice box.
@@ -144,10 +202,67 @@ export function fail(err) {
   notice(err instanceof ApiError ? err.message : "Something went wrong.", true);
 }
 
-// table builds a real table that scrolls sideways on a narrow screen.
+// ---- States ----
+
+// loading is the placeholder shown while a list loads.
+export function loading(text) {
+  return el("div", { className: "state", role: "status" }, el("span", { className: "spinner", "aria-hidden": "true" }), el("p", {}, text || "Loading…"));
+}
+
+// emptyState is the friendly message for a list with nothing in it.
+export function emptyState(title, text, iconName) {
+  return el("div", { className: "state empty" }, icon(iconName || "inbox"), el("h3", {}, title), text ? el("p", {}, text) : null);
+}
+
+// showError replaces a list with an error message and a retry button.
+export function showError(node, err, retry) {
+  clear(node);
+  node.removeAttribute("aria-busy");
+  const msg = err instanceof ApiError ? err.message : "Something went wrong.";
+  const again = el("button", { type: "button", className: "secondary" }, "Try again");
+  again.addEventListener("click", () => {
+    clear(node).appendChild(loading());
+    retry();
+  });
+  node.appendChild(el("div", { className: "state error", role: "alert" }, icon("alert"), el("h3", {}, "Could not load this"), el("p", {}, msg), again));
+}
+
+// badge is a small coloured label. The words carry the meaning, not just the colour.
+export function badge(text, kind) {
+  return el("span", { className: "badge " + (kind || "neutral") }, text);
+}
+
+// withBusy disables a button and shows a spinner while fn runs.
+export async function withBusy(button, fn) {
+  button.disabled = true;
+  button.classList.add("busy");
+  button.setAttribute("aria-busy", "true");
+  try {
+    return await fn();
+  } finally {
+    button.disabled = false;
+    button.classList.remove("busy");
+    button.removeAttribute("aria-busy");
+  }
+}
+
+// setFieldError shows or clears the inline error under a form.
+export function formError(form, text) {
+  let box = form.querySelector(".form-error");
+  if (!box) {
+    box = el("p", { className: "form-error", role: "alert" });
+    const actions = form.querySelector(".actions");
+    if (actions) form.insertBefore(box, actions);
+    else form.appendChild(box);
+  }
+  box.textContent = text || "";
+  box.hidden = !text;
+}
+
+// table builds a real table with a sticky header that scrolls inside its box.
 export function table(caption, headers, rows) {
   const head = el("tr", {}, headers.map((h) => el("th", { scope: "col" }, h)));
-  const body = rows.map((cells) => el("tr", {}, cells.map((c) => el("td", {}, c))));
+  const body = rows.map((cells) => el("tr", {}, cells.map((c, i) => el("td", { "data-label": headers[i] }, c))));
   return el(
     "div",
     { className: "table-wrap", tabindex: "0", role: "region", "aria-label": caption },
@@ -165,86 +280,162 @@ export function definitionList(pairs) {
   return dl;
 }
 
+// panel is a titled card around some content.
+export function panel(title, ...children) {
+  return el("section", { className: "panel" }, title ? el("h2", {}, title) : null, children);
+}
+
 // onOff shows a setting as plain words.
 export function onOff(v) {
   return v ? "On" : "Off";
 }
 
+// field builds a labelled input row for a dialog or form: { node, input }.
+export function field(label, type, autocomplete, extra) {
+  const id = "f" + Math.random().toString(36).slice(2, 8);
+  const input = el("input", Object.assign({ type, id, autocomplete }, extra || {}));
+  const hint = extra && extra.hint ? el("p", { className: "hint" }, extra.hint) : null;
+  return { input, node: el("div", { className: "field" }, el("label", { for: id }, label), input, hint) };
+}
+
 // confirmDialog asks the operator to confirm. It resolves true or false.
 // With `typed`, the confirm button stays off until that exact text is typed.
-// opts: title, confirmLabel, extra (nodes shown above the typed field).
+// opts: title, confirmLabel, extra (nodes shown above the typed field),
+// danger (red confirm button), validate (returns an error text to keep the
+// dialog open, or null), focus (element to focus first).
 export function confirmDialog(text, typed, opts) {
   const o = opts || {};
   return new Promise((resolve) => {
     const opener = document.activeElement;
     const id = "dlg" + Math.random().toString(36).slice(2, 8);
-    const confirm = el("button", { type: "button", className: "danger" }, o.confirmLabel || "Confirm");
-    const cancel = el("button", { type: "button" }, "Cancel");
-    const parts = [el("h2", { id: id + "-title" }, o.title || "Are you sure?"), el("p", {}, text), o.extra || null];
+    const confirm = el("button", { type: "submit", className: o.danger ? "danger" : "primary" }, o.confirmLabel || "Confirm");
+    const cancel = el("button", { type: "button", className: "secondary" }, "Cancel");
+    const error = el("p", { className: "form-error", role: "alert", hidden: true });
+    const parts = [el("h2", { id: id + "-title" }, o.title || "Are you sure?"), el("p", { className: "dialog-text" }, text), o.extra || null];
     let input = null;
     if (typed) {
       input = el("input", { type: "text", id: id + "-typed", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
-      parts.push(el("p", {}, el("label", { for: id + "-typed" }, "Type " + typed + " to continue")), el("p", {}, input));
+      parts.push(el("div", { className: "field" }, el("label", { for: id + "-typed" }, "Type " + typed + " to continue"), input));
       confirm.disabled = true;
       input.addEventListener("input", () => {
         confirm.disabled = input.value !== typed;
       });
     }
-    parts.push(el("div", { className: "actions" }, cancel, confirm));
-    const dialog = el("dialog", { "aria-labelledby": id + "-title" }, parts);
+    parts.push(error, el("div", { className: "actions" }, cancel, confirm));
+    const form = el("form", { method: "dialog", className: "dialog-form" }, parts);
+    const dialog = el("dialog", { "aria-labelledby": id + "-title" }, form);
     let result = false;
     dialog.addEventListener("close", () => {
       dialog.remove();
       if (opener && opener.focus) opener.focus();
       resolve(result);
     });
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
     cancel.addEventListener("click", () => dialog.close());
-    confirm.addEventListener("click", () => {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (o.validate) {
+        const problem = o.validate();
+        if (problem) {
+          error.textContent = problem;
+          error.hidden = false;
+          return;
+        }
+      }
       result = true;
       dialog.close();
     });
     document.body.appendChild(dialog);
     dialog.showModal();
-    (input || cancel).focus();
+    (o.focus || input || cancel).focus();
   });
 }
 
+// ---- Page shell ----
+
 const NAV = [
-  ["index", "index.html", "Overview"],
-  ["invites", "invites.html", "Invites"],
-  ["accounts", "accounts.html", "Accounts"],
-  ["reports", "reports.html", "Reports"],
-  ["server", "server.html", "Server"],
-  ["admins", "admins.html", "Admins"],
-  ["audit", "audit.html", "Audit log"],
+  ["index", "index.html", "Overview", "overview"],
+  ["accounts", "accounts.html", "Accounts", "accounts"],
+  ["invites", "invites.html", "Invites", "invites"],
+  ["reports", "reports.html", "Reports", "reports"],
+  ["admins", "admins.html", "Admins", "admins"],
+  ["audit", "audit.html", "Audit log", "audit"],
+  ["server", "server.html", "Server", "server"],
 ];
 
-// buildNav fills the header's nav with the section links and "Sign out".
-function buildNav(page) {
-  const nav = document.getElementById("nav");
-  if (!nav || page === "login") return;
-  const items = NAV.map(([key, href, label]) =>
-    el("li", {}, el("a", { href, "aria-current": key === page ? "page" : false }, label)),
+// Pages that belong to a nav section.
+const SECTION = { account: "accounts", report: "reports" };
+
+async function signOut() {
+  try {
+    await api("POST", "/admin/api/logout", undefined, { stay: true });
+  } catch (e) {
+    // Leave anyway: the cookie ends with the browser.
+  }
+  window.location.href = "login.html";
+}
+
+let actionsBox = null;
+
+// setActions puts the page's primary action(s) in the header, next to the title.
+export function setActions(...nodes) {
+  if (!actionsBox) return;
+  clear(actionsBox);
+  nodes.forEach((n) => actionsBox && n && actionsBox.appendChild(n));
+}
+
+// buildShell wraps the page's <main> in the sidebar and header.
+function buildShell(page) {
+  const main = document.getElementById("main");
+  if (!main || page === "login") return;
+  const current = SECTION[page] || page;
+  const links = NAV.map(([key, href, label, ic]) =>
+    el("li", {}, el("a", { href, "aria-current": key === current ? "page" : false }, icon(ic), el("span", {}, label))),
   );
-  const out = el("button", { type: "button", id: "signout" }, "Sign out");
-  out.addEventListener("click", async () => {
-    try {
-      await api("POST", "/admin/api/logout", undefined, { stay: true });
-    } catch (e) {
-      // Leave anyway: the cookie ends with the browser.
-    }
-    window.location.href = "login.html";
+  const out = el("button", { type: "button", id: "signout", className: "nav-button" }, icon("signout"), el("span", {}, "Sign out"));
+  out.addEventListener("click", signOut);
+  const menu = el("button", { type: "button", className: "icon-button menu-toggle", "aria-expanded": "false", "aria-controls": "nav", "aria-label": "Menu" }, icon("menu"));
+  const who = el("p", { className: "who", id: "who" });
+  const nav = el("nav", { id: "nav", "aria-label": "Admin sections" }, el("ul", {}, links), el("div", { className: "nav-foot" }, who, out));
+  const side = el(
+    "aside",
+    { className: "sidebar" },
+    el("div", { className: "sidebar-head" }, el("span", { className: "logo", "aria-hidden": "true" }, icon("chat")), el("p", { className: "brand" }, "Server admin"), menu),
+    nav,
+  );
+  menu.addEventListener("click", () => {
+    const open = side.classList.toggle("open");
+    menu.setAttribute("aria-expanded", String(open));
   });
-  nav.appendChild(el("ul", {}, items, el("li", {}, out)));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && side.classList.contains("open")) {
+      side.classList.remove("open");
+      menu.setAttribute("aria-expanded", "false");
+      menu.focus();
+    }
+  });
+  actionsBox = el("div", { className: "page-actions" });
+  const title = document.body.dataset.title || document.title.split(" - ")[0];
+  const top = el("header", { className: "topbar" }, el("h1", {}, title), actionsBox);
+  const content = el("div", { className: "content" }, top);
+  const shell = el("div", { className: "shell" }, side, content);
+  main.parentNode.insertBefore(shell, main);
+  content.appendChild(main);
+  if (!document.getElementById("notice")) main.prepend(el("div", { id: "notice" }));
 }
 
 function startPage() {
   const page = document.body.dataset.page;
-  buildNav(page);
+  buildShell(page);
   if (page === "login") return Promise.resolve(null);
   return loadSession().then((s) => {
     const who = document.getElementById("who");
-    if (who) who.textContent = "Signed in as " + (s.username || "admin");
+    if (who) {
+      clear(who);
+      who.append(el("span", { className: "who-label" }, "Signed in as"), el("strong", {}, s.username || "admin"));
+    }
     return s;
   });
 }

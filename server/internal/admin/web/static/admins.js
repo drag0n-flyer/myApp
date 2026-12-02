@@ -1,7 +1,8 @@
-import { api, el, clear, ready, fail, notice, formatTime, table, confirmDialog } from "./common.js";
+import { api, el, clear, ready, fail, notice, showError, formatTime, table, confirmDialog, emptyState, badge, withBusy, formError, setActions, field } from "./common.js";
 
 const list = document.getElementById("admin-list");
 const form = document.getElementById("add-form");
+const dialog = document.getElementById("add-dialog");
 
 let me = null;
 let rows = [];
@@ -16,52 +17,46 @@ function checkPassword(password, confirm) {
   return null;
 }
 
-async function toggle(a) {
+async function toggle(a, button) {
   const disabling = !a.disabled;
   if (disabling) {
     const ok = await confirmDialog(
       "Disable " + a.username + "? They are signed out now and cannot sign in until you enable them again.",
       null,
-      { title: "Disable admin", confirmLabel: "Disable" },
+      { title: "Disable admin", confirmLabel: "Disable", danger: true },
     );
     if (!ok) return;
   }
-  try {
-    await api("POST", path(a, disabling ? "/disable" : "/enable"));
-    notice(a.username + (disabling ? " is disabled." : " is enabled."));
-    await reload();
-  } catch (err) {
-    fail(err);
-  }
+  await withBusy(button, async () => {
+    try {
+      await api("POST", path(a, disabling ? "/disable" : "/enable"));
+      notice(a.username + (disabling ? " is disabled." : " is enabled."));
+      await reload();
+    } catch (err) {
+      fail(err);
+    }
+  });
 }
 
 async function resetPassword(a, own) {
-  const id = "pw" + Math.random().toString(36).slice(2, 8);
-  const input = el("input", { type: "password", id, autocomplete: "new-password" });
-  const again = el("input", { type: "password", id: id + "-again", autocomplete: "new-password" });
-  const extra = el(
-    "div",
-    {},
-    el("p", {}, el("label", { for: id }, "New password (at least 12 characters)")),
-    el("p", {}, input),
-    el("p", {}, el("label", { for: id + "-again" }, "Confirm new password")),
-    el("p", {}, again),
-  );
+  const pw = field("New password", "password", "new-password", { hint: "At least 12 characters." });
+  const again = field("Confirm new password", "password", "new-password");
   const ok = await confirmDialog(
     own
       ? "Choose a new password. You will be signed out everywhere and must sign in again."
       : "Choose a new password for " + a.username + ". They are signed out everywhere.",
     null,
-    { title: own ? "Change your password" : "Reset password for " + a.username, confirmLabel: "Change password", extra },
+    {
+      title: own ? "Change your password" : "Reset password for " + a.username,
+      confirmLabel: "Change password",
+      extra: el("div", {}, pw.node, again.node),
+      validate: () => checkPassword(pw.input.value, again.input.value),
+      focus: pw.input,
+    },
   );
   if (!ok) return;
-  const problem = checkPassword(input.value, again.value);
-  if (problem) {
-    notice(problem, true);
-    return;
-  }
   try {
-    await api("POST", path(a, "/password"), { password: input.value });
+    await api("POST", path(a, "/password"), { password: pw.input.value });
     if (own) {
       window.location.href = "login.html?changed=1";
       return;
@@ -72,34 +67,33 @@ async function resetPassword(a, own) {
   }
 }
 
-async function remove(a) {
+async function remove(a, button) {
   const ok = await confirmDialog(
     "Remove " + a.username + "? They are signed out now and cannot sign in again. This cannot be undone.",
     null,
-    { title: "Remove admin", confirmLabel: "Remove" },
+    { title: "Remove admin", confirmLabel: "Remove", danger: true },
   );
   if (!ok) return;
-  try {
-    await api("DELETE", path(a));
-    notice(a.username + " is removed.");
-    await reload();
-  } catch (err) {
-    fail(err);
-  }
-}
-
-function newInput(type, autocomplete, extra) {
-  const id = "f" + Math.random().toString(36).slice(2, 8);
-  return { id, input: el("input", Object.assign({ type, id, autocomplete }, extra || {})) };
+  await withBusy(button, async () => {
+    try {
+      await api("DELETE", path(a));
+      notice(a.username + " is removed.");
+      await reload();
+    } catch (err) {
+      fail(err);
+    }
+  });
 }
 
 // turnOnTwoStep walks through the setup: secret and QR code, then a code.
 async function turnOnTwoStep() {
-  const pw = newInput("password", "current-password");
+  const pw = field("Your password", "password", "current-password");
   const askPassword = await confirmDialog("Enter your password to start setting up two-step sign-in.", null, {
     title: "Turn on two-step sign-in",
     confirmLabel: "Continue",
-    extra: el("div", {}, el("p", {}, el("label", { for: pw.id }, "Your password")), el("p", {}, pw.input)),
+    extra: pw.node,
+    validate: () => (pw.input.value === "" ? "Enter your password." : null),
+    focus: pw.input,
   });
   if (!askPassword) return;
   let start;
@@ -109,7 +103,7 @@ async function turnOnTwoStep() {
     fail(err);
     return;
   }
-  const code = newInput("text", "one-time-code", { inputMode: "numeric", pattern: "[0-9 ]*" });
+  const code = field("Code from the app", "text", "one-time-code", { inputMode: "numeric", pattern: "[0-9 ]*" });
   const qr = el("img", {
     src: "/admin/api/me/totp/qr?t=" + Date.now(),
     alt: "QR code for your authenticator app",
@@ -119,16 +113,21 @@ async function turnOnTwoStep() {
   const extra = el(
     "div",
     {},
-    el("p", {}, qr),
-    el("p", {}, "Or type this key into the app by hand:"),
+    qr,
+    el("p", { className: "muted" }, "Or type this key into the app by hand:"),
     el("p", {}, el("code", {}, start.secret)),
-    el("p", {}, el("label", { for: code.id }, "Code from the app")),
-    el("p", {}, code.input),
+    code.node,
   );
   const ok = await confirmDialog(
     "Scan the picture with an authenticator app, then enter the 6-digit code it shows. If you lose the app, another person with command-line access can turn this off for you.",
     null,
-    { title: "Turn on two-step sign-in", confirmLabel: "Turn on", extra },
+    {
+      title: "Turn on two-step sign-in",
+      confirmLabel: "Turn on",
+      extra,
+      validate: () => (/^[0-9]{6}$/.test(code.input.value.replace(/\s+/g, "")) ? null : "Enter the 6-digit code."),
+      focus: code.input,
+    },
   );
   if (!ok) return;
   try {
@@ -141,20 +140,15 @@ async function turnOnTwoStep() {
 }
 
 async function turnOffTwoStep() {
-  const pw = newInput("password", "current-password");
-  const code = newInput("text", "one-time-code", { inputMode: "numeric", pattern: "[0-9 ]*" });
-  const extra = el(
-    "div",
-    {},
-    el("p", {}, el("label", { for: pw.id }, "Your password")),
-    el("p", {}, pw.input),
-    el("p", {}, el("label", { for: code.id }, "Current code from the app")),
-    el("p", {}, code.input),
-  );
+  const pw = field("Your password", "password", "current-password");
+  const code = field("Current code from the app", "text", "one-time-code", { inputMode: "numeric", pattern: "[0-9 ]*" });
   const ok = await confirmDialog("Enter your password and a current code to turn two-step sign-in off.", null, {
     title: "Turn off two-step sign-in",
     confirmLabel: "Turn off",
-    extra,
+    danger: true,
+    extra: el("div", {}, pw.node, code.node),
+    validate: () => (pw.input.value === "" || code.input.value.trim() === "" ? "Enter your password and the current code." : null),
+    focus: pw.input,
   });
   if (!ok) return;
   try {
@@ -166,32 +160,29 @@ async function turnOffTwoStep() {
   }
 }
 
-function button(label, aria, onClick) {
-  const b = el("button", { type: "button", className: "secondary", "aria-label": aria }, label);
-  b.addEventListener("click", onClick);
+function button(label, aria, onClick, className) {
+  const b = el("button", { type: "button", className: className || "secondary", "aria-label": aria }, label);
+  b.addEventListener("click", () => onClick(b));
   return b;
 }
 
 function actions(a) {
   if (me && a.username === me) {
     return el(
-      "span",
-      {},
+      "div",
+      { className: "actions-cell" },
       button("Change password", "Change your password", () => resetPassword(a, true)),
-      " ",
       a.twoStep
-        ? button("Turn off two-step sign-in", "Turn off two-step sign-in", turnOffTwoStep)
-        : button("Turn on two-step sign-in", "Turn on two-step sign-in", turnOnTwoStep),
+        ? button("Turn off two-step", "Turn off two-step sign-in", turnOffTwoStep)
+        : button("Turn on two-step", "Turn on two-step sign-in", turnOnTwoStep),
     );
   }
   return el(
-    "span",
-    {},
-    button(a.disabled ? "Enable" : "Disable", (a.disabled ? "Enable " : "Disable ") + a.username, () => toggle(a)),
-    " ",
+    "div",
+    { className: "actions-cell" },
+    button(a.disabled ? "Enable" : "Disable", (a.disabled ? "Enable " : "Disable ") + a.username, (b) => toggle(a, b)),
     button("Reset password", "Reset password for " + a.username, () => resetPassword(a, false)),
-    " ",
-    button("Remove", "Remove " + a.username, () => remove(a)),
+    button("Remove", "Remove " + a.username, (b) => remove(a, b), "danger-outline"),
   );
 }
 
@@ -199,13 +190,13 @@ function render() {
   clear(list);
   list.removeAttribute("aria-busy");
   if (rows.length === 0) {
-    list.appendChild(el("p", {}, "There are no admins yet."));
+    list.appendChild(emptyState("No admins", "Add an admin to give someone access to this dashboard.", "admins"));
     return;
   }
   const body = rows.map((a) => [
-    me && a.username === me ? a.username + " (you)" : a.username,
-    a.disabled ? "Disabled" : "Active",
-    a.twoStep ? "On" : "Off",
+    el("span", {}, a.username, me && a.username === me ? " " : "", me && a.username === me ? badge("You", "ok") : null, me && a.username === me ? el("span", { className: "visually-hidden" }, "(you)") : null),
+    a.disabled ? badge("Disabled", "bad") : badge("Active", "ok"),
+    a.twoStep ? badge("On", "ok") : badge("Off"),
     formatTime(a.createdAt),
     formatTime(a.lastLoginAt),
     actions(a),
@@ -219,34 +210,51 @@ async function reload() {
     rows = data.admins || [];
     render();
   } catch (err) {
-    fail(err);
+    showError(list, err, reload);
   }
 }
+
+document.getElementById("add-cancel").addEventListener("click", () => dialog.close());
+dialog.addEventListener("click", (e) => {
+  if (e.target === dialog) dialog.close();
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const username = document.getElementById("new-username").value.trim().toLowerCase();
   const password = document.getElementById("new-password").value;
   const confirm = document.getElementById("new-confirm").value;
-  const problem = checkPassword(password, confirm);
-  if (problem) {
-    notice(problem, true);
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+    formError(form, "The username must be 3 to 32 characters: letters, digits, dot, underscore or hyphen.");
     return;
   }
-  const button = document.getElementById("add-admin");
-  button.disabled = true;
-  try {
-    await api("POST", "/admin/api/admins", { username, password });
-    form.reset();
-    notice("Added " + username + ".");
-    await reload();
-  } catch (err) {
-    fail(err);
-  } finally {
-    button.disabled = false;
+  const problem = checkPassword(password, confirm);
+  if (problem) {
+    formError(form, problem);
+    return;
   }
+  formError(form, "");
+  await withBusy(document.getElementById("add-admin"), async () => {
+    try {
+      await api("POST", "/admin/api/admins", { username, password });
+      form.reset();
+      dialog.close();
+      notice("Added " + username + ".");
+      await reload();
+    } catch (err) {
+      formError(form, err.message || "Something went wrong.");
+    }
+  });
 });
 
 const session = await ready;
 me = session.username || null;
+const add = el("button", { type: "button" }, "Add admin");
+add.addEventListener("click", () => {
+  form.reset();
+  formError(form, "");
+  dialog.showModal();
+  document.getElementById("new-username").focus();
+});
+setActions(add);
 await reload();

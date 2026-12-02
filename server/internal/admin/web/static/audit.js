@@ -1,7 +1,8 @@
-import { api, el, clear, ready, fail, formatTime, table } from "./common.js";
+import { api, el, clear, ready, notice, showError, formatTime, formatNumber, table, emptyState, loading, withBusy } from "./common.js";
 
 const list = document.getElementById("audit-list");
 const more = document.getElementById("more");
+const count = document.getElementById("count");
 const select = document.getElementById("action");
 
 const ACTIONS = [
@@ -48,17 +49,19 @@ function who(e) {
 
 function render() {
   clear(list);
+  list.removeAttribute("aria-busy");
   if (entries.length === 0) {
-    list.appendChild(el("p", {}, "No entries."));
+    list.appendChild(emptyState("No entries", select.value ? "Nothing has been recorded for this action yet." : "Admin actions are recorded here.", "audit"));
   } else {
     const rows = entries.map((e) => [
       formatTime(e.at),
       who(e),
-      LABELS.has(e.action) ? LABELS.get(e.action) + " (" + e.action + ")" : e.action,
+      LABELS.has(e.action) ? LABELS.get(e.action) : e.action,
       e.target ? el("code", {}, e.target) : "—",
     ]);
     list.appendChild(table("Audit log, newest first", ["Time", "Who", "Action", "Target"], rows));
   }
+  count.textContent = entries.length === 0 ? "" : "Showing " + formatNumber(entries.length) + " newest first" + (next === null ? "" : ", more available");
   more.hidden = next === null;
 }
 
@@ -73,12 +76,18 @@ async function load(append) {
     next = data.next || null;
     render();
   } catch (err) {
-    fail(err);
+    if (append) notice(err.message, true);
+    else showError(list, err, () => load(false));
   }
 }
 
-select.addEventListener("change", () => load(false));
-more.addEventListener("click", () => load(true));
+select.addEventListener("change", () => {
+  notice("");
+  clear(list).appendChild(loading());
+  more.hidden = true;
+  load(false);
+});
+more.addEventListener("click", () => withBusy(more, () => load(true)));
 
 await ready;
 await load(false);

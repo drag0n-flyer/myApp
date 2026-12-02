@@ -7,25 +7,20 @@
 <title>Accounts - Server admin</title>
 <link rel="stylesheet" href="static/admin.css">
 </head>
-<body data-page="accounts">
+<body data-page="accounts" data-title="Accounts">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-    <p class="brand">Server admin</p>
-    <p class="who" id="who"></p>
-    <nav id="nav" aria-label="Admin sections"></nav>
-</header>
 <main id="main">
-<h1>Accounts</h1>
 <div id="notice"></div>
-<form id="search-form" class="inline">
+<form id="search-form" class="toolbar" role="search">
 <div class="field">
 <label for="q">Username starts with</label>
 <input type="search" id="q" name="q" autocomplete="off" autocapitalize="off" spellcheck="false">
 </div>
 <button type="submit">Search</button>
+<button type="button" id="clear-search" class="secondary" hidden>Clear</button>
 </form>
-<div id="results"></div>
-<p><button type="button" id="more" class="secondary" hidden>Load more</button></p>
+<div id="results" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
+<p class="list-foot"><span id="count" class="muted"></span><button type="button" id="more" class="secondary" hidden>Load more</button></p>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="static/common.js"></script>
