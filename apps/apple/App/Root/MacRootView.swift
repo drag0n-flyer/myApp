@@ -12,6 +12,7 @@ struct MacRootView: View {
     @State private var detailPath: [ChatRoute] = []
     @State private var missedOnly = false
     @State private var showingNewChat = false
+    @State private var showingNewCall = false
     @State private var linkFromNewChat: URL?
     @State private var searchPresented = false
 
@@ -136,12 +137,16 @@ struct MacRootView: View {
     @ViewBuilder private var content: some View {
         switch section {
         case .calls:
-            CallHistoryContent(model: model, missedOnly: $missedOnly)
+            CallHistoryContent(model: model, missedOnly: $missedOnly, newCall: { showingNewCall = true })
+                .sheet(isPresented: $showingNewCall) { NewCallView(model: model) }
         case .contacts:
-            ContactsContent(model: model) { contactID in
+            ContactsContent(model: model, openChat: { contactID in
                 section = .chats
                 open(.chat(id: model.openChat(with: contactID)))
-            }
+            }, openChatByID: { chatID in
+                section = .chats
+                open(.chat(id: chatID))
+            })
         case .chats:
             ChatListContent(model: model, selectedChatID: selectedChatID, newChat: { showingNewChat = true }, open: open)
                 .searchable(text: $model.chatListQuery, isPresented: $searchPresented, placement: .sidebar)
