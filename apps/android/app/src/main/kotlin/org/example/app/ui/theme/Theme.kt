@@ -1,25 +1,27 @@
 package org.example.app.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.ReadOnlyComposable
 
+/** The app's own light/dark colours (no dynamic colour); extra brief colours come from [appColors]. */
 @Composable
 fun AppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> BaselineDark
-        else -> BaselineLight
-    }
-    CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
-        MaterialTheme(colorScheme = colors, typography = AppTypography, content = content)
+    CompositionLocalProvider(
+        LocalDarkTheme provides darkTheme,
+        LocalAppColors provides if (darkTheme) AppColorsDefaults.Dark else AppColorsDefaults.Light,
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) BaselineDark else BaselineLight,
+            typography = AppTypography,
+            content = content,
+        )
     }
 }
+
+/** Extra app colours (chatWallpaper, bubbleIn/Out, onBubble, bubbleMeta, tickRead, danger) for the current theme. */
+@Composable
+@ReadOnlyComposable
+fun appColors(): AppColors = LocalAppColors.current

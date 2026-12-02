@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** API 29 has no dynamic colour, so the blue baseline must supply every role the components use. */
+/** The app never uses dynamic colour: our green schemes must supply every role the components use. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BaselineThemeTest {
@@ -34,7 +34,7 @@ class BaselineThemeTest {
     }
 
     @Test
-    fun lightNavigationBarUsesBlueSeededSurfaceContainer() {
+    fun lightNavigationBarUsesBriefSurfaceContainer() {
         val (bar, container) = navBarColor(dark = false)
         assertEquals(BaselineLight.surfaceContainer, bar)
         assertEquals(container, bar)
@@ -42,11 +42,37 @@ class BaselineThemeTest {
     }
 
     @Test
-    fun darkNavigationBarUsesBlueSeededSurfaceContainer() {
+    fun darkNavigationBarUsesBriefSurfaceContainer() {
         val (bar, _) = navBarColor(dark = true)
         assertEquals(BaselineDark.surfaceContainer, bar)
         assertNotEquals(darkColorScheme().surfaceContainer, bar)
     }
+
+    @Test
+    fun schemesFollowTheBriefTokens() {
+        assertEquals(Color(0xFF0A7F5A), BaselineLight.primary)
+        assertEquals(Color(0xFF2BC48A), BaselineDark.primary)
+        assertEquals(BaselineLight.primaryContainer, BaselineLight.secondaryContainer)
+        assertEquals(BaselineDark.primaryContainer, BaselineDark.secondaryContainer)
+        assertEquals(Color(0xFFD93025), BaselineLight.error)
+        assertEquals(AppColorsDefaults.Light.danger, BaselineLight.error)
+        assertEquals(AppColorsDefaults.Dark.danger, BaselineDark.error)
+        assertEquals(AppColorsDefaults.Light.onBubble, BaselineLight.onSurface)
+        assertEquals(AppColorsDefaults.Dark.bubbleMeta, BaselineDark.onSurfaceVariant)
+    }
+
+    private fun appColorsFor(dark: Boolean): AppColors? {
+        var got: AppColors? = null
+        rule.setContent { AppTheme(darkTheme = dark) { got = appColors() } }
+        rule.waitForIdle()
+        return got
+    }
+
+    @Test
+    fun lightAppColorsFollowTheTheme() = assertEquals(AppColorsDefaults.Light, appColorsFor(dark = false))
+
+    @Test
+    fun darkAppColorsFollowTheTheme() = assertEquals(AppColorsDefaults.Dark, appColorsFor(dark = true))
 
     @Test
     fun noRoleKeepsTheDefaultPurpleTint() {
