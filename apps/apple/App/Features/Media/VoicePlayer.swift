@@ -25,6 +25,7 @@ final class VoicePlayer {
     private var selection = VoiceSelection()
     private var engine: AVAudioEngine?
     private var node: AVAudioPlayerNode?
+    private var varispeed: AVAudioUnitVarispeed?
     private var source: VoiceChunkSource?
     private var playingID: String?
     private var inFlight = 0
@@ -62,6 +63,18 @@ final class VoicePlayer {
         if VoicePlaybackPolicy.shouldStop(isInCall: inCall, isPlaying: playingMessageID != nil) { stop() }
     }
 
+    /// Playback speed: 1, 1.5 or 2 times. Kept for the next note.
+    private(set) var rate: Float = 1
+
+    /// "1×", "1.5×" or "2×".
+    var rateText: String { rate == 1.5 ? "1.5×" : "\(Int(rate))×" }
+
+    /// 1× then 1.5× then 2×, then back to 1×.
+    func cycleRate() {
+        rate = rate == 1 ? 1.5 : (rate == 1.5 ? 2 : 1)
+        varispeed?.rate = rate
+    }
+
     func isPlaying(_ messageID: String) -> Bool { playingMessageID == messageID && !isPaused }
 
     /// Stops playback and hands the audio session back. Safe to call at any time.
@@ -74,6 +87,7 @@ final class VoicePlayer {
         node?.stop()
         engine?.stop()
         node = nil
+        varispeed = nil
         engine = nil
         source = nil
         playingID = nil
@@ -95,6 +109,7 @@ final class VoicePlayer {
         node?.stop()
         engine?.stop()
         node = nil
+        varispeed = nil
         engine = nil
         source = nil
         progress = 0
@@ -116,12 +131,17 @@ final class VoicePlayer {
         beginSession()
         let engine = AVAudioEngine()
         let node = AVAudioPlayerNode()
+        let speed = AVAudioUnitVarispeed()
+        speed.rate = rate
         engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: source.format)
+        engine.attach(speed)
+        engine.connect(node, to: speed, format: source.format)
+        engine.connect(speed, to: engine.mainMixerNode, format: source.format)
         do { try engine.start() } catch { fail(messageID); return }
         totalFrames = Double(max(source.totalFrames, 1))
         self.engine = engine
         self.node = node
+        self.varispeed = speed
         self.source = source
         self.playingID = messageID
         inFlight = 0

@@ -47,19 +47,21 @@ struct MediaBubbleView: View {
                 } else if isPhoto {
                     PhotoThumbnail(url: url)
                 } else {
-                    Label(label, systemImage: "doc.fill")
-                        .font(.body)
-                        .lineLimit(2)
-                        .frame(maxWidth: mediaWidth, alignment: .leading)
+                    fileRow(symbol: "doc.fill", detail: DataFormat.size(bytes: bytes))
                 }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(isVideo ? String(localized: "Play video") : isPhoto ? String(localized: "Photo") : label))
             .accessibilityHint(Text("Opens it"))
             .accessibilityIdentifier("chat.media.open.\(messageID)")
+        case .notDownloaded where !canDownload && !isVisual:
+            fileRow(symbol: "doc.fill", detail: DataFormat.size(bytes: bytes))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(label))
+                .accessibilityIdentifier("chat.media.placeholder.\(messageID)")
         case .notDownloaded where !canDownload:
             // Nothing to fetch (sample data): a plain placeholder with the size, not a button.
-            RoundedRectangle(cornerRadius: 12)
+            Rectangle()
                 .fill(Color.secondary.opacity(0.25))
                 .frame(width: mediaWidth, height: isVisual ? mediaHeight : 80)
                 .overlay {
@@ -72,6 +74,12 @@ struct MediaBubbleView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("chat.media.placeholder.\(messageID)")
+        case .notDownloaded where !isVisual:
+            Button(action: download) { fileRow(symbol: "arrow.down", detail: DataFormat.size(bytes: bytes), filled: true) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Download"))
+                .accessibilityValue(Text(label))
+                .accessibilityIdentifier("chat.media.download.\(messageID)")
         case .notDownloaded:
             placeholder {
                 Image(systemName: "arrow.down")
@@ -89,10 +97,17 @@ struct MediaBubbleView: View {
                 Text(label).font(.caption.weight(.semibold))
             }
             .frame(width: mediaWidth, height: isVisual ? mediaHeight : nil)
+            .background(isVisual ? Color.secondary.opacity(0.2) : Color.clear)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label))
             .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
             .accessibilityIdentifier("chat.media.progress.\(messageID)")
+        case .failed where !isVisual:
+            Button(action: download) { fileRow(symbol: "exclamationmark.arrow.triangle.2.circlepath", detail: String(localized: "Couldn't download"), filled: true) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Couldn't download"))
+                .accessibilityHint(Text("Downloads it again"))
+                .accessibilityIdentifier("chat.media.retry.\(messageID)")
         case .failed:
             placeholder {
                 Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
@@ -108,10 +123,28 @@ struct MediaBubbleView: View {
         }
     }
 
+    /// A file: a round icon, the name and the size or state under it.
+    private func fileRow(symbol: String, detail: String, filled: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(filled ? Color.white : AppColor.accent)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(filled ? AppColor.accent : AppColor.accentContainer))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name ?? MediaFileName.fallback).font(.body).lineLimit(2).multilineTextAlignment(.leading)
+                Text(detail).font(.caption).foregroundStyle(AppColor.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minWidth: 200, maxWidth: mediaWidth + 40, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     /// A blurred grey block with centred content that starts the download when tapped.
     private func placeholder<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         Button(action: download) {
-            RoundedRectangle(cornerRadius: 12)
+            Rectangle()
                 .fill(LinearGradient(colors: [.gray.opacity(0.5), .gray.opacity(0.3)], startPoint: .top, endPoint: .bottom))
                 .frame(width: mediaWidth, height: isVisual ? mediaHeight : 80)
                 .overlay {
@@ -170,25 +203,38 @@ struct VoiceMessageView: View {
     private var failedToPlay: Bool { player?.failedMessageIDs.contains(messageID) == true }
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 10) {
             button
             if failedToPlay || state == .failed {
                 Text("Couldn't download").font(.caption)
-            } else if isCurrent {
-                ProgressView(value: progress)
-                    .frame(width: 96)
-                    .tint(isMine ? Color.white : Color.accentColor)
-                Text(VoiceSelection.elapsedText(progress: progress, duration: duration)).font(.caption.monospacedDigit()).opacity(0.7)
             } else {
-                HStack(spacing: 2) {
-                    ForEach(bars.indices, id: \.self) { i in
-                        Capsule().frame(width: 2.5, height: bars[i]).opacity(0.75)
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    ProgressView(value: progress)
+                        .tint(AppColor.accent)
+                        .accessibilityHidden(true)
+                    Text(isCurrent ? VoiceSelection.elapsedText(progress: progress, duration: duration) : Message.clockText(duration))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(AppColor.textSecondary)
+                        .accessibilityHidden(true)
                 }
-                .accessibilityHidden(true)
-                Text(Message.clockText(duration)).font(.caption).opacity(0.7)
+                .frame(minWidth: 110)
+                if isCurrent, let player {
+                    Button { player.cycleRate() } label: {
+                        Text(verbatim: player.rateText)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(AppColor.accentContainer))
+                            .foregroundStyle(AppColor.onAccentContainer)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Playback speed"))
+                    .accessibilityValue(Text(verbatim: player.rateText))
+                    .accessibilityIdentifier("chat.voice.speed.\(messageID)")
+                }
             }
         }
+        .frame(minWidth: 210, alignment: .leading)
     }
 
     @ViewBuilder
@@ -220,7 +266,7 @@ struct VoiceMessageView: View {
         case .downloading(let fraction):
             ProgressView(value: fraction)
                 .progressViewStyle(.circular)
-                .frame(width: 28, height: 28)
+                .frame(width: 38, height: 38)
                 .accessibilityLabel(Text("Voice message, \(Message.clockText(duration))"))
                 .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
         }
@@ -228,9 +274,9 @@ struct VoiceMessageView: View {
 
     private func circle(systemName: String) -> some View {
         Image(systemName: systemName)
-            .font(.caption)
-            .frame(width: 28, height: 28)
-            .background(Circle().fill(isMine ? Color.white.opacity(0.25) : Color.accentColor))
+            .font(.body)
+            .frame(width: 38, height: 38)
+            .background(Circle().fill(AppColor.accent))
             .foregroundStyle(.white)
     }
 }

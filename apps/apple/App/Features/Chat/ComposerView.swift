@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import UIKit
 #endif
 
-/// Floating glass composer: attach, message field, mic or send.
+/// The composer: attach, a rounded message field with the camera, and a round mic or send button.
 struct ComposerView: View {
     @Binding var text: String
     let send: () -> Void
@@ -61,6 +61,15 @@ struct ComposerView: View {
     private var pickerOpen: Bool { showPhotos || showFiles }
     #endif
 
+    /// The camera button inside the field (iPhone), only while nothing is typed.
+    private var cameraShown: Bool {
+        #if os(iOS)
+        return isEmpty && !editsAttachment && editing == nil && (sendAttachment == nil || CameraPicker.isAvailable)
+        #else
+        return false
+        #endif
+    }
+
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// Editing a photo or file: an empty field is allowed, it removes the caption.
     private var editsAttachment: Bool {
@@ -78,13 +87,15 @@ struct ComposerView: View {
                     .font(.footnote)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .glassBackground(in: Capsule())
+                    .background(AppColor.bubbleIn, in: Capsule())
                     .accessibilityIdentifier("chat.voice.hint")
             }
             controls
         }
         .padding(.horizontal, 10)
+        .padding(.top, 6)
         .padding(.bottom, 6)
+        .background(AppColor.chatWallpaper, ignoresSafeAreaEdges: .bottom)
     }
 
     /// Reply or edit bar above the field.
@@ -93,15 +104,15 @@ struct ComposerView: View {
         if editing != nil || replyingTo != nil {
             HStack(spacing: 10) {
                 Image(systemName: editing != nil ? "pencil" : "arrowshape.turn.up.left")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(AppColor.accent)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     if let editing {
-                        Text("Editing").font(.caption.weight(.semibold))
-                        Text(editing.previewText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("Editing").font(.caption.weight(.semibold)).foregroundStyle(AppColor.accent)
+                        Text(editing.previewText).font(.caption).foregroundStyle(AppColor.textSecondary).lineLimit(1)
                     } else if let replyingTo {
-                        Text("Replying to \(replyingToName)").font(.caption.weight(.semibold))
-                        Text(replyingTo.previewText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("Replying to \(replyingToName)").font(.caption.weight(.semibold)).foregroundStyle(AppColor.accent)
+                        Text(replyingTo.previewText).font(.caption).foregroundStyle(AppColor.textSecondary).lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,9 +126,12 @@ struct ComposerView: View {
                 .accessibilityLabel("Cancel")
                 .accessibilityIdentifier("chat.bar.close")
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .glassBackground(in: RoundedRectangle(cornerRadius: 16))
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
+            .padding(.vertical, 2)
+            .background(AppColor.surfaceRaised)
+            .overlay(alignment: .leading) { Rectangle().fill(AppColor.accent).frame(width: 4) }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             // Contain, so the close button keeps its own identifier instead of taking the bar's.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(editing != nil ? "chat.editbar" : "chat.replybar")
@@ -151,9 +165,10 @@ struct ComposerView: View {
                 }
             } label: {
                 Image(systemName: "plus")
-                    .font(.title3.weight(.medium))
+                    .font(.title2.weight(.regular))
+                    .foregroundStyle(AppColor.textSecondary)
                     .frame(width: 42, height: 42)
-                    .glassBackground(in: Circle())
+                    .contentShape(Circle())
             }
             .accessibilityLabel("Attach")
             .expectsReturn(when: pickerOpen)
@@ -189,14 +204,40 @@ struct ComposerView: View {
                 Task { await importPicked(items) }
             }
 
-            TextField("Message", text: $text, axis: .vertical)
-                .lineLimit(1...5)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .frame(minHeight: 42)
-                .glassBackground(in: RoundedRectangle(cornerRadius: 21))
-                .accessibilityIdentifier("chat.composer.field")
-                .onSubmit(send)
+            HStack(alignment: .bottom, spacing: 0) {
+                TextField("Message", text: $text, axis: .vertical)
+                    .lineLimit(1...6)
+                    .textFieldStyle(.plain)
+                    .padding(.leading, 14)
+                    .padding(.trailing, cameraShown ? 4 : 14)
+                    .padding(.vertical, 10)
+                    .accessibilityIdentifier("chat.composer.field")
+                    .onSubmit(send)
+                    #if os(macOS)
+                    // Return sends; Shift-Return adds a line.
+                    .onKeyPress(keys: [.return], phases: .down) { press in
+                        if press.modifiers.contains(.shift) { return .ignored }
+                        send()
+                        return .handled
+                    }
+                    #endif
+                #if os(iOS)
+                if cameraShown {
+                    Button { cameraTapped() } label: {
+                        Image(systemName: "camera")
+                            .font(.title3)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .frame(width: 42, height: 42)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Camera")
+                    .accessibilityIdentifier("chat.composer.camera")
+                }
+                #endif
+            }
+            .frame(minHeight: 42)
+            .background(AppColor.bubbleIn, in: RoundedRectangle(cornerRadius: 21))
             }
 
             if let session, session.state == .locked || session.state == .preview {
@@ -207,7 +248,7 @@ struct ComposerView: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(width: 42, height: 42)
-                        .background(Circle().fill(.tint))
+                        .background(Circle().fill(AppColor.accent))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Send voice message")
@@ -220,7 +261,7 @@ struct ComposerView: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(width: 42, height: 42)
-                        .background(Circle().fill(.tint))
+                        .background(Circle().fill(AppColor.accent))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Send")
@@ -295,7 +336,7 @@ struct ComposerView: View {
         .padding(.horizontal, 8)
         .frame(minHeight: 42)
         .frame(maxWidth: .infinity)
-        .glassBackground(in: Capsule())
+        .background(AppColor.bubbleIn, in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat.voice.bar")
     }
@@ -373,17 +414,16 @@ struct ComposerView: View {
         let lockProgress = min(1, max(0, -(session?.dragOffset.dy ?? 0) / VoiceGesture.lockDistance))
         let icon = Image(systemName: holding ? "mic.fill" : "mic")
             .font(.title3)
-            .foregroundStyle(holding ? Color.white : Color.accentColor)
+            .foregroundStyle(Color.white)
             .frame(width: 42, height: 42)
-            .background(Circle().fill(holding ? Color.red : Color.clear))
-            .glassBackground(in: Circle())
+            .background(Circle().fill(holding ? AppColor.danger : AppColor.accent))
             .scaleEffect(holding ? 1.25 : 1)
             .overlay(alignment: .top) {
                 if holding {
                     Image(systemName: state == .willLock ? "lock.fill" : "lock")
                         .font(.footnote)
                         .padding(8)
-                        .glassBackground(in: Circle())
+                        .background(AppColor.bubbleIn, in: Circle())
                         .opacity(0.4 + 0.6 * lockProgress)
                         .offset(y: -(VoiceGesture.lockDistance + 14))
                         .accessibilityHidden(true)
@@ -448,6 +488,10 @@ struct ComposerView: View {
     // MARK: - Importing
 
     #if os(iOS)
+    private func cameraTapped() {
+        if sendAttachment == nil { sendSample(.photo(bytes: 310_000)) } else { Task { await openCamera() } }
+    }
+
     private func openCamera() async {
         switch await CameraPicker.requestAccess() {
         case .allowed: showCamera = true

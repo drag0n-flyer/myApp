@@ -115,7 +115,7 @@ struct LinkPreviewCardView: View {
                     Text(desc).font(.footnote).lineLimit(3)
                 }
                 if let host = url?.host {
-                    Text(host).font(.caption).foregroundStyle(isMine ? Color.white.opacity(0.8) : Color.secondary).lineLimit(1)
+                    Text(host).font(.caption).foregroundStyle(AppColor.textSecondary).lineLimit(1)
                 }
             }
             .padding(.horizontal, 8)
@@ -123,8 +123,7 @@ struct LinkPreviewCardView: View {
             .padding(.top, card.image == nil ? 6 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(isMine ? 0 : 0.06), in: RoundedRectangle(cornerRadius: 12))
-        .background(isMine ? Color.white.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
