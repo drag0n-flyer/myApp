@@ -564,7 +564,19 @@ public final class LiveChatStore: ChatStore {
         return true
     }
 
-    private enum UploadOutcome { case done, failed, permanent, cancelled, tooBig }
+    private enum UploadOutcome { case done, failed, permanent, cancelled, tooBig, suspended }
+
+    /// Uploads and downloads that waited because the account was suspended start again (the suspension was lifted).
+    public func resumeSuspendedUploads() async {
+        guard !closed else { return }
+        if let attachments { _ = background { await attachments.resumeSuspendedDownloads() } }
+        let waiting = suspendedUploads
+        suspendedUploads = []
+        for id in waiting { startUpload(id) }
+    }
+
+    /// Messages whose upload was answered "suspended": they stay "sending" and wait for the lift.
+    private var suspendedUploads: Set<String> = []
 
     /// Runs the upload of a pending attachment in the background, once per message at a time.
     private func startUpload(_ messageID: String) {
@@ -586,6 +598,8 @@ public final class LiveChatStore: ChatStore {
                 outcome = .permanent
             } catch let error as AttachmentServiceError where error == .tooBig {
                 outcome = .tooBig
+            } catch let error as ServerError where error.code == ServerError.suspended.code {
+                outcome = .suspended
             } catch {
                 outcome = .failed
             }
@@ -607,6 +621,9 @@ public final class LiveChatStore: ChatStore {
         guard !closed else { return }
         switch outcome {
         case .done, .cancelled: break
+        case .suspended:
+            // Not now, never no: the row stays "sending" and the upload starts again when the suspension lifts.
+            suspendedUploads.insert(messageID)
         case .failed:
             _ = try? repo.markUnsentFailed(id: messageID)
         case .tooBig:

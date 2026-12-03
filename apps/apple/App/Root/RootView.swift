@@ -42,6 +42,9 @@ struct RootView: View {
         .alert("Calls aren't available on this server.", isPresented: $model.callsOffAlert) {
             Button("OK", role: .cancel) {}
         }
+        .alert("This account is suspended on this server. Contact the person who runs it.", isPresented: $model.callsSuspendedAlert) {
+            Button("OK", role: .cancel) {}
+        }
         .alert("Your chats couldn't be opened", isPresented: $model.liveStoreUnavailable) {
             Button("Try again") { Task { await model.retryLiveStore() } }
         } message: {

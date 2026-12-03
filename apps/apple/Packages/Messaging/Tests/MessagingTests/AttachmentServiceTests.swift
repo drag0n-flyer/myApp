@@ -31,6 +31,10 @@ private final class FlakyTransport: HTTPTransport, @unchecked Sendable {
     private var _ranges: [String] = []
     private var cutFirstDownloadAt: Int?
     private var forceStatus: Int?
+    private var suspended = false
+
+    /// While on, every request answers 403 `account_suspended`.
+    func suspend(_ on: Bool) { lock.withLock { suspended = on } }
 
     init(_ inner: HTTPTransport, cutFirstDownloadAt: Int? = nil, forceStatus: Int? = nil) {
         self.inner = inner
@@ -40,6 +44,10 @@ private final class FlakyTransport: HTTPTransport, @unchecked Sendable {
     var ranges: [String] { lock.withLock { _ranges } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if lock.withLock({ suspended }) {
+            return (Data(#"{"error":{"code":"account_suspended","message":"x"}}"#.utf8),
+                    HTTPURLResponse(url: request.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!)
+        }
         guard request.httpMethod == "GET", request.url?.path.hasPrefix("/v1/attachments/") == true else {
             return try await inner.send(request)
         }
@@ -61,7 +69,15 @@ private final class FlakyTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
+private final class TestNow: @unchecked Sendable {
+    private let lock = NSLock()
+    private var t = Date()
+    var value: Date { lock.withLock { t } }
+    func advance(_ s: TimeInterval) { lock.withLock { t = t.addingTimeInterval(s) } }
+}
+
 private struct Rig {
+    let now: TestNow
     let server: FakeServer
     let alice: TestDevice
     let bob: TestDevice
@@ -73,6 +89,7 @@ private struct Rig {
 
 private func makeRig(cut: Int? = nil, status: Int? = nil) async -> Rig {
     let server = FakeServer()
+    let rigNow = TestNow()
     let alice = await makeDevice(server, account: "acc-alice", username: "alice")
     let bob = await makeDevice(server, account: "acc-bob", username: "bob")
     for (device, peer) in [(alice, bob.accountID), (bob, alice.accountID)] {
@@ -85,8 +102,8 @@ private func makeRig(cut: Int? = nil, status: Int? = nil) async -> Rig {
         session: SessionStore(storage: MemorySessionStorage(
             Session(host: FakeServer.host, accountID: bob.accountID, deviceID: bob.deviceID,
                     token: "test.\(bob.accountID).\(bob.deviceID)"))),
-        transport: flaky)
-    return Rig(server: server, alice: alice, bob: bob, bobDeps: deps, flaky: flaky,
+        transport: flaky, now: { rigNow.value })
+    return Rig(now: rigNow, server: server, alice: alice, bob: bob, bobDeps: deps, flaky: flaky,
                bobEnqueuer: RecordingEnqueuer(repo: bob.deps.repo, me: bob.accountID),
                aliceEnqueuer: RecordingEnqueuer(repo: alice.deps.repo, me: alice.accountID))
 }
@@ -167,6 +184,24 @@ private func deliver(_ rig: Rig, size: Int, kind: MediaKind, name: String = "pic
         #expect(try Data(contentsOf: URL(fileURLWithPath: path)) == data)
         #expect(await service.mediaState(messageID: message.id)?.phase == .local(URL(fileURLWithPath: path)))
         #expect(!FileManager.default.fileExists(atPath: rig.bobDeps.mediaDirectory.appendingPathComponent("\(id).part").path))
+    }
+
+    @Test func aDownloadWhileSuspendedWaitsAndRestartsAfterTheLift() async throws {
+        let rig = await makeRig()
+        let (message, data) = try await deliver(rig, size: 50_000, kind: .photo)
+        let service = AttachmentService(
+            deps: rig.bobDeps, outbox: rig.bobEnqueuer, network: { .wifi }, settings: { AutoDownloadSettings() })
+        let id = try #require(try rig.bob.deps.repo.attachment(messageID: message.id)).id
+        rig.flaky.suspend(true)
+        await #expect(throws: ServerError.suspended) { try await service.download(attachmentID: id) }
+        // Not failed: back to the state before the attempt, so nothing waits for a manual tap.
+        #expect(try rig.bob.deps.repo.attachment(id: id)?.state == "remote")
+        rig.flaky.suspend(false)
+        rig.now.advance(61)
+        await service.resumeSuspendedDownloads()
+        let done = try #require(try rig.bob.deps.repo.attachment(id: id))
+        #expect(done.state == "local")
+        #expect(try Data(contentsOf: URL(fileURLWithPath: try #require(done.localPath))) == data)
     }
 
     @Test func segmentsAreRangeRequests() async throws {

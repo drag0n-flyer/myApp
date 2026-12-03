@@ -47,6 +47,10 @@ final class AppModel {
     var deviceRemovedAlert = false
     /// "Calls aren't available on this server." (`CallStartCheck`)
     var callsOffAlert = false
+    /// The suspended sentence, shown when a call is started on a suspended account.
+    var callsSuspendedAlert = false
+    /// The check before a call is running (`CallStartCheck`); a second tap is ignored meanwhile.
+    private var checkingCallStart = false
     /// This build lacks the shared app group or keychain group (`AppLaunchMode.brokenSetup`): live sign-in is refused
     /// (the session would be stranded where the notification extension cannot read it) and a blocking error is shown.
     /// Never sample data.
@@ -836,10 +840,14 @@ final class AppModel {
     /// Hears from the client when the server starts or stops saying "account suspended".
     private func watchSuspension() async {
         guard !isSampleData, let client = live?.client else { return }
-        await client.setOnSuspendedChange { [weak self] on in await self?.suspensionChanged(on) }
+        // The notices hop to the main actor one by one and may arrive out of order: the handler reads the client's
+        // current value instead of trusting the one that came with the notice.
+        await client.setOnSuspendedChange { [weak self] _ in await self?.suspensionChanged() }
     }
 
-    private func suspensionChanged(_ on: Bool) async {
+    private func suspensionChanged() async {
+        guard let client = live?.client else { return }
+        let on = await client.isSuspended
         guard isSuspended != on else { return }
         isSuspended = on
         guard !on, live?.isSignedIn == true, !signOutGate.userSignedOut else { return }
@@ -855,6 +863,7 @@ final class AppModel {
         await replenishKeyPackages()
         await registerForPushIfAllowed()
         await messaging?.store.flushOutbox()
+        await messaging?.store.resumeSuspendedUploads()   // photos, files and downloads that waited
     }
 
     private func startLive() async {
@@ -1042,11 +1051,18 @@ final class AppModel {
         guard let contact = chatStore.contact(id: contactID) else { return }
         // A server without call relays: no call screen, no call line, an alert on the screen that asked.
         guard let signaling = liveCalls?.signaling else { calls.start(with: contact, video: video); return }
+        // Suspended: say so at once; the call would only fail after the socket wait.
+        if isSuspended { callsSuspendedAlert = true; return }
+        // A second tap while the check runs does not start a second call.
+        guard !checkingCallStart else { return }
+        checkingCallStart = true
         Task {
+            defer { checkingCallStart = false }
             await CallStartCheck.startIfAllowed(
                 signaling,
                 start: { [weak self] in self?.calls.start(with: contact, video: video) },
-                callsOff: { [weak self] in self?.callsOffAlert = true })
+                callsOff: { [weak self] in self?.callsOffAlert = true },
+                suspended: { [weak self] in self?.callsSuspendedAlert = true })
         }
     }
 

@@ -38,6 +38,20 @@ private let relay = IceServer(urls: ["turn:r.example"], username: "u", credentia
         #expect(await CallStartCheck.run(s) == .go)
     }
 
+    @Test func aSuspendedAccountIsReportedAtOnceAndStartsNothing() async {
+        let s = IceScript(.failure(CallError.suspended))
+        #expect(await CallStartCheck.run(s) == .suspended)
+        var started = 0, off = 0, suspended = 0
+        await CallStartCheck.startIfAllowed(s, start: { started += 1 }, callsOff: { off += 1 }, suspended: { suspended += 1 })
+        #expect(started == 0 && off == 0 && suspended == 1)
+    }
+
+    @Test func aCheckThatHangsGivesWayAfterTheLimitAndTheCallProceeds() async {
+        let s = HangingIce()
+        let result = await CallStartCheck.run(s, limit: .milliseconds(50))
+        #expect(result == .go)
+    }
+
     @Test func relaysMeanGo() async {
         let s = IceScript(.success([relay]))
         #expect(await CallStartCheck.run(s) == .go)
@@ -87,6 +101,35 @@ private let relay = IceServer(urls: ["turn:r.example"], username: "u", credentia
         #expect(await fetched.n == 2)
     }
 
+    @Test func credentialsAreNeverKeptPastTheirLifetime() async throws {
+        let now = Box(Date(timeIntervalSince1970: 1_000))
+        let cache = IceServerCache(now: { now.value })
+        let fetched = Counter()
+        let fetch: @Sendable () async throws -> (servers: [IceServer], ttl: Int) = {
+            await fetched.add()
+            return ([relay], 70)   // 70 s of life: kept for 40 s (lifetime minus a 30 s margin), not 60
+        }
+        _ = try await cache.servers(fetch: fetch)
+        now.value = now.value.addingTimeInterval(39)
+        _ = try await cache.servers(fetch: fetch)
+        #expect(await fetched.n == 1)
+        now.value = now.value.addingTimeInterval(2)
+        _ = try await cache.servers(fetch: fetch)
+        #expect(await fetched.n == 2)
+    }
+
+    @Test func tooLittleLifetimeLeftIsNotCached() async throws {
+        let cache = IceServerCache(now: { Date() })
+        let fetched = Counter()
+        let fetch: @Sendable () async throws -> (servers: [IceServer], ttl: Int) = {
+            await fetched.add()
+            return ([relay], 20)
+        }
+        _ = try await cache.servers(fetch: fetch)
+        _ = try await cache.servers(fetch: fetch)
+        #expect(await fetched.n == 2)
+    }
+
     @Test func aFailedFetchIsNotCached() async {
         let cache = IceServerCache(now: { Date() })
         let fetched = Counter()
@@ -105,3 +148,18 @@ private final class Box: @unchecked Sendable {
 }
 
 private actor Counter { var n = 0; func add() { n += 1 } }
+
+/// `iceServers()` that never answers (until cancelled).
+private final class HangingIce: CallSignaling, @unchecked Sendable {
+    let events = AsyncStream<CallServerEvent> { _ in }
+    func invite(callID: String, to accountID: String, video: Bool, payload: Data) async throws {}
+    func answer(callID: String, payload: Data) async throws {}
+    func signal(callID: String, payload: Data) async throws {}
+    func decline(callID: String) async throws {}
+    func hangup(callID: String) async throws {}
+    func status(callID: String) async throws -> CallStatus { .unknown }
+    func iceServers() async throws -> [IceServer] {
+        try await Task.sleep(for: .seconds(60))
+        return []
+    }
+}

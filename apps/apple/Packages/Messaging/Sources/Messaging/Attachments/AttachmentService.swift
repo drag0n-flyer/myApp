@@ -266,6 +266,16 @@ public actor AttachmentService {
         try? await download(attachmentID: record.id)
     }
 
+    /// Downloads that were answered "suspended" start again (the suspension was lifted).
+    public func resumeSuspendedDownloads() async {
+        let waiting = suspendedDownloads
+        suspendedDownloads = []
+        for id in waiting { try? await download(attachmentID: id) }
+    }
+
+    /// Attachments whose download was answered "suspended": back to `remote`, started again on the lift.
+    private var suspendedDownloads: Set<String> = []
+
     private func part(_ id: String) -> URL { deps.mediaDirectory.appendingPathComponent("\(id).part") }
 
     private func run(_ initial: AttachmentRecord) async throws {
@@ -319,6 +329,13 @@ public actor AttachmentService {
             try? deps.repo.setAttachmentState(id: id, state: "remote", downloaded: offset, localPath: nil)
             onChange()
             throw CancellationError()
+        } catch let error as ServerError where error.code == ServerError.suspended.code {
+            // Not now, never no: back to the state before the attempt (the bytes so far are kept), and started
+            // again when the suspension lifts instead of waiting for a manual tap.
+            try? deps.repo.setAttachmentState(id: id, state: "remote", downloaded: offset, localPath: nil)
+            suspendedDownloads.insert(id)
+            onChange()
+            throw error
         } catch {
             // Gone from the server (expired) or corrupt: nothing to resume from.
             let restart = (error as? ServerError)?.status == 404 || !(error is ServerError || error is AttachmentServiceError)

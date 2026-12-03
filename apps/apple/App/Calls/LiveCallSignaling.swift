@@ -80,6 +80,7 @@ final class LiveCallSignaling: CallSignaling {
         switch e.code {
         case "calls_disabled": return CallError.disabled
         case "not_found": return CallError.notFound
+        case ServerError.suspended.code: return CallError.suspended
         default: return e
         }
     }

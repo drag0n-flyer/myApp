@@ -5,33 +5,49 @@ import Foundation
 /// started the call shows an alert instead. Anything else, a network error included, is not "calls off": the call
 /// starts and goes on, or fails, as it always did.
 public enum CallStartCheck: Equatable, Sendable {
-    case go, callsOff
+    case go, callsOff, suspended
 
     /// Asks for the ICE servers. The answer is kept by `IceServerCache`, so the call's own setup does not ask again.
-    public static func run(_ signaling: CallSignaling) async -> CallStartCheck {
-        do {
-            _ = try await signaling.iceServers()
-            return .go
-        } catch CallError.disabled {
-            return .callsOff
-        } catch {
-            return .go
+    /// A check that takes longer than `limit` gives way: the call proceeds as it did before the check existed.
+    public static func run(_ signaling: CallSignaling, limit: Duration = .seconds(3)) async -> CallStartCheck {
+        await withTaskGroup(of: CallStartCheck.self) { group in
+            group.addTask {
+                do {
+                    _ = try await signaling.iceServers()
+                    return .go
+                } catch CallError.disabled {
+                    return .callsOff
+                } catch CallError.suspended {
+                    return .suspended
+                } catch {
+                    return .go
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return .go
+            }
+            let first = await group.next() ?? .go
+            group.cancelAll()
+            return first
         }
     }
 
     /// Starts the call only when the server has calls on; otherwise tells the caller's screen (`callsOff`).
     @MainActor
     public static func startIfAllowed(_ signaling: CallSignaling, start: @MainActor () -> Void,
-                                      callsOff: @MainActor () -> Void) async {
+                                      callsOff: @MainActor () -> Void,
+                                      suspended: @MainActor () -> Void = {}) async {
         switch await run(signaling) {
         case .go: start()
         case .callsOff: callsOff()
+        case .suspended: suspended()
         }
     }
 }
 
 /// Holds the ICE servers of the call being set up, so the check before the call and the call's own setup share one
-/// request. Servers are kept until 10 minutes before their `ttl` runs out, and in any case for a minute.
+/// request. Kept for a minute at most, and never past the credentials' life minus a safety margin.
 public actor IceServerCache {
     private let now: @Sendable () -> Date
     private var servers: [IceServer]?
@@ -59,8 +75,15 @@ public actor IceServerCache {
         }
     }
 
+    private static let keepFor: TimeInterval = 60
+    private static let margin: TimeInterval = 30
+
     private func store(_ s: [IceServer], ttl: Int) {
+        // Never past the credentials' life: the shorter of a minute and the lifetime minus a safety margin; with
+        // too little left, nothing is kept.
+        let keep = min(Self.keepFor, TimeInterval(ttl) - Self.margin)
+        guard keep > 0 else { servers = nil; return }
         servers = s
-        refreshAt = now().addingTimeInterval(max(TimeInterval(ttl) - 600, 60))
+        refreshAt = now().addingTimeInterval(keep)
     }
 }

@@ -46,10 +46,6 @@ public actor Outbox: ControlSender {
     /// reads it too, so one switch governs sending and showing.
     public nonisolated let readReceiptsEnabled: @Sendable () -> Bool
     private var flushing = false
-    /// A send was answered "account suspended" and nothing has gone out since. While set, the 24 hour age limit does
-    /// not fail a queued message: a suspension can outlast it, and nothing queued is lost to it.
-    private var suspendedSeen = false
-
     /// True for the error of a suspended account (`ServerError.suspended`).
     static func isSuspended(_ error: Error) -> Bool { (error as? ServerError)?.code == ServerError.suspended.code }
 
@@ -171,26 +167,26 @@ public actor Outbox: ControlSender {
         // A control message has no message row; its envelope time is when it was queued.
         let queuedAt = try deps.repo.message(id: item.messageID)?.receivedAt
             ?? Date(timeIntervalSince1970: Double(envelope.at) / 1000)
-        if !suspendedSeen, deps.now().timeIntervalSince(queuedAt) > Self.maxAge {
-            try deps.repo.completeSend(id: item.messageID, status: "failed")
-            return true
-        }
         switch await attempt(envelope, chatID: item.chatID, item: item) {
         case .sent:
-            suspendedSeen = false
             try deps.repo.completeSend(id: item.messageID, status: "sent")
             return true
         case .suspended:
             // Not now: the row stays as it is (no attempt used, nothing failed) and goes out once the account works.
-            suspendedSeen = true
             return false
         case .failed:
             try deps.repo.completeSend(id: item.messageID, status: "failed")
             return true
         case .waiting:
+            // Waiting for the mode is not a suspension: the age limit still ends it (after the check ran).
+            if deps.now().timeIntervalSince(queuedAt) > Self.maxAge {
+                try deps.repo.completeSend(id: item.messageID, status: "failed")
+                return true
+            }
             return false
         case .retry:
-            if item.attempts + 1 >= Self.maxAttempts {
+            // The age limit counts only after an attempt, so a suspended answer (or a success) is seen first.
+            if item.attempts + 1 >= Self.maxAttempts || deps.now().timeIntervalSince(queuedAt) > Self.maxAge {
                 try deps.repo.completeSend(id: item.messageID, status: "failed")
                 return true
             }
