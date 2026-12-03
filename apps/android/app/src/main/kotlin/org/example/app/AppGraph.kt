@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -122,8 +123,9 @@ private const val SHUTDOWN_MS = 10_000L
  * The status from the socket state, whether the session is gone and the network. A replaced or revoked socket, or a
  * session that ended, will not reconnect by itself: that is Offline, not "Connecting…" forever.
  */
-internal fun statusOf(socket: ConnectionState?, sessionGone: Boolean, networkUp: Boolean): ConnectionStatus = when {
+internal fun statusOf(socket: ConnectionState?, sessionGone: Boolean, networkUp: Boolean, suspended: Boolean = false): ConnectionStatus = when {
     sessionGone || socket == ConnectionState.Replaced || socket == ConnectionState.Revoked -> ConnectionStatus.Offline
+    suspended && networkUp -> ConnectionStatus.Suspended
     else -> ConnectionStatus.from(socketConnected = socket == ConnectionState.Connected, hasNetwork = networkUp)
 }
 
@@ -248,6 +250,8 @@ class AppGraph(
     private val socketState = MutableStateFlow<ConnectionState?>(null)
     /** True once the session that was open has ended (sign-out, revocation): nothing will reconnect. */
     private val sessionGone = MutableStateFlow(false)
+    /** The server answers `account_suspended` to this session: a notice, never a sign-out. */
+    private val accountSuspended = MutableStateFlow(false)
     /** The system's current default network (any object: the callbacks' `Network`, or a test's stand-in). */
     private var defaultNetwork: Any? = null
 
@@ -257,7 +261,7 @@ class AppGraph(
      */
     val connectionStatus: StateFlow<ConnectionStatus> =
         if (sampleData) MutableStateFlow(ConnectionStatus.Connected)
-        else combine(socketState, sessionGone, networkUp, ::statusOf)
+        else combine(socketState, sessionGone, networkUp, accountSuspended, ::statusOf)
             .stateIn(scope, SharingStarted.Eagerly, statusOf(null, false, networkUp.value))
 
     /** The system reports a default network. Also the test seam. */
@@ -559,16 +563,22 @@ class AppGraph(
         }
     }
 
+    /** Where a session's "suspended" flag comes from. A test seam: the real one is the session's client. */
+    internal var suspensionOf: (LiveSession) -> Flow<Boolean> = { it.client.suspended }
+
     private fun start(session: LiveSession) {
-        session.scope.launch {
-            quietly("start") { session.start() }
-            if (seedNameOnOpen) quietly("own name") { seedOwnName(session) }
-            quietly("push") { org.example.app.live.PushWiring.registerAfterSignIn(appContext, session.client) }
-        }
+        session.scope.launch { sessionStartWork(session) }
         session.scope.launch { quietly("read chats") { org.example.app.live.PushWiring.cancelReadChats(appContext, session.chatStore) } }
         val live = session.socket.socket
         sessionGone.value = false
         session.scope.launch { live.states.collect { socketState.value = it } }
+        session.scope.launch {
+            // The suspension lifted: do what a session start does (queued sends and creates go out, push is registered again), no restart.
+            suspensionOf(session).collectLifts(onChange = { accountSuspended.value = it }) {
+                // Not the start-up sweep: it deletes partial downloads and must only run before any download begins.
+                session.scope.launch { sessionStartWork(session, lift = true) }
+            }
+        }
         // The socket's events have one collector: the watcher. A pushed inbox item is read on the way through.
         // Call frames go on to the session's `LiveCallEngine`.
         val events = live.events.onEach {
@@ -592,6 +602,13 @@ class AppGraph(
         updateSocket()
     }
 
+    /** What a session does when it opens, and again when a suspension of the account lifts. */
+    private suspend fun sessionStartWork(session: LiveSession, lift: Boolean = false) {
+        quietly("start") { session.start(startup = !lift) }
+        if (seedNameOnOpen) quietly("own name") { seedOwnName(session) }
+        quietly("push") { org.example.app.live.PushWiring.registerAfterSignIn(appContext, session.client) }
+    }
+
     private suspend fun quietly(what: String, block: suspend () -> Unit) {
         try {
             block()
@@ -610,6 +627,7 @@ class AppGraph(
             if (it != null) liveSignals = null
         }.also {
             socketState.value = null
+            accountSuspended.value = false
             if (it != null) sessionGone.value = true
         }
     }
@@ -647,9 +665,19 @@ class AppGraph(
         if (sampleData) { org.example.app.profile.ProfilePhotoCache.clear(); _sessionEnds.value += 1; return }
         // In the graph's scope: leaving the screen or a rotation must not stop it between the revoke and the wipe.
         scope.async {
-            val own = accountService.devices().firstOrNull { it.isThisDevice }
-            // A device the server does not list is already gone from the account: nothing to revoke, the wipe is all that is left.
-            own?.let { accountService.removeDevice(it.id) }
+            // A suspended account cannot be asked to revoke this device (the device stays listed on the server); the wipe still runs.
+            // The open session's client, or the account's own client when no session is open.
+            fun suspendedNow() = (liveSession?.client ?: liveAccount.sessionClient)?.suspended?.value == true
+            if (!suspendedNow()) {
+                try {
+                    val own = accountService.devices().firstOrNull { it.isThisDevice }
+                    // A device the server does not list is already gone from the account: nothing to revoke, the wipe is all that is left.
+                    own?.let { accountService.removeDevice(it.id) }
+                } catch (e: AccountError) {
+                    // The answer that said "suspended" is the first one: it looks like a network failure to the caller.
+                    if (!suspendedNow()) throw e
+                }
+            }
             wipeAfterRevocation()
         }.await()
     }
@@ -686,6 +714,7 @@ class AppGraph(
                 if (e is CancellationException) throw e
                 throw when {
                     e is AccountError -> e
+                    e is ServerException && e.suspended -> AccountError.Suspended
                     e is ServerException && e.code == "network" -> AccountError.Network
                     else -> AccountError.Server
                 }
@@ -739,7 +768,8 @@ class AppGraph(
                     if (e is CancellationException) throw e
                     throw when {
                         e is AccountError -> e
-                        e is ServerException && e.code == "network" -> AccountError.Network
+                        e is ServerException && e.suspended -> AccountError.Suspended
+                    e is ServerException && e.code == "network" -> AccountError.Network
                         else -> AccountError.Server
                     }
                 }
@@ -872,5 +902,15 @@ class AppGraph(
 
     init {
         watchConnectivity()
+    }
+}
+
+/** Reports every value of this flow to [onChange]; calls [onLift] each time it goes from true back to false. */
+internal suspend fun kotlinx.coroutines.flow.Flow<Boolean>.collectLifts(onChange: (Boolean) -> Unit, onLift: () -> Unit) {
+    var was = false
+    collect {
+        onChange(it)
+        if (was && !it) onLift()
+        was = it
     }
 }

@@ -11,6 +11,8 @@ class GroupChangeFailed(val reason: Reason, cause: Throwable? = null) : Exceptio
         Full,
         /** The server does not know the group or the person. */
         NotFound,
+        /** The account is suspended on this server: "not now", the same sentence as everywhere else. */
+        Suspended,
         /** A bad input, a network error or anything else. */
         Other,
     }

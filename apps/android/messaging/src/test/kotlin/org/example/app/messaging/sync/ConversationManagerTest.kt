@@ -442,6 +442,20 @@ class ConversationManagerTest {
         }
     }
 
+    /** A suspended account is "not now": the epoch-0 post is not refused, so the create stays pending and completes after the lift. */
+    @Test
+    fun createWhileTheAccountIsSuspendedStaysPendingAndCompletesAfterTheLift() = runTest {
+        val rig = Rig().start()
+        rig.server.failNextCommitPost = ServerException(0, "network", null, null, suspended = true)
+        assertFailsWith<ServerException> { rig.ana1.manager.create("acc-bob") }
+        val first = assertNotNull(rig.ana1.repo.conversation(rig.server.conversationIds().single()))
+        assertTrue(PendingCreate.isPending(rig.ana1.repo, first.serverId), "kept, not abandoned")
+        val record = rig.ana1.manager.create("acc-bob")
+        assertEquals(first.serverId, record.serverId)
+        assertTrue(record.active)
+        rig.assertLockDiscipline()
+    }
+
     /** Killed after the server applied the commit and before anything was written: recovery finishes the same conversation. */
     @Test
     fun crashAfterCreatePostRecoversOnRestart() = runTest {

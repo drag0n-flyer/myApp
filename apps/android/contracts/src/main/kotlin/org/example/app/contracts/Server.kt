@@ -8,7 +8,12 @@ import kotlinx.serialization.json.JsonObject
 
 // Server wire types used across lanes (server design section 7).
 
-class ServerException(val status: Int, val code: String, val retryAfter: Int?, val details: Map<String, Long>?) : Exception(code)
+/**
+ * [suspended] marks the "not now" answer of a suspended account: it is status `0` and code `network` like being offline, so
+ * every caller retries it as it retries a lost connection, and nobody reads it as a refusal. Only a queue that counts
+ * attempts (the outbox) looks at the flag, to not use the attempts up.
+ */
+class ServerException(val status: Int, val code: String, val retryAfter: Int?, val details: Map<String, Long>?, val suspended: Boolean = false) : Exception(code)
 
 /**
  * [kind] is `message`, `commit`, `welcome` or `members`. A `members` item has an empty payload and carries

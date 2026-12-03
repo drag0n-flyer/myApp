@@ -8,6 +8,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -161,6 +162,8 @@ class LiveChatStore(
     private val stageSource: suspend (source: String, into: File) -> StageResult = { _, _ -> StageResult.Unreadable },
     private val mediaSweep: () -> Unit = {},
     onEscrowRejected: () -> Unit = {},
+    /** How long an upload waits before it asks again while the account is suspended ("not now", never "no"). */
+    private val suspendedRetryMs: Long = 60_000L,
 ) : ChatStore, CallSignalSealer by sealer {
 
     /** Messages made one after the other keep their order, and the time never runs ahead of the device clock for long. */
@@ -308,9 +311,13 @@ class LiveChatStore(
         writesInFlight.first { it == 0 }
     }
 
+    /** Completed by [shutdown]: ends the waits of work that is pausing for a suspended account. */
+    private val closedSignal = CompletableDeferred<Unit>()
+
     /** Stops the store before its data is wiped (sign-out): later work does nothing. */
     suspend fun shutdown() {
         closed.set(true)
+        closedSignal.complete(Unit)
         settle()
         problems.value = emptyMap() // nothing of this account is kept past sign-out
     }
@@ -983,14 +990,25 @@ class LiveChatStore(
             p
         }
         // The ciphertext waits in the temp folder until the message is stored, so no blob is ever left without a record.
-        val uploaded = try {
-            uploader.uploadKeeping(prepared.file) { setProgress(id, it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failUpload(id)
-            return
+        // A suspended account is "not now": the message stays `sending` and the upload is asked again by itself until it
+        // answers (the coroutine stays, so a restart-sweep never sees it as dead). Any other failure is a failed upload.
+        var done: org.example.app.messaging.media.Uploaded? = null
+        while (done == null) {
+            try {
+                done = uploader.uploadKeeping(prepared.file) { setProgress(id, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: org.example.app.contracts.ServerException) {
+                if (!e.suspended) { failUpload(id); return }
+                // Asked again after a pause; a sign-out or wipe (close) ends the wait at once and leaves the row as it is.
+                kotlinx.coroutines.withTimeoutOrNull(suspendedRetryMs) { closedSignal.await() }
+                if (closed.get()) return
+            } catch (_: Exception) {
+                failUpload(id)
+                return
+            }
         }
+        val uploaded: org.example.app.messaging.media.Uploaded = done
         val att = uploaded.att
         val queued = try {
             repo.transaction {
@@ -1146,6 +1164,9 @@ class LiveChatStore(
         MediaKind.File, MediaKind.Video -> "file"
     }
 
+    /** Downloads a suspended account turned back to not-yet-attempted, with their chat; asked again by [resumePendingCreates]. */
+    private val pausedDownloads = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     override fun download(messageId: String, chatId: String) {
         if (closed.get()) return
         inFlight.update { it + 1 }
@@ -1161,8 +1182,14 @@ class LiveChatStore(
                     repo.setAttachmentState(record.id, AttachmentState.LOCAL, record.cipherSize, blob.path)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
-                    repo.setAttachmentState(record.id, AttachmentState.FAILED, 0, null)
+                } catch (e: Exception) {
+                    if (e is org.example.app.contracts.ServerException && e.suspended) {
+                        // "Not now", never "no": back to not yet attempted; it starts again when the suspension lifts.
+                        repo.setAttachmentState(record.id, AttachmentState.REMOTE, 0, null)
+                        pausedDownloads[messageId] = chatId
+                    } else {
+                        repo.setAttachmentState(record.id, AttachmentState.FAILED, 0, null)
+                    }
                 }
             } finally {
                 reload()
@@ -1195,6 +1222,8 @@ class LiveChatStore(
     suspend fun resumePendingCreates() {
         conversations.resumePendingCreates()
         groupCreator.resumeInit()
+        // Downloads that met a suspended account start again (a session start and a lifted suspension both come here).
+        pausedDownloads.keys.toList().forEach { id -> pausedDownloads.remove(id)?.let { chat -> download(id, chat) } }
         requestFlush()
         reload()
     }
@@ -1559,7 +1588,7 @@ class LiveChatStore(
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
             throw GroupCreateFailed(
-                when (e.code) {
+                if (e.suspended) GroupCreateFailed.Reason.Suspended else when (e.code) {
                     "not_found" -> GroupCreateFailed.Reason.NotFound
                     "group_full" -> GroupCreateFailed.Reason.Full
                     else -> GroupCreateFailed.Reason.Other

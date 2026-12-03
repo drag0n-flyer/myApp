@@ -195,4 +195,5 @@ private fun failureText(reason: GroupCreateFailed.Reason): Int = when (reason) {
     GroupCreateFailed.Reason.NotFound -> R.string.group_create_not_found
     GroupCreateFailed.Reason.Full -> R.string.group_create_full
     GroupCreateFailed.Reason.Other -> R.string.group_create_failed
+    GroupCreateFailed.Reason.Suspended -> R.string.err_account_suspended
 }

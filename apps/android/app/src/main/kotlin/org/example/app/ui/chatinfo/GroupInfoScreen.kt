@@ -116,6 +116,7 @@ fun GroupInfoScreen(
     val textForbidden = stringResource(R.string.group_change_forbidden)
     val textFull = stringResource(R.string.group_change_full)
     val textFailed = stringResource(R.string.group_change_failed)
+    val textSuspended = stringResource(R.string.err_account_suspended)
     val textNotAdded = stringResource(R.string.group_not_added, "%1\$s")
 
     val someone = stringResource(R.string.group_someone)
@@ -137,6 +138,7 @@ fun GroupInfoScreen(
                     org.example.app.core.chats.GroupChangeFailed.Reason.OwnerMustTransfer -> textOwnerMustTransfer
                     org.example.app.core.chats.GroupChangeFailed.Reason.Forbidden -> textForbidden
                     org.example.app.core.chats.GroupChangeFailed.Reason.Full -> textFull
+                    org.example.app.core.chats.GroupChangeFailed.Reason.Suspended -> textSuspended
                     else -> textFailed
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {

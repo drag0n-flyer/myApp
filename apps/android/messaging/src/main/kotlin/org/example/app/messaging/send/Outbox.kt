@@ -37,6 +37,8 @@ class StoredCiphertext(val conversationId: String, val epoch: Long, val cipherte
 sealed class OutboxError(message: String) : Exception(message) {
     /** A network or server problem; trying again later may work. */
     object Retryable : OutboxError("retryable")
+    /** The account is suspended on the server: "not now", never "no". Held without using up an attempt. */
+    object Suspended : OutboxError("suspended")
     /** `innerMode` is not known yet and the server is server-readable (Design 18). */
     object WaitingForMode : OutboxError("waitingForMode")
     /** The pinned mode and the server's mode disagree so that sending must stop. */
@@ -206,17 +208,15 @@ class Outbox(
         }
         // A control message has no message row; its envelope time is when it was queued.
         val queuedAt = repo.message(item.messageId)?.receivedAt ?: envelope.at
-        if (clock.now() - queuedAt > MAX_AGE_MS) {
-            repo.completeSend(item.messageId, "failed")
-            return true
-        }
         val stored = if (item.ciphertext != null && item.cipherEpoch != null && item.cipherConversation != null) StoredCiphertext(item.cipherConversation, item.cipherEpoch, item.ciphertext) else null
         return when (attempt(envelope, item.chatId, item.messageId, stored)) {
             Outcome.Sent -> true.also { repo.completeSend(item.messageId, "sent") }
             Outcome.Failed -> true.also { repo.completeSend(item.messageId, "failed") }
             Outcome.Waiting -> false
             Outcome.Retry -> {
-                if (item.attempts + 1 >= MAX_ATTEMPTS) {
+                // The age limit is applied here, after an attempt that answered with a retryable error that is not a
+                // suspended one: a row never fails by age before a request has gone out for it in this run.
+                if (item.attempts + 1 >= MAX_ATTEMPTS || clock.now() - queuedAt > MAX_AGE_MS) {
                     repo.completeSend(item.messageId, "failed")
                     return true
                 }
@@ -234,8 +234,8 @@ class Outbox(
             conversations.preferredConversation(chatId)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            throw OutboxError.Retryable
+        } catch (e: Exception) {
+            throw retryOrPause(e)
         }
         send(envelope, conversation)
     }
@@ -250,14 +250,16 @@ class Outbox(
     } catch (e: OutboxError) {
         when (e) {
             OutboxError.Retryable -> Outcome.Retry
-            OutboxError.WaitingForMode -> Outcome.Waiting
+            OutboxError.WaitingForMode, OutboxError.Suspended -> Outcome.Waiting
             OutboxError.ModeMismatch, OutboxError.EscrowFailed, is OutboxError.Rejected -> Outcome.Failed
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
-        Outcome.Retry
+    } catch (e: Exception) {
+        if (retryOrPause(e) == OutboxError.Suspended) Outcome.Waiting else Outcome.Retry
     }
+
+    private fun retryOrPause(e: Throwable): OutboxError = if (e is ServerException && e.suspended) OutboxError.Suspended else OutboxError.Retryable
 
     private sealed interface Plan {
         data object Waiting : Plan
@@ -361,8 +363,8 @@ class Outbox(
                             repo.conversation(conversation.serverId) ?: conversation
                         } catch (c: CancellationException) {
                             throw c
-                        } catch (_: Exception) {
-                            throw OutboxError.Retryable
+                        } catch (x: Exception) {
+                            throw retryOrPause(x)
                         }
                     }
                     e.code == "stale_epoch" -> throw OutboxError.Retryable
@@ -379,11 +381,12 @@ class Outbox(
                             repo.conversation(conversation.serverId) ?: conversation
                         } catch (c: CancellationException) {
                             throw c
-                        } catch (_: Exception) {
-                            throw OutboxError.Retryable
+                        } catch (x: Exception) {
+                            throw retryOrPause(x)
                         }
                     }
                     else -> {
+                        if (e.suspended) throw OutboxError.Suspended
                         val transient = e.status == 0 || e.status >= 500 || e.status == 429 || e.status == 408 || e.status == 401
                         throw if (transient) OutboxError.Retryable else OutboxError.Rejected(e.code)
                     }

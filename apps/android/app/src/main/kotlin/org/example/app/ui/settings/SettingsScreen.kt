@@ -142,6 +142,7 @@ fun ServerScreen(host: String, onBack: () -> Unit, modifier: Modifier = Modifier
                     ConnectionStatus.Connected -> R.string.server_connected
                     ConnectionStatus.Connecting -> R.string.status_connecting
                     ConnectionStatus.Offline -> R.string.status_offline
+                    ConnectionStatus.Suspended -> R.string.status_suspended
                 },
             )
             ListItem(headlineContent = { Text(stringResource(R.string.server_status)) }, trailingContent = { Text(text) })
