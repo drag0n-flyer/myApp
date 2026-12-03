@@ -59,6 +59,22 @@ import org.example.app.R
 import org.example.app.ui.media.AttachChoice
 import org.example.app.ui.media.CaptureState
 import org.example.app.core.chats.VoiceGesture
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import org.example.app.ui.chat.emoji.EmojiEdit
+import org.example.app.ui.chat.emoji.EmojiInput
+import org.example.app.ui.chat.emoji.EmojiPanel
+import org.example.app.ui.chat.emoji.RecentEmojiStore
 import org.example.app.messaging.content.TextLimit
 
 /** The bar above the composer: who is being replied to, or that a message is being edited. */
@@ -71,7 +87,7 @@ sealed interface ComposerBar {
  * Attach, message field, and a mic that turns into send once there is text. The text belongs to the caller, which keeps
  * a draft per chat and fills the field when a message is edited. [bar] shows above the field with a close button.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun Composer(
     enabled: Boolean,
@@ -111,6 +127,33 @@ fun Composer(
     // The caller owns the text; the cursor lives here and goes to the end whenever the caller replaces the text.
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
+    // The emoji panel takes the keyboard's place. Panel and keyboard share one total height, so nothing jumps when
+    // switching: the panel is that height minus whatever the keyboard (or the navigation bar) already covers.
+    val context = LocalContext.current
+    val recentStore = remember { RecentEmojiStore(runCatching { context.getSharedPreferences(RecentEmojiStore.FILE, android.content.Context.MODE_PRIVATE) }.getOrNull()) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    var panel by rememberSaveable { mutableStateOf(false) }
+    var toKeyboard by remember { mutableStateOf(false) }
+    val imePx = WindowInsets.ime.getBottom(density)
+    val navPx = WindowInsets.navigationBars.getBottom(density)
+    val imeInsets = WindowInsets.ime
+    LaunchedEffect(Unit) { snapshotFlow { imeInsets.getBottom(density) }.debounce(120).collect { if (it > 0) KeyboardMemory.px = it } }
+    val screenPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+    val totalPx = minOf(if (KeyboardMemory.px > 0) KeyboardMemory.px else with(density) { 280.dp.roundToPx() } + navPx, (screenPx * 0.45f).toInt())
+    val panelPx = (totalPx - maxOf(imePx, navPx)).coerceAtLeast(0)
+    LaunchedEffect(panel, toKeyboard, imePx) { if (panel && toKeyboard && imePx >= totalPx - 2) { panel = false; toKeyboard = false } }
+    LaunchedEffect(toKeyboard) { if (toKeyboard) { kotlinx.coroutines.delay(1500); if (toKeyboard) { panel = false; toKeyboard = false } } }
+    BackHandler(enabled = panel) { panel = false; toKeyboard = false }
+    val fieldTouches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    LaunchedEffect(fieldTouches) {
+        fieldTouches.interactions.collect { if (it is PressInteraction.Release && panel) { toKeyboard = true; keyboard?.show() } }
+    }
+    fun applyEmojiEdit(edit: EmojiEdit) {
+        val cut = TextLimit.truncate(edit.text)
+        field = TextFieldValue(cut, TextRange(if (cut == edit.text) edit.cursor else cut.length))
+        onTextChange(cut)
+    }
     Column(modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
         if (bar != null) ReplyEditBar(bar, onCloseBar)
         if (preview != null) {
@@ -133,8 +176,27 @@ fun Composer(
                 // The field is one rounded pill: attach at its start, the camera at its end while it is empty.
                 Surface(shape = RoundedCornerShape(24.dp), color = appColors().bubbleIn, shadowElevation = 1.dp, modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        IconButton(onClick = { sheet = true }, enabled = enabled) {
-                            Icon(painterResource(R.drawable.ic_attach), contentDescription = stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val showingPanel = panel && !toKeyboard
+                        IconButton(
+                            onClick = {
+                                if (showingPanel) {
+                                    toKeyboard = true
+                                    runCatching { fieldFocus.requestFocus() }
+                                    keyboard?.show()
+                                } else {
+                                    toKeyboard = false
+                                    panel = true
+                                    runCatching { fieldFocus.requestFocus() }
+                                    keyboard?.hide()
+                                }
+                            },
+                            enabled = enabled,
+                        ) {
+                            Icon(
+                                painterResource(if (showingPanel) R.drawable.ic_keyboard else R.drawable.ic_emoji),
+                                contentDescription = stringResource(if (showingPanel) R.string.keyboard_button else R.string.emoji_button),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         TextField(
                             value = field,
@@ -151,8 +213,12 @@ fun Composer(
                                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
                                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                             ),
+                            interactionSource = fieldTouches,
                             modifier = Modifier.weight(1f).focusRequester(fieldFocus),
                         )
+                        IconButton(onClick = { panel = false; toKeyboard = false; sheet = true }, enabled = enabled) {
+                            Icon(painterResource(R.drawable.ic_attach), contentDescription = stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         if (text.isBlank() && showCamera) {
                             IconButton(onClick = { onAttach(AttachChoice.Camera) }, enabled = enabled) {
                                 Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.attach_camera), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -171,6 +237,17 @@ fun Composer(
             } else {
                 MicButton(enabled, voice, onRecordVoice) { across = it }
             }
+        }
+        if (panel && locked == null && voice.state !is CaptureState.Preview) {
+            EmojiPanel(
+                recent = recentStore.recent,
+                onEmoji = { emoji ->
+                    recentStore.used(emoji)
+                    applyEmojiEdit(EmojiInput.insert(field.text, field.selection.start, field.selection.end, emoji))
+                },
+                onBackspace = { EmojiInput.backspace(field.text, field.selection.start, field.selection.end)?.let(::applyEmojiEdit) },
+                modifier = Modifier.height(with(density) { panelPx.toDp() }),
+            )
         }
     }
     if (sheet) {
@@ -223,4 +300,9 @@ private fun AttachTile(label: Int, icon: Int, modifier: Modifier = Modifier, onC
         }
         Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
     }
+}
+
+/** The keyboard's last height in this process, so the emoji panel can take exactly its place. */
+private object KeyboardMemory {
+    @Volatile var px = 0
 }

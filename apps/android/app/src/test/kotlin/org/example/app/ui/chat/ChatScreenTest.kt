@@ -149,9 +149,9 @@ class ChatScreenTest {
     }
 
     @Test
-    fun composerHasNoEmojiButton() {
+    fun composerHasAnEmojiButton() {
         launch(storeWith(photoAndVoice))
-        rule.onNodeWithContentDescription("Emoji").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Emoji").assertIsDisplayed()
     }
 
     @Test
