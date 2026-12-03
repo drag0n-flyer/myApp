@@ -8,6 +8,7 @@ import (
 
 	"github.com/drag0n-flyer/myApp/server/internal/core"
 	"github.com/drag0n-flyer/myApp/server/internal/delivery"
+	"github.com/drag0n-flyer/myApp/server/internal/identity"
 	"github.com/drag0n-flyer/myApp/server/internal/testkit"
 )
 
@@ -410,5 +411,34 @@ func TestClientMsgIDPerConversation(t *testing.T) {
 	// Two posts, so seq 2 in the first conversation is a fresh message.
 	if c := w.seqOf(t, w.post(t, w.ana1, id1, 1, "three", "other", nil)); c != 2 {
 		t.Fatalf("seq = %d", c)
+	}
+}
+
+// Messages for a suspended account queue like those for an offline one, and
+// are still there, in order, after the suspension is lifted.
+func TestMessagesQueueWhileRecipientSuspended(t *testing.T) {
+	w := newWorld(t)
+	id := w.joined(t)
+	idm := identity.New(w.d)
+	if changed, err := idm.AdminSuspendAccount(context.Background(), w.bob1.AccountID); err != nil || !changed {
+		t.Fatalf("suspend: %v %v", changed, err)
+	}
+	w.seqOf(t, w.post(t, w.ana1, id, 1, "while suspended", "s1", nil))
+	if got := w.messages(t, w.bob1); len(got) != 1 || got[0].Payload != "while suspended" {
+		t.Fatalf("queued while suspended: %+v", got)
+	}
+	if changed, err := idm.AdminUnsuspendAccount(context.Background(), w.bob1.AccountID); err != nil || !changed {
+		t.Fatalf("unsuspend: %v %v", changed, err)
+	}
+	w.seqOf(t, w.post(t, w.ana1, id, 1, "after", "s2", nil))
+	var items []string
+	for _, it := range w.page(t, w.bob1, "?limit=500").Items {
+		if it.Kind == "message" {
+			items = append(items, it.Payload)
+		}
+	}
+	want := []string{b64.EncodeToString([]byte("while suspended")), b64.EncodeToString([]byte("after"))}
+	if len(items) != 2 || items[0] != want[0] || items[1] != want[1] {
+		t.Fatalf("inbox after unsuspend: %v", items)
 	}
 }
