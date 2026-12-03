@@ -55,6 +55,8 @@ public enum GroupChangeFailure: Equatable, Sendable {
     case notFound
     case rateLimited
     case offline
+    /// The server says this account is suspended (a pause, not a refusal).
+    case suspended
     case other
 }
 
@@ -76,6 +78,7 @@ public enum GroupChangeOutcome: Equatable, Sendable {
             case .invalidName: "Choose a different name."
             case .invalidPhoto: "Choose a different photo."
             case .notFound: "This group or person could not be found."
+            case .suspended: "This account is suspended on this server. Contact the person who runs it."
             case .rateLimited, .offline, .other: "Couldn't change the group. Check your connection and try again."
             }
         }

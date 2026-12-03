@@ -170,6 +170,7 @@ struct NewGroupDetailsView: View {
         case .noKeyPackages: String(localized: "These people can't be added yet. Try again later.")
         case .rateLimited: String(localized: "You've made too many groups. Try again later.")
         case .tooFewPeople: String(localized: "Choose at least 2 people")
+        case .suspended: String(localized: "This account is suspended on this server. Contact the person who runs it.")
         case .tooManyPeople, .offline, .other:
             String(localized: "Couldn't create the group. Check your connection and try again.")
         }

@@ -23,7 +23,9 @@ function render() {
     const body = rows.map((r) => [
       el("a", { href: "report.html?id=" + encodeURIComponent(r.id) }, formatTime(r.createdAt)),
       REASONS[r.reason] || r.reason,
-      name(r.reportedUsername, "deleted account"),
+      r.reportedUsername === null || r.reportedUsername === undefined
+        ? "deleted account"
+        : el("a", { href: "account.html?id=" + encodeURIComponent(r.reportedAccountID) }, r.reportedUsername),
       name(r.reporterUsername, "deleted"),
       String(r.messageCount),
       r.hasNote ? "Yes" : "No",

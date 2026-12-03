@@ -81,9 +81,9 @@ struct ContactsContent: View {
                 Section {
                     topRow("New contact", "person.badge.plus", id: "contacts.add") { showingAdd = true }
                     topRow("New group", "person.3.fill", id: "contacts.newgroup") { showingNewGroup = true }
-                    // Sample invite codes are not real: a live account has no invite row.
-                    if model.isSampleData {
-                        ShareLink(item: inviteURL, message: Text("Join me on \(AppBrand.name)")) {
+                    // Sample invite codes are not real: a live account shares its own contact link (the one behind My QR code).
+                    if let shareURL = model.isSampleData ? inviteURL : model.myProfileLinkURL {
+                        ShareLink(item: shareURL, message: Text("Join me on \(AppBrand.name)")) {
                             topLabel("Invite people", "square.and.arrow.up")
                         }
                         .buttonStyle(.plain)

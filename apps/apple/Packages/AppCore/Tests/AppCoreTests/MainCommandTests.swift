@@ -59,6 +59,17 @@ private func enabled(_ c: MainCommand, locked: Bool = false, signedIn: Bool = tr
     for c in [MainCommand.showChats, .showCalls, .showContacts] { #expect(enabled(c, open: false)) }
 }
 
+@Test func newGroupNeedsNoOpenChatButMarkUnreadAndDeleteDo() {
+    #expect(enabled(.newGroup, open: false))
+    #expect(!enabled(.newGroup, locked: true))
+    #expect(!enabled(.newGroup, signedIn: false))
+    for c in [MainCommand.markUnread, .deleteChat] {
+        #expect(enabled(c))
+        #expect(!enabled(c, open: false))
+    }
+    #expect(MainCommand.newGroup.shortcut == MainCommandShortcut(key: "n", modifiers: [.command, .shift]))
+}
+
 @Test func everyShortcutIsDistinct() {
     let all = MainCommand.allCases.map(\.shortcut)
     #expect(Set(all).count == all.count)

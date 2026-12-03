@@ -18,8 +18,15 @@ import Testing
         #expect((400..<500).contains(status) == false)
     }
 
-    @Test func groupChangeAndCreateFailuresReadSuspendedAsOffline() {
-        #expect(GroupCreateFailure(error: ServerError.suspended) == .offline)
-        #expect(GroupChangeFailure(error: ServerError.suspended) == .offline)
+    @Test func groupChangeAndCreateFailuresReadSuspendedAsSuspended() {
+        #expect(GroupCreateFailure(error: ServerError.suspended) == .suspended)
+        #expect(GroupChangeFailure(error: ServerError.suspended) == .suspended)
+        // Other status-0 errors stay "offline".
+        #expect(GroupChangeFailure(error: ServerError(status: 0, code: "network")) == .offline)
+    }
+
+    @Test func suspendedGroupChangeShowsTheSuspendedSentence() {
+        #expect(GroupChangeOutcome.failed(.suspended).message
+            == "This account is suspended on this server. Contact the person who runs it.")
     }
 }
