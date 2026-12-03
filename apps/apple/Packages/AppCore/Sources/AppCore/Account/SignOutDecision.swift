@@ -17,6 +17,8 @@ public enum SignOutDecision: Equatable, Sendable {
         switch revokeError {
         case nil: return .wipe
         case .network?: return .noConnection
+        // Suspended: the call cannot be made. The person still signs out; the device stays listed on the server.
+        case .suspended?: return .wipe
         case .some: return .failed
         }
     }

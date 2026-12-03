@@ -242,6 +242,54 @@ private func waitFor(_ cond: @Sendable () async -> Bool) async -> Bool {
         #expect(await rig.transport.sockets.count == 1)
     }
 
+    @Test func closeCode4004IsSuspendedNotSignedOutAndRetriesAfterAMinute() async {
+        let rig = await Rig()
+        await rig.startConnected()
+        await rig.socket.serverCloses(code: 4004)
+        #expect(await rig.next(1) == [.suspended])
+        #expect(await rig.clock.waitForSleepers(1))   // the 60 s wait
+        #expect(await rig.unauthorized.set == false)
+        #expect(await rig.http.requests.isEmpty)       // no check, no wipe
+        rig.clock.advance(by: .seconds(59))
+        #expect(await rig.transport.sockets.count == 1)
+        rig.clock.advance(by: .seconds(1))
+        #expect(await rig.next(2) == [.connecting, .connected])   // normal reconnect
+        #expect(await rig.transport.sockets.count == 2)
+        await rig.conn.stop()
+    }
+
+    @Test func upgradeRefusedWithAccountSuspendedIsSuspended() async {
+        let rig = await Rig()
+        await rig.transport.failConnects(with: [ServerError(status: 403, code: "account_suspended")])
+        await rig.conn.start()
+        #expect(await rig.next(2) == [.connecting, .suspended])
+        #expect(await rig.clock.waitForSleepers(1))
+        #expect(await rig.unauthorized.set == false)
+        rig.clock.advance(by: .seconds(60))
+        #expect(await rig.next(2) == [.connecting, .connected])
+        await rig.conn.stop()
+    }
+
+    @Test func upgrade403WithoutTheCodeIsNotSuspended() async {
+        let rig = await Rig(meStatus: 200)
+        await rig.transport.failConnects(with: [ServerError(status: 403, code: "forbidden")])
+        await rig.conn.start()
+        // The one check (GET /v1/me) answers fine: an ordinary failure with the normal backoff.
+        #expect(await rig.next(2) == [.connecting, .waiting(seconds: 1)])
+        #expect(await rig.unauthorized.set == false)
+        await rig.conn.stop()
+    }
+
+    @Test func upgrade403WithoutTheCodeIsSuspendedWhenTheServerSaysSo() async {
+        let rig = await Rig()
+        await rig.http.respond("GET", "/v1/me", status: 403, json: #"{"error":{"code":"account_suspended","message":"x"}}"#)
+        await rig.transport.failConnects(with: [ServerError(status: 403, code: "unknown")])
+        await rig.conn.start()
+        #expect(await rig.next(2) == [.connecting, .suspended])
+        #expect(await rig.unauthorized.set == false)
+        await rig.conn.stop()
+    }
+
     @Test func pingTimeoutReconnects() async {
         let rig = await Rig()
         await rig.startConnected()

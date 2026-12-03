@@ -39,6 +39,9 @@ struct RootView: View {
         .alert("This device was removed from your account.", isPresented: $model.deviceRemovedAlert) {
             Button("OK", role: .cancel) {}
         }
+        .alert("Calls aren't available on this server.", isPresented: $model.callsOffAlert) {
+            Button("OK", role: .cancel) {}
+        }
         .alert("Your chats couldn't be opened", isPresented: $model.liveStoreUnavailable) {
             Button("Try again") { Task { await model.retryLiveStore() } }
         } message: {

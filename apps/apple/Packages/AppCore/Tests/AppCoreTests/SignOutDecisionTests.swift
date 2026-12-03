@@ -14,3 +14,8 @@ import Testing
     #expect(SignOutDecision.after(revokeError: .server) == .failed)
     #expect(SignOutDecision.after(revokeError: .cancelled) == .failed)
 }
+
+@Test func signOutWhileSuspendedWipesLocally() {
+    // The removal call cannot be made on a suspended account: sign out anyway, wipe as a normal sign-out does.
+    #expect(SignOutDecision.after(revokeError: .suspended) == .wipe)
+}

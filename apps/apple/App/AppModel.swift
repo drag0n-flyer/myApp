@@ -45,6 +45,8 @@ final class AppModel {
     let isSampleData: Bool
     /// Shown after the server ends this device's session.
     var deviceRemovedAlert = false
+    /// "Calls aren't available on this server." (`CallStartCheck`)
+    var callsOffAlert = false
     /// This build lacks the shared app group or keychain group (`AppLaunchMode.brokenSetup`): live sign-in is refused
     /// (the session would be stranded where the notification extension cannot read it) and a blocking error is shown.
     /// Never sample data.
@@ -73,6 +75,9 @@ final class AppModel {
     /// Removes expired messages (and their notifications): at start, on foreground, and when the next one is due.
     @ObservationIgnored private var expirySweeper: ExpirySweeper?
     private var connectionState: ConnectionState = .idle
+    /// The server says this account is suspended (`ServerClient.setOnSuspendedChange`). Nothing is signed out or
+    /// wiped; requests are paced to one a minute and everything queued waits.
+    private(set) var isSuspended = false
     /// False when the device has no network path (`NetworkReachability`); true until the first report.
     private var hasNetwork = true
     private var reachability: NetworkReachability?
@@ -131,7 +136,8 @@ final class AppModel {
         if isSampleData { return .connected }
         // No retry will follow in these states: say so instead of "Connecting…" forever.
         if connectionState == .replaced || liveStoreUnavailable || wipeFailed { return .offline }
-        return ConnectionStatus.from(socketConnected: connectionState == .connected, hasNetwork: hasNetwork)
+        return ConnectionStatus.from(socketConnected: connectionState == .connected, hasNetwork: hasNetwork,
+                                     suspended: isSuspended || connectionState == .suspended)
     }
     var onboarding: OnboardingFlow
     var selectedTab: AppTab = .chats
@@ -525,6 +531,7 @@ final class AppModel {
         } catch {
             if current() { store.setMyDisplayName(previous); revision += 1 }
             if error.code == "cancelled" { return nil }
+            if error.code == ServerError.suspended.code { return .suspended }
             return error.code == "network" ? .network : .server
         }
     }
@@ -630,6 +637,7 @@ final class AppModel {
         } catch {
             settings.findByEmail = previous
             if error.code == "cancelled" { return nil }
+            if error.code == ServerError.suspended.code { return .suspended }
             return error.code == "network" ? .network : .server
         }
     }
@@ -638,6 +646,7 @@ final class AppModel {
     /// keeps its data when it records its device; the next sign-in, always a new device, wipes it before opening it
     /// (`LocalAccountData`). Steps and their order: `SignOutPlan`.
     private func resetToWelcome(revoked: Bool = true) {
+        isSuspended = false
         sessionGeneration += 1
         AppLinks.coordinator.clear()
         // Drafts and the pending in-chat search belong to the account that is leaving.
@@ -722,6 +731,7 @@ final class AppModel {
         signOutGate.didSignIn()
         await wipeTask?.value
         guard !wipeFailed else { return }
+        await watchSuspension()
         await refreshDevices()
         await installLiveStore()
         await startLive()
@@ -823,7 +833,32 @@ final class AppModel {
         try? await sync.replenishKeyPackages()
     }
 
+    /// Hears from the client when the server starts or stops saying "account suspended".
+    private func watchSuspension() async {
+        guard !isSampleData, let client = live?.client else { return }
+        await client.setOnSuspendedChange { [weak self] on in await self?.suspensionChanged(on) }
+    }
+
+    private func suspensionChanged(_ on: Bool) async {
+        guard isSuspended != on else { return }
+        isSuspended = on
+        guard !on, live?.isSignedIn == true, !signOutGate.userSignedOut else { return }
+        // Not awaited: the client calls this from inside the request that succeeded.
+        Task { await suspensionLifted() }
+    }
+
+    /// The suspension is over: do what a session start does (without a restart), push registration included.
+    private func suspensionLifted() async {
+        await refreshDevices()
+        await syncInbox()
+        await messaging?.store.reconcileGroups()
+        await replenishKeyPackages()
+        await registerForPushIfAllowed()
+        await messaging?.store.flushOutbox()
+    }
+
     private func startLive() async {
+        await watchSuspension()
         ensureConnection()
         await connection?.start()
     }
@@ -1005,7 +1040,14 @@ final class AppModel {
 
     func startCall(contactID: String, video: Bool) {
         guard let contact = chatStore.contact(id: contactID) else { return }
-        calls.start(with: contact, video: video)
+        // A server without call relays: no call screen, no call line, an alert on the screen that asked.
+        guard let signaling = liveCalls?.signaling else { calls.start(with: contact, video: video); return }
+        Task {
+            await CallStartCheck.startIfAllowed(
+                signaling,
+                start: { [weak self] in self?.calls.start(with: contact, video: video) },
+                callsOff: { [weak self] in self?.callsOffAlert = true })
+        }
     }
 
     /// What the call info sheet shows: live numbers, or steady sample numbers in `-sampleData` mode.

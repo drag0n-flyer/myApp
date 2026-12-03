@@ -424,10 +424,17 @@ extension ConnectionStatus {
         case .connected: "Connected"
         case .connecting: "Connecting…"
         case .offline: "No connection"
+        case .suspended: "Account suspended"
         }
     }
 
-    var dotColor: Color { self == .connected ? AppColor.accent : .gray }
+    var dotColor: Color {
+        switch self {
+        case .connected: AppColor.accent
+        case .suspended: AppColor.danger
+        case .connecting, .offline: .gray
+        }
+    }
 }
 
 enum AppearanceChoice: String, CaseIterable {

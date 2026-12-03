@@ -24,6 +24,7 @@ extension AccountError {
         case .signupExpired: String(localized: "This sign-up has expired. Start again.")
         case .cancelled: nil
         case .network: String(localized: "Can't reach the server. Check your connection and try again.")
+        case .suspended: String(localized: "This account is suspended on this server. Contact the person who runs it.")
         case .server: String(localized: "Something went wrong on the server. Try again later.")
         case .biometricsUnavailable: String(localized: "Couldn't confirm it's you. Check Face ID or your passcode and try again.")
         }

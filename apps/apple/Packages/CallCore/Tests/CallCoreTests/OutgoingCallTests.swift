@@ -92,6 +92,19 @@ private func published(_ fx: [CallEffect]) -> CallState? {
         #expect(fx.contains(.recordHistory(.audio(duration: 0), outgoing: true)))
     }
 
+    @Test func unansweredVideoCallIsRecordedAsVideo() {
+        var (m, _, _) = started(video: true)
+        let fx = m.handle(.server(.ended(callID: "c1", reason: "missed")))
+        #expect(fx.contains(.recordHistory(.video(duration: 0), outgoing: true)))
+        #expect(!fx.contains(.recordHistory(.audio(duration: 0), outgoing: true)))
+    }
+
+    @Test func declinedVideoCallIsRecordedAsVideo() {
+        var (m, _, _) = started(video: true)
+        let fx = m.handle(.server(.ended(callID: "c1", reason: "declined")))
+        #expect(fx.contains(.recordHistory(.video(duration: 0), outgoing: true)))
+    }
+
     @Test func declinedEnds() {
         var (m, _, _) = started()
         _ = m.handle(.server(.ended(callID: "c1", reason: "declined")))

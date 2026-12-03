@@ -9,13 +9,13 @@ final class LiveCallSignaling: CallSignaling {
     private let continuation: AsyncStream<CallServerEvent>.Continuation
     private let connection: LiveConnection
     private let client: ServerClient
-    private let turn: TurnCache
+    private let turn: IceServerCache
 
     init(connection: LiveConnection, client: ServerClient, now: @escaping @Sendable () -> Date = { Date() }) {
         (events, continuation) = AsyncStream.makeStream(of: CallServerEvent.self)
         self.connection = connection
         self.client = client
-        self.turn = TurnCache(now: now)
+        self.turn = IceServerCache(now: now)
     }
 
     deinit { continuation.finish() }
@@ -58,12 +58,14 @@ final class LiveCallSignaling: CallSignaling {
     }
 
     func iceServers() async throws -> [CallCore.IceServer] {
-        if let cached = await turn.valid() { return cached }
+        // One request per call: the check before the call (`CallStartCheck`) and the call's own setup share it.
+        let client = client
         do {
-            let creds = try await client.turnCredentials()
-            let servers = creds.iceServers.map { CallCore.IceServer(urls: $0.urls, username: $0.username, credential: $0.credential) }
-            await turn.store(servers, ttl: creds.ttl)
-            return servers
+            return try await turn.servers {
+                let creds = try await client.turnCredentials()
+                let servers = creds.iceServers.map { CallCore.IceServer(urls: $0.urls, username: $0.username, credential: $0.credential) }
+                return (servers, creds.ttl)
+            }
         } catch {
             throw Self.callError(error)
         }
@@ -80,20 +82,5 @@ final class LiveCallSignaling: CallSignaling {
         case "not_found": return CallError.notFound
         default: return e
         }
-    }
-}
-
-/// Holds TURN servers until 10 minutes before their `ttl` runs out.
-private actor TurnCache {
-    private let now: @Sendable () -> Date
-    private var servers: [CallCore.IceServer]?
-    private var refreshAt = Date.distantPast
-    init(now: @escaping @Sendable () -> Date) { self.now = now }
-
-    func valid() -> [CallCore.IceServer]? { now() < refreshAt ? servers : nil }
-
-    func store(_ s: [CallCore.IceServer], ttl: Int) {
-        servers = s
-        refreshAt = now().addingTimeInterval(TimeInterval(ttl) - 600)
     }
 }
