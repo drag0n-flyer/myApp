@@ -55,7 +55,8 @@ class PhotoPrep(private val context: Context, private val outputDir: File) {
     private fun decode(uri: Uri, maxSide: Int): Bitmap {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: throw PhotoPrepException("unreadable image")
+        // A bounds-only decode returns no bitmap (null is the normal result), so only a missing stream is an error here.
+        (resolver.openInputStream(uri) ?: throw PhotoPrepException("unreadable image")).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw PhotoPrepException("unreadable image")
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
