@@ -53,8 +53,12 @@ private struct BubbleWidthLimit: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let child = subviews.first else { return }
-        let size = child.sizeThatFits(limited(ProposedViewSize(width: bounds.width, height: bounds.height)))
-        ChatDebug.layout(.layoutPlace, id: traceID, offered: ProposedViewSize(width: bounds.width, height: bounds.height), answer: size)
+        // Measure with the height that `sizeThatFits` was offered, not the height it answered: a child with a
+        // flexible height (a picture) can answer a different size for the two, and a row that measures one size
+        // and is placed at another never settles inside a lazy stack.
+        let offered = ProposedViewSize(width: bounds.width, height: proposal.height)
+        let size = child.sizeThatFits(limited(offered))
+        ChatDebug.layout(.layoutPlace, id: traceID, offered: offered, answer: size)
         let x = onRight ? bounds.maxX - size.width : bounds.minX
         child.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
                     proposal: ProposedViewSize(width: size.width, height: size.height))

@@ -59,7 +59,7 @@ WATCH=$!
 show_hangs() {
   kill "$WATCH" 2>/dev/null || true
   wait "$WATCH" 2>/dev/null || true
-  for f in "$HANGS"/hang-[0-9].txt; do
+  for f in "$HANGS"/hang-[0-9]*.txt; do
     [ -f "$f" ] || continue
     echo "=== The app did not settle. Sample $f ==="
     for c in "${f%.txt}.counters-before.txt" "${f%.txt}.counters-after.txt"; do
