@@ -2,7 +2,8 @@ import { api, el, clear, ready, showError, definitionList, onOff, panel } from "
 
 const root = document.getElementById("server");
 
-const WORDS = { url: "URL", id: "ID", ip: "IP", dns: "DNS", smtp: "SMTP", turn: "TURN", ios: "iOS" };
+const WORDS = { url: "URL", id: "ID", ip: "IP", dns: "DNS", smtp: "SMTP", turn: "TURN", ios: "iOS", relays: "call servers", relay: "call server" };
+const VALUES = { e2ee: "Private" };
 
 // humanize turns "trustProxy" or "max_devices" into "Trust proxy".
 function humanize(key) {
@@ -30,7 +31,7 @@ function value(v) {
     return el("ul", {}, v.map((x) => el("li", {}, value(x))));
   }
   if (typeof v === "object") return facts(v);
-  return String(v);
+  return VALUES[v] || String(v);
 }
 
 function facts(obj) {
