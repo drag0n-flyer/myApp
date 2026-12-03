@@ -439,10 +439,13 @@ class OnboardingViewModelTest {
         var gate: CompletableDeferred<Unit>? = null
         /** While true the default server cannot be reached. */
         var offline = false
+        /** Holds every connect to the default server until released. */
+        var slowDefault: CompletableDeferred<Unit>? = null
         override val currentServer get() = current
         override suspend fun connect(host: String): org.example.app.core.settings.ServerPolicy {
             connected += host
             if (offline && host == inner.defaultServer.host) throw AccountError.Network
+            if (host == inner.defaultServer.host) slowDefault?.await()
             val bare = host.removePrefix("http://")
             val policy = if (bare == inner.defaultServer.host) inner.defaultServer else inner.defaultServer.copy(host = bare, requiresInvite = needsInvite)
             current = policy
@@ -466,8 +469,23 @@ class OnboardingViewModelTest {
         assertEquals(OnboardingStep.Welcome, vm.state.value.step)
         assertEquals(org.example.app.ui.onboarding.SignUpDraft(), vm.state.value.draft)
         assertEquals(null, vm.state.value.usernameCheck)
+        // Get started connects to the default server itself.
+        vm.getStarted()
         assertEquals(service.inner.defaultServer.host, service.currentServer?.host)
-        assertTrue(!vm.state.value.customServer)
+    }
+
+    @Test
+    fun aSlowDefaultConnectNeverUndoesALaterOtherServer() {
+        val service = Hosts(needsInvite = false)
+        val release = CompletableDeferred<Unit>()
+        service.slowDefault = release
+        val vm = vm(service)
+        vm.otherServer(); vm.submitOtherServer("first.example.net")
+        vm.back(); vm.back()                       // Welcome: nothing is left running in the background
+        vm.otherServer(); vm.submitOtherServer("second.example.net")
+        release.complete(Unit)                     // a slow default connect, if one were pending, would finish now
+        assertEquals("second.example.net", service.currentServer?.host)
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
     }
 
     @Test
@@ -477,7 +495,7 @@ class OnboardingViewModelTest {
         vm.otherServer(); vm.submitOtherServer("chat.example.net")
         service.offline = true
         vm.back(); vm.back()
-        // Back at Welcome the default server could not be reached: the phone is still on the other one.
+        // Back at Welcome nothing reconnects: the phone is still on the other server.
         assertEquals(OnboardingStep.Welcome, vm.state.value.step)
         assertEquals("chat.example.net", service.currentServer?.host)
         service.offline = false

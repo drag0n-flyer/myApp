@@ -233,6 +233,8 @@ class OnboardingViewModel(
         flow.back()
         val toWelcome = flow.step == OnboardingStep.Welcome
         if (toWelcome) usernameJob?.cancel()
+        // The server is not reconnected here: Get started and I have an account connect to the default themselves, and a
+        // connect left running in the background could finish after a later "Other server" and undo it.
         publish {
             it.copy(
                 error = null, recoveryCodeSent = false, emailEntry = false, notInviteLink = false,
@@ -246,14 +248,6 @@ class OnboardingViewModel(
                 draft = if (toWelcome) SignUpDraft() else it.draft,
                 usernameCheck = if (toWelcome) null else it.usernameCheck,
             )
-        }
-        // ... and the default server again.
-        if (toWelcome && isCustomServer()) {
-            viewModelScope.launch {
-                try { service.connect(service.defaultServer.host) } catch (e: AccountError) { return@launch }
-                serverChanged()
-                publish()
-            }
         }
     }
 
