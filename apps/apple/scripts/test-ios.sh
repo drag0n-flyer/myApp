@@ -25,8 +25,40 @@ xcrun simctl bootstatus "$UDID" -b
 
 RESULT="${RUNNER_TEMP:-/tmp}/ios-ui.xcresult"
 rm -rf "$RESULT"
+
+# Hang watch. A frozen app otherwise shows up only as a UI test that timed out. Each time XCTest reports that the
+# app did not settle, this takes a sample of the app, and the main thread's stack is printed when the script ends.
+LOG="${RUNNER_TEMP:-/tmp}/ios-ui.log"
+HANGS="${RUNNER_TEMP:-/tmp}/ios-hangs"
+rm -rf "$HANGS" "$LOG"; mkdir -p "$HANGS"; : > "$LOG"
+(
+  set +e
+  seen=0; taken=0
+  while sleep 5; do
+    n=$(grep -c "idle notification not received" "$LOG" 2>/dev/null)
+    [ "${n:-0}" -gt "$seen" ] || continue
+    seen=$n
+    [ "$taken" -lt 4 ] || continue
+    pid=$(pgrep -f "Devices/$UDID/.*/App\.app/App" | head -1)
+    [ -n "$pid" ] || continue
+    taken=$((taken + 1))
+    sample "$pid" 3 -file "$HANGS/hang-$taken.txt" >/dev/null 2>&1
+  done
+) &
+WATCH=$!
+show_hangs() {
+  kill "$WATCH" 2>/dev/null || true
+  for f in "$HANGS"/hang-*.txt; do
+    [ -f "$f" ] || continue
+    echo "=== The app did not settle. Sample $f: busiest frames, then the call graph ==="
+    awk '/^Sort by top of stack/{on=1} on{print} on&&/^$/{exit}' "$f" | head -30 | cut -c1-240
+    awk '/^Call graph:/{on=1} on{print}' "$f" | head -160 | cut -c1-240
+  done
+}
+trap show_hangs EXIT
+
 xcodebuild -project App.xcodeproj -scheme AppiOS -destination "id=$UDID" \
-  -configuration Debug -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO test
+  -configuration Debug -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$LOG"
 
 # The notification service extension must be embedded and declare the right extension point.
 . "$HERE/lib-nse.sh"
