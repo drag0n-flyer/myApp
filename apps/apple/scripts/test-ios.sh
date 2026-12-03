@@ -5,6 +5,43 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/.."
 
+# Sharding. SHARD (1..SHARDS) and SHARDS pick a part of the iPhone UI test classes; with neither set, every test runs.
+# With three shards the classes in shard_of below are split by weight (the onboarding, chat flow and tour classes are
+# the heavy ones). A class not listed there is spread round-robin over the shards, so a new class always runs.
+# SHARD_DRYRUN=1 prints the classes of the chosen shard (or of every shard) and stops.
+SHARD="${SHARD:-}"; SHARDS="${SHARDS:-}"
+shard_of() {  # class name -> fixed shard number, or nothing
+  [ "$SHARDS" = 3 ] || return 0
+  case "$1" in
+    OnboardingTests|ChatActionsTests|LinkPreviewTests|VoiceNoteTests|TypingPresenceTests|ProfilePhotoTests) echo 1 ;;
+    ChatFlowTests|ScreenshotTourTests|ContactLinkTests|SettingsTests|CallFlowTests) echo 2 ;;
+    ChatMedia2Tests|AccessibilityTests|GroupMessagesTests|GroupInfoTests|DisappearingMessagesTests|ChatListActionsTests|ProfileNameTests|ScreenshotTests|NotificationServiceTests|LinkingTests|LaunchTests|GroupCreateTests|ChatMediaTests|CallInfoSheetUITests|AppLockTests) echo 3 ;;
+  esac
+}
+# Prints "<shard> <class>" for every UI test class of the iPhone target.
+assign_classes() {
+  local i=0 c n
+  for c in $(grep -hE '^[[:space:]]*(final )?class [A-Za-z0-9_]+ *: *XCTestCase' AppUITests/iOS/*.swift AppUITests/Shared/*.swift 2>/dev/null \
+      | sed -E 's/^[[:space:]]*(final )?class ([A-Za-z0-9_]+).*/\2/' | sort -u); do
+    n=$(shard_of "$c")
+    if [ -z "$n" ]; then n=$(( i % SHARDS + 1 )); i=$((i + 1)); fi
+    echo "$n $c"
+  done
+}
+ONLY=()
+if [ -n "$SHARD" ] || [ -n "$SHARDS" ]; then
+  [ -n "$SHARD" ] && [ -n "$SHARDS" ] && [ "$SHARD" -ge 1 ] && [ "$SHARD" -le "$SHARDS" ] || { echo "SHARD must be 1..SHARDS" >&2; exit 2; }
+  ALL=$(assign_classes)
+  [ -n "$ALL" ] || { echo "No UI test classes found" >&2; exit 2; }
+  if [ "${SHARD_DRYRUN:-}" = 1 ]; then echo "$ALL"; exit 0; fi
+  # Every class must land in a shard from 1 to SHARDS.
+  bad=$(echo "$ALL" | awk -v n="$SHARDS" '$1 < 1 || $1 > n { print $2 }')
+  [ -z "$bad" ] || { echo "Classes in no shard: $bad" >&2; exit 2; }
+  for c in $(echo "$ALL" | awk -v s="$SHARD" '$1 == s { print $2 }'); do ONLY+=("-only-testing:AppiOSUITests/$c"); done
+  [ ${#ONLY[@]} -gt 0 ] || { echo "Shard $SHARD has no classes" >&2; exit 2; }
+  echo "Shard $SHARD of $SHARDS: ${ONLY[*]}"
+fi
+
 # The app links CallMedia, whose RNNoise model weights are not committed.
 Packages/CallMedia/scripts/fetch-rnnoise-model.sh
 
@@ -23,7 +60,7 @@ print(next(d["udid"] for rt in runtimes for d in devs[rt] if d["name"].startswit
 xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
 
-RESULT="${RUNNER_TEMP:-/tmp}/ios-ui.xcresult"
+RESULT="${RUNNER_TEMP:-/tmp}/ios-ui${SHARD:+-$SHARD}.xcresult"
 rm -rf "$RESULT"
 
 # Hang watch. A frozen app otherwise shows up only as a UI test that timed out. Each time XCTest reports that the
@@ -97,7 +134,7 @@ show_hangs() {
 trap show_hangs EXIT
 
 xcodebuild -project App.xcodeproj -scheme AppiOS -destination "id=$UDID" \
-  -configuration Debug -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$LOG"
+  -configuration Debug -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO ${ONLY[@]+"${ONLY[@]}"} test 2>&1 | tee "$LOG"
 
 # The notification service extension must be embedded and declare the right extension point.
 . "$HERE/lib-nse.sh"
