@@ -12,14 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -50,6 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.example.app.R
+import org.example.app.ui.theme.appColors
+import org.example.app.core.chats.DeliveryStatus
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import org.example.app.core.chats.MessagePreview
 import org.example.app.ui.Avatar
 import org.example.app.ui.previewText
@@ -80,7 +84,7 @@ internal fun previewGlyph(preview: MessagePreview?): PreviewGlyph? {
     }
 }
 
-/** One chat row: name, last message or draft, time, pin and muted icons, unread count. */
+/** One chat row (72dp): avatar, name and time on the first line, tick and preview with the pin, mute and unread marks on the second. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChatRow(
@@ -101,101 +105,129 @@ fun ChatRow(
         modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
     }
     val unread = row.unreadCount > 0
-    Column {
-    ListItem(
-        modifier = if (selected == null) clickable else clickable.semantics { this.selected = selected },
-        colors = if (selected == true) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
-        leadingContent = { Avatar(row.name.ifEmpty { stringResource(R.string.group_untitled) }, size = 52.dp, colorKey = row.colorKey) },
-        headlineContent = {
-            Text(
-                row.name.ifEmpty { stringResource(R.string.group_untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            )
-        },
-        supportingContent = {
-            val draft = row.draft
-            if (row.typing) {
-                val typingText = when {
-                    row.typers.size == 1 -> stringResource(R.string.group_typing_one, row.typers[0] ?: stringResource(R.string.group_someone))
-                    row.typers.size > 1 -> stringResource(R.string.group_typing_many, row.typers.size)
-                    else -> stringResource(R.string.signal_typing)
-                }
-                Text(typingText, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary)
-            } else if (draft != null) {
-                val label = stringResource(R.string.chat_draft_label)
-                val red = MaterialTheme.colorScheme.error
-                // The word Draft in the error colour, then the text, on one line.
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = red)) { append(label) }
-                        append(" ")
-                        append(draft.lines().firstOrNull { it.isNotBlank() }?.trim().orEmpty())
-                    },
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                val glyph = previewGlyph(row.preview)
+    val scheme = MaterialTheme.colorScheme
+    val name = row.name.ifEmpty { stringResource(R.string.group_untitled) }
+    Column(
+        modifier = (if (selected == null) clickable else clickable.semantics { this.selected = selected })
+            .background(if (selected == true) scheme.secondaryContainer else scheme.surface),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(name, size = 52.dp, colorKey = row.colorKey)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (glyph != null) {
-                        Icon(
-                            painterResource(glyph.icon), contentDescription = null, modifier = Modifier.size(16.dp),
-                            tint = if (glyph.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
                     Text(
-                        preview, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (glyph?.alert == true) MaterialTheme.colorScheme.error
-                        else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (unread) FontWeight.Medium else null,
+                        name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), fontWeight = FontWeight.SemiBold,
                     )
+                    row.time?.let {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            relativeTimeText(it), maxLines = 1, fontSize = 12.sp,
+                            color = if (unread && !row.muted) scheme.primary else scheme.onSurfaceVariant,
+                            fontWeight = if (unread && !row.muted) FontWeight.Medium else null,
+                        )
+                    }
                 }
-            }
-        },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { PreviewLine(row, preview, unread) }
+                    if (row.muted || row.pinned || unread) Spacer(Modifier.width(8.dp))
                     if (row.muted) {
                         Icon(
                             painterResource(R.drawable.ic_bell_off), contentDescription = stringResource(R.string.chat_muted),
-                            modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp), tint = scheme.onSurfaceVariant,
                         )
                     }
                     if (row.pinned) {
+                        if (row.muted) Spacer(Modifier.width(4.dp))
                         Icon(
                             painterResource(R.drawable.ic_pin), contentDescription = stringResource(R.string.chat_pinned),
-                            modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp), tint = scheme.onSurfaceVariant,
                         )
                     }
-                    row.time?.let {
-                        Text(
-                            relativeTimeText(it), style = MaterialTheme.typography.labelSmall,
-                            color = if (unread && !row.muted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (unread) {
+                        if (row.muted || row.pinned) Spacer(Modifier.width(6.dp))
+                        UnreadBadge(row.unreadCount, muted = row.muted)
                     }
-                }
-                if (row.unreadCount > 0) {
-                    UnreadBadge(row.unreadCount, muted = row.muted)
                 }
             }
-        },
-    )
-    // A hairline that starts after the photo, as in the mockup.
-    HorizontalDivider(Modifier.padding(start = 84.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+        // A hairline that starts after the photo.
+        HorizontalDivider(Modifier.padding(start = 80.dp), thickness = 0.5.dp, color = scheme.outlineVariant)
     }
 }
 
-/** The unread count. A muted chat's count is neutral, not the accent colour. */
+/** The second line: typing, the draft, or [preview] with a tick (my last message) or a type icon (photo, voice, call). */
+@Composable
+private fun PreviewLine(row: ChatRowModel, preview: String, unread: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val draft = row.draft
+    if (row.typing) {
+        val typingText = when {
+            row.typers.size == 1 -> stringResource(R.string.group_typing_one, row.typers[0] ?: stringResource(R.string.group_someone))
+            row.typers.size > 1 -> stringResource(R.string.group_typing_many, row.typers.size)
+            else -> stringResource(R.string.signal_typing)
+        }
+        Text(typingText, maxLines = 1, overflow = TextOverflow.Ellipsis, color = scheme.primary, fontSize = 15.sp)
+    } else if (draft != null) {
+        val label = stringResource(R.string.chat_draft_label)
+        val red = scheme.error
+        // The word Draft in the error colour, then the text, on one line.
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = red)) { append(label) }
+                append(" ")
+                append(draft.lines().firstOrNull { it.isNotBlank() }?.trim().orEmpty())
+            },
+            maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, color = scheme.onSurfaceVariant,
+        )
+    } else {
+        val glyph = previewGlyph(row.preview)
+        val status = row.lastStatus
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (status != null && !row.previewFromMe) {
+                val (icon, tint, label) = when (status) {
+                    DeliveryStatus.Sending -> Triple(R.drawable.ic_schedule, scheme.onSurfaceVariant, R.string.delivery_sending)
+                    DeliveryStatus.Sent -> Triple(R.drawable.ic_check, scheme.onSurfaceVariant, R.string.delivery_sent)
+                    DeliveryStatus.Delivered -> Triple(R.drawable.ic_done_all, scheme.onSurfaceVariant, R.string.delivery_delivered)
+                    DeliveryStatus.Read -> Triple(R.drawable.ic_done_all, appColors().tickRead, R.string.delivery_read)
+                    DeliveryStatus.Failed -> Triple(R.drawable.ic_warning, scheme.error, R.string.chat_not_sent)
+                }
+                Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(18.dp), tint = tint)
+                Spacer(Modifier.width(4.dp))
+            }
+            if (glyph != null) {
+                Icon(
+                    painterResource(glyph.icon), contentDescription = null, modifier = Modifier.size(16.dp),
+                    tint = if (glyph.alert) scheme.error else scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                preview, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp,
+                color = if (glyph?.alert == true) scheme.error else if (unread) scheme.onSurface else scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The unread count in a pill: accent, or neutral for a muted chat. */
 @Composable
 fun UnreadBadge(count: Int, muted: Boolean, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.unread_badge, count)
-    if (muted) {
-        Badge(
-            modifier.semantics { contentDescription = description },
-            containerColor = MaterialTheme.colorScheme.outline, contentColor = MaterialTheme.colorScheme.surface,
-        ) { Text(count.toString()) }
-    } else {
-        Badge(modifier.semantics { contentDescription = description }) { Text(count.toString()) }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier.semantics { contentDescription = description }.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .background(if (muted) scheme.outline else scheme.primary, CircleShape).padding(horizontal = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (count > 99) "99+" else count.toString(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            color = if (muted) scheme.surface else scheme.onPrimary,
+        )
     }
 }
 

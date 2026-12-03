@@ -38,8 +38,8 @@ class ChatListScreenTest {
     private val server = ServerPolicy(ModePreference.Auto, DataMode.High, IPHiding.NonContacts, true, "home.example.org")
     private val opened = mutableListOf<String>()
 
-    private fun launch(store: SampleChatStore, network: NetworkType = NetworkType.Wifi) {
-        val vm = ChatListViewModel(store, server, kotlinx.coroutines.flow.MutableStateFlow(org.example.app.core.settings.UserSettings()), network)
+    private fun launch(store: SampleChatStore, network: NetworkType = NetworkType.Wifi, status: org.example.app.core.account.ConnectionStatus = org.example.app.core.account.ConnectionStatus.Connected) {
+        val vm = ChatListViewModel(store, server, kotlinx.coroutines.flow.MutableStateFlow(org.example.app.core.settings.UserSettings()), network, kotlinx.coroutines.flow.MutableStateFlow(status))
         rule.setContent {
             AppTheme { ChatListScreen(vm, onOpenChat = { opened += it }, onOpenRequests = {}, onNewChat = {}, onSearch = {}) }
         }
@@ -104,10 +104,25 @@ class ChatListScreenTest {
     }
 
     @Test
-    fun statusStripShowsServerAndMode() {
+    fun connectedShowsNoServerAddressAndNoBanner() {
         launch(store(), NetworkType.Mobile)
-        rule.onNodeWithText("home.example.org").assertIsDisplayed()
-        rule.onNodeWithText("· Data saver").assertIsDisplayed()
+        rule.onNodeWithText("home.example.org").assertDoesNotExist()
+        rule.onNodeWithText("No connection").assertDoesNotExist()
+        rule.onNodeWithText("Connecting…").assertDoesNotExist()
+    }
+
+    @Test
+    fun offlineShowsTheBanner() {
+        launch(store(), status = org.example.app.core.account.ConnectionStatus.Offline)
+        rule.onNodeWithText("No connection").assertIsDisplayed()
+    }
+
+    @Test
+    fun groupsChipKeepsOnlyGroups() {
+        launch(store())
+        rule.onNodeWithText("Groups").performClick()
+        rule.onNodeWithText("Groups").assertIsSelected()
+        rule.onNodeWithText("Riya").assertDoesNotExist()
     }
 
     @Test

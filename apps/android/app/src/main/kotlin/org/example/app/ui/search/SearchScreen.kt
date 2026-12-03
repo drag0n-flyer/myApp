@@ -1,6 +1,8 @@
 package org.example.app.ui.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,11 +71,17 @@ fun SearchScreen(
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         singleLine = true,
+                        shape = CircleShape,
+                        trailingIcon = if (text.isEmpty()) null else ({
+                            IconButton(onClick = { text = ""; viewModel.setQuery("") }) {
+                                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close))
+                            }
+                        }),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedIndicatorColor = MaterialTheme.colorScheme.surface,
-                            unfocusedIndicatorColor = MaterialTheme.colorScheme.surface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
                         ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { viewModel.setQuery(text) }),
@@ -95,13 +103,13 @@ fun SearchScreen(
                     when (row) {
                         is SearchRow.Contact -> ListItem(
                             modifier = Modifier.clickable(role = Role.Button) { onOpenContact(row.contact.id) },
-                            leadingContent = { Avatar(row.contact.displayName, colorKey = row.contact.id) },
+                            leadingContent = { Avatar(row.contact.displayName, size = 48.dp, colorKey = row.contact.id) },
                             headlineContent = { Text(row.contact.displayName, maxLines = 1) },
                             supportingContent = { Text(usernameText(row.contact.username)) },
                         )
                         is SearchRow.Message -> ListItem(
                             modifier = Modifier.clickable(role = Role.Button) { onOpenMessage(row.result.hit.chatId, row.result.hit.messageId) },
-                            leadingContent = { Avatar(row.result.chatName, colorKey = row.result.colorKey) },
+                            leadingContent = { Avatar(row.result.chatName, size = 48.dp, colorKey = row.result.colorKey) },
                             headlineContent = { Text(row.result.chatName, maxLines = 1) },
                             supportingContent = { Text(row.result.hit.preview, maxLines = 2) },
                         )

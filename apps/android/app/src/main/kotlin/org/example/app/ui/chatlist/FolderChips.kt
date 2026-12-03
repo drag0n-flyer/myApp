@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,9 +25,24 @@ fun FolderChips(chips: List<FolderChip>, selectedId: String, onSelect: (String) 
                 ChatFolder.Kind.All -> stringResource(R.string.folder_all)
                 ChatFolder.Kind.Unread ->
                     if (chip.unreadCount > 0) stringResource(R.string.folder_unread_count, chip.unreadCount) else stringResource(R.string.folder_unread)
-                ChatFolder.Kind.Custom -> chip.folder.name
+                ChatFolder.Kind.Custom ->
+                    if (chip.folder.id == ChatListViewModel.GROUPS.id) stringResource(R.string.folder_groups) else chip.folder.name
             }
-            FilterChip(selected = chip.folder.id == selectedId, onClick = { onSelect(chip.folder.id) }, label = { Text(label) })
+            val selected = chip.folder.id == selectedId
+            FilterChip(
+                selected = selected, onClick = { onSelect(chip.folder.id) },
+                label = { Text(label, maxLines = 1) },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true, selected = selected,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            )
         }
     }
 }

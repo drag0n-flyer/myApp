@@ -1,6 +1,12 @@
 package org.example.app.ui.chatlist
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -64,16 +70,16 @@ fun NewChatScreen(
                 item {
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button, onClick = onNewGroup),
-                        leadingContent = { Icon(painterResource(R.drawable.ic_contacts), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        headlineContent = { Text(stringResource(R.string.group_new), color = MaterialTheme.colorScheme.primary) },
+                        leadingContent = { ActionTile(R.drawable.ic_contacts) },
+                        headlineContent = { Text(stringResource(R.string.group_new), fontWeight = FontWeight.SemiBold) },
                     )
                 }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable(role = Role.Button, onClick = onAddContact),
-                    leadingContent = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    headlineContent = { Text(stringResource(R.string.contacts_add), color = MaterialTheme.colorScheme.primary) },
+                    leadingContent = { ActionTile(R.drawable.ic_add) },
+                    headlineContent = { Text(stringResource(R.string.contacts_add), fontWeight = FontWeight.SemiBold) },
                 )
             }
             if (sorted.isEmpty()) {
@@ -88,11 +94,19 @@ fun NewChatScreen(
             items(sorted, key = { it.id }) { person ->
                 ListItem(
                     modifier = Modifier.clickable(role = Role.Button) { onChoose(person.id) },
-                    leadingContent = { Avatar(person.displayName, colorKey = person.id) },
+                    leadingContent = { Avatar(person.displayName, size = 48.dp, colorKey = person.id) },
                     headlineContent = { Text(person.displayName, maxLines = 1) },
                     supportingContent = { Text(usernameText(person.username)) },
                 )
             }
         }
+    }
+}
+
+/** The round accent icon of an action row ("New group", "Add contact"), the size of an avatar. */
+@Composable
+private fun ActionTile(icon: Int) {
+    Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
     }
 }

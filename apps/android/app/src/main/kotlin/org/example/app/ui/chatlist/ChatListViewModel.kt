@@ -41,6 +41,10 @@ data class ChatRowModel(
     val previewSender: String? = null,
     /** In a group, the last message is mine: the row shows "You: text". */
     val previewFromMe: Boolean = false,
+    /** A group chat: the Groups filter keeps only these. */
+    val isGroup: Boolean = false,
+    /** Delivery state of the last message when it is mine (shown as a tick before the preview); null otherwise. */
+    val lastStatus: org.example.app.core.chats.DeliveryStatus? = null,
 )
 
 data class ChatListState(
@@ -72,12 +76,16 @@ class ChatListViewModel(
     val state: StateFlow<ChatListState> =
         combine(store.chats, store.requests, store.folders, selected, settings) { all, requests, folders, selectedId, user ->
             val archived = ChatListOrder.visible(all, archive = true)
-            val folder = folders.firstOrNull { it.id == selectedId } ?: ChatFolder.All
+            val groups = selectedId == GROUPS.id
+            val folder = if (groups) ChatFolder.All else folders.firstOrNull { it.id == selectedId } ?: ChatFolder.All
+            val chips = folders.map { FolderChip(it, if (it.kind == ChatFolder.Kind.Unread) store.unreadChatCount() else 0) }
+            // Groups is a filter of this screen, not a stored folder: it sits after All and Unread.
+            val unreadAt = chips.indexOfFirst { it.folder.kind == ChatFolder.Kind.Unread }
             ChatListState(
-                folders = folders.map { FolderChip(it, if (it.kind == ChatFolder.Kind.Unread) store.unreadChatCount() else 0) },
-                selectedFolderId = folder.id,
+                folders = chips.toMutableList().apply { add(unreadAt + 1, FolderChip(GROUPS, 0)) },
+                selectedFolderId = if (groups) GROUPS.id else folder.id,
                 requestCount = requests.size,
-                rows = store.chats(folder).map(::rowOf),
+                rows = store.chats(folder).filter { !groups || it.isGroup }.map(::rowOf),
                 archivedRows = archived.map(::rowOf),
                 archivedUnread = archived.count { it.unreadCount > 0 },
                 serverHost = server.host,
@@ -111,10 +119,17 @@ class ChatListViewModel(
             pinned = chat.pinnedAt != null, muted = chat.muted, draft = chat.draft,
             previewSender = if (named && !fromMe) store.personName(last!!.senderId)?.takeIf { it.isNotEmpty() } ?: "" else null,
             previewFromMe = fromMe,
+            isGroup = chat.isGroup,
+            lastStatus = last?.takeIf { it.senderId == store.me.id && it.content !is org.example.app.core.chats.MessageContent.System }?.status,
         )
     }
 
     private fun initial() = ChatListState(emptyList(), ChatFolder.All.id, 0, emptyList(), server.host, DataModePolicy.stripLabelKey(server, settings.value.call, network))
+
+    companion object {
+        /** The Groups filter chip. */
+        val GROUPS = ChatFolder("ui:groups", "Groups", ChatFolder.Kind.Custom)
+    }
 
     fun select(folderId: String) { selected.value = folderId }
 
