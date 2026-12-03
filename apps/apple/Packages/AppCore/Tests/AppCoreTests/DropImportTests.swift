@@ -69,3 +69,20 @@ import Testing
     #expect(!PasteGate.allows(sameWindow: true, windowIsKey: true, hasSheet: true, composerHasKeyboard: true))
     #expect(!PasteGate.allows(sameWindow: true, windowIsKey: true, hasSheet: false, composerHasKeyboard: false))
 }
+
+@Test func onlyRealFilesAndPicturesAreAcceptedFromADrag() {
+    #expect(DropImport.accepts(typeIdentifiers: ["public.file-url", "public.url", "public.utf8-plain-text"]))
+    #expect(DropImport.accepts(typeIdentifiers: ["public.jpeg"]))
+    #expect(DropImport.accepts(typeIdentifiers: ["com.apple.pasteboard.promised-file-url"]))
+    #expect(DropImport.accepts(typeIdentifiers: ["com.apple.NSFilePromiseItemMetaData", "public.item"]))
+    #expect(!DropImport.accepts(typeIdentifiers: ["public.utf8-plain-text", "public.plain-text", "public.item"]))
+    #expect(!DropImport.accepts(typeIdentifiers: ["public.url", "public.utf8-plain-text", "public.item"]))
+    #expect(!DropImport.accepts(typeIdentifiers: []))
+}
+
+@Test func aMixedDropKeepsOnlyTheFilesAndPictures() {
+    let drag = [["public.file-url"], ["public.utf8-plain-text"], ["public.png"], ["public.url"],
+                ["com.apple.pasteboard.promised-file-url"]]
+    #expect(DropImport.acceptedIndices(drag) == [0, 2, 4])
+    #expect(DropImport.acceptedIndices([["public.utf8-plain-text"], ["public.url"]]).isEmpty)
+}

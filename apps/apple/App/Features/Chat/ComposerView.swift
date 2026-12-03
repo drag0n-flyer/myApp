@@ -49,6 +49,8 @@ struct ComposerView: View {
     @State private var importing = false
     @State private var fileTooBig = false
     @State private var couldntAdd = false
+    /// Set when the chat closes, so a copy that finishes after that is thrown away.
+    @State private var importGuard = ImportGuard()
     @FocusState private var fieldFocused: Bool
     #endif
     /// The finger is down on the microphone (iPhone).
@@ -323,8 +325,15 @@ struct ComposerView: View {
         }
         .onChange(of: session?.state) { old, new in voiceStateChanged(from: old, to: new) }
         #if os(macOS)
-        .onAppear { pasteWatcher.start { pasted = $0 } }
-        .onDisappear { pasteWatcher.stop() }
+        .background { OwnWindow { pasteWatcher.ownWindow = $0 } }
+        .onAppear {
+            importGuard.closed = false
+            pasteWatcher.start { pasted = $0 }
+        }
+        .onDisappear {
+            importGuard.closed = true
+            pasteWatcher.stop()
+        }
         .onChange(of: fieldFocused) { _, focused in pasteWatcher.setFocused(focused) }
         .onChange(of: pasted) { _, urls in
             guard !urls.isEmpty else { return }
@@ -350,7 +359,10 @@ struct ComposerView: View {
         .alert("This file is too big to send.", isPresented: $fileTooBig) {
             Button("OK", role: .cancel) {}
         }
-        .alert("Couldn't add this file.", isPresented: $couldntAdd) {
+        // Only when nothing else is presented: it waits for the preview sheet and the too-big alerts to go.
+        .alert("Couldn't add this file.", isPresented: Binding(
+            get: { couldntAdd && draftMedia.isEmpty && !videoTooBig && !fileTooBig },
+            set: { if !$0 { couldntAdd = false } })) {
             Button("OK", role: .cancel) {}
         }
         #endif
@@ -610,8 +622,21 @@ struct ComposerView: View {
             return
         }
         importing = true
+        let closeGuard = importGuard
         Task {
             let copies = await Task.detached { Self.copyAll(jobs) }.value
+            if closeGuard.closed {
+                // The chat closed while this ran: nothing is attached, and the copies and staged pictures are removed.
+                for url in copies.compactMap(\.url) {
+                    let folder = url.deletingLastPathComponent()
+                    if MediaPathGuard.isInside(folder, directory: MediaPreview.stagingFolder) {
+                        try? FileManager.default.removeItem(at: folder)
+                    }
+                }
+                Self.discardStaged(dropped)
+                importing = false
+                return
+            }
             var drafts: [DraftMedia] = []
             var failed = false
             for copy in copies {

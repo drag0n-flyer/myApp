@@ -39,8 +39,12 @@ struct ChatDropTarget: ViewModifier {
             .onDrop(of: highlight ? [UTType.fileURL, UTType.image, UTType.item] : [UTType.fileURL, UTType.image],
                     isTargeted: $targeted) { providers in
                 guard enabled else { return false }
+                // Text and web links also conform to `public.item`: only real files, promised files and pictures are taken.
+                let wanted = DropImport.acceptedIndices(providers.map { $0.registeredTypeIdentifiers })
+                let usable = wanted.map { providers[$0] }
+                guard !usable.isEmpty else { return false }
                 let deliver: @MainActor (DropBatch) -> Void = { batch = $0 }
-                MainActor.assumeIsolated { DropReader.read(providers, finish: deliver) }
+                MainActor.assumeIsolated { DropReader.read(usable, finish: deliver) }
                 return true
             }
             .overlay {
@@ -161,8 +165,11 @@ final class PasteWatcher {
     private weak var focusWindow: NSWindow?
     private var monitor: Any?
 
+    /// The window the composer lives in (found by `OwnWindow`), not whichever window happens to be key.
+    weak var ownWindow: NSWindow?
+
     func setFocused(_ focused: Bool) {
-        focusWindow = focused ? NSApp.keyWindow : nil
+        focusWindow = focused ? ownWindow : nil
     }
     private var handler: (@MainActor ([URL]) -> Void)?
 
@@ -195,6 +202,35 @@ final class PasteWatcher {
         guard allowed, let urls = PasteboardImport.attachments(), !urls.isEmpty else { return false }
         handler?(urls)
         return true
+    }
+}
+
+/// Whether the composer has gone away (its chat closed).
+@MainActor
+final class ImportGuard {
+    var closed = false
+}
+
+/// Reports the window its view is in.
+struct OwnWindow: NSViewRepresentable {
+    let onWindow: @MainActor (NSWindow?) -> Void
+
+    final class WindowView: NSView {
+        var onWindow: (@MainActor (NSWindow?) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            onWindow?(window)
+        }
+    }
+
+    func makeNSView(context: Context) -> WindowView {
+        let view = WindowView()
+        view.onWindow = onWindow
+        return view
+    }
+
+    func updateNSView(_ view: WindowView, context: Context) {
+        view.onWindow = onWindow
     }
 }
 #endif

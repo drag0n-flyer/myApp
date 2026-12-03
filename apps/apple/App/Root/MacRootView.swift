@@ -50,6 +50,15 @@ struct MacRootView: View {
         // Menu commands (MainCommands): the model counts up, this view acts. The lock cover removes this view, so
         // nothing here runs while locked, and the model checks the rule again before it counts.
         .onChange(of: selectedChatID) { _, id in model.onScreenChatID = id }
+        // The chat commands act on the key window's chat: this window sets it when it becomes key and clears it when it
+        // stops (another window, or Settings, takes over), so the items are off whenever no chat window is key.
+        .onChange(of: controlActiveState) { old, new in
+            if new == .key {
+                model.onScreenChatID = selectedChatID
+            } else if old == .key, model.onScreenChatID == selectedChatID {
+                model.onScreenChatID = nil
+            }
+        }
         .onChange(of: section) { _, now in if now != .chats { detailPath = [] } }
         .onChange(of: model.requestedSection) { _, requested in
             guard let requested else { return }

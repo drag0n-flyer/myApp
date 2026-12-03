@@ -63,6 +63,28 @@ public enum DropImport {
         return "png"
     }
 
+    private static let fileTypes: Set<String> = ["public.file-url"]
+    private static let promiseTypes: Set<String> = [
+        "com.apple.pasteboard.promised-file-url",
+        "com.apple.pasteboard.promised-file-content-type",
+        "com.apple.NSFilePromiseItemMetaData",
+    ]
+    private static let imageTypes: Set<String> = [
+        "public.image", "public.png", "public.jpeg", "public.tiff", "public.heic", "public.heif", "com.compuserve.gif",
+        "org.webmproject.webp",
+    ]
+
+    /// Whether a dragged item is a real file or picture: a file URL, a promised file (Photos, Mail) or picture data.
+    /// Plain text and web links also conform to `public.item`, so they are never taken as files.
+    public static func accepts(typeIdentifiers: [String]) -> Bool {
+        typeIdentifiers.contains { fileTypes.contains($0) || promiseTypes.contains($0) || imageTypes.contains($0) }
+    }
+
+    /// The positions of the dragged items that are taken; the rest are left alone.
+    public static func acceptedIndices(_ typeIdentifiersPerItem: [[String]]) -> [Int] {
+        typeIdentifiersPerItem.indices.filter { accepts(typeIdentifiers: typeIdentifiersPerItem[$0]) }
+    }
+
     public enum PasteChoice: Equatable, Sendable { case files, image, text }
 
     /// Cmd-V in the composer: copied files win, then a picture that comes with no text. Anything else pastes as text,
