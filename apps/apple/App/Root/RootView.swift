@@ -22,11 +22,8 @@ struct RootView: View {
                 }
                 .accessibilityIdentifier("setup.broken")
             } else if model.onboarding.step == .done {
-                #if os(macOS)
-                MacRootView(model: model)
-                #else
-                MainTabView(model: model)
-                #endif
+                signedInRoot
+                    .task { await model.askForNotificationsOnFirstList() }
             } else {
                 OnboardingView(model: model)
             }
@@ -58,6 +55,14 @@ struct RootView: View {
         .onChange(of: model.activeCall != nil) { _, hasCall in
             if hasCall { openWindow(id: "call") }
         }
+        #endif
+    }
+
+    @ViewBuilder private var signedInRoot: some View {
+        #if os(macOS)
+        MacRootView(model: model)
+        #else
+        MainTabView(model: model)
         #endif
     }
 

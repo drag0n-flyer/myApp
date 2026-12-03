@@ -2,7 +2,8 @@ import AppCore
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// The new device shows a QR code; the signed-in iPhone scans it (UI design §6.8).
+/// "Sign in" on a new device: the linking QR code in a card, then the path on the old device as three chips
+/// (UI design §6.8). No linking logic changed from the 2026-11-19 screen.
 struct LinkDeviceView: View {
     let model: AppModel
     @State private var qrText = ""
@@ -14,55 +15,25 @@ struct LinkDeviceView: View {
     /// Signed in, but the contact list was not imported; the person is told before moving on.
     @State private var contactsNotCopied = false
 
-    var body: some View {
-        OnboardingPage(title: "Link this device", message: "Open \(AppBrand.name) on your iPhone → Settings → Linked devices → Link a device, and scan this code.") {
-            HStack {
-                Label {
-                    Text("Server: \(host)")
-                } icon: {
-                    Image(systemName: "server.rack")
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                Spacer()
-                // An approved sign-in waiting to be saved belongs to this server: it can't be moved.
-                if !model.account.linkSavePending {
-                    Button("Change") {
-                        newHost = ""
-                        askingServer = true
-                    }
-                    .font(.footnote)
-                    .accessibilityIdentifier("link.change")
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("link.server")
+    /// "Server: %@" appears only when the server is not the default.
+    private var usesOtherServer: Bool { !host.isEmpty && host != model.account.defaultServer.host }
 
-            QRCodeView(text: qrText)
-                .frame(width: 220, height: 220)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Linking QR code")
-                .accessibilityIdentifier("link.qr")
-            AccountErrorText(error: error)
-        } primary: {
-            if model.isSampleData {
-                // Sample build: stands in for the iPhone confirming the scan.
-                Button("I scanned it") { model.onboarding.linked() }
-                    .accessibilityIdentifier("link.done")
-            } else if error != nil, model.account.linkSavePending {
-                // Approved, but this device's sign-in wasn't saved: retry the save, never a new code.
-                Button("Try again") { attempt += 1 }
-                    .accessibilityIdentifier("link.retry")
-            } else if error == .linkExpired {
-                Button("Show new code") { attempt += 1 }
-                    .accessibilityIdentifier("link.newcode")
+    var body: some View {
+        OnboardingStepLayout(title: "Sign in", centered: true) {
+            VStack(spacing: 16) {
+                qrCard
+                path
+                statusLine
+                if usesOtherServer { serverRow }
             }
+            .frame(maxWidth: .infinity)
+        } primary: {
+            primaryButton
         } secondary: {
             if model.onboarding.canCreateAccount {
-                Button("I don't have my old device") { model.onboarding.noOldDevice() }
-                    .accessibilityIdentifier("link.nodevice")
+                OnboardingTextButton(title: "I don't have my other device", identifier: "link.nodevice") {
+                    model.onboarding.noOldDevice()
+                }
             }
         }
         .task(id: attempt) { await run() }
@@ -77,6 +48,112 @@ struct LinkDeviceView: View {
             Button("Cancel", role: .cancel) {}
         }
     }
+
+    // MARK: Pieces
+
+    private var qrCard: some View {
+        QRCodeView(text: qrText)
+            .frame(width: 190, height: 190)
+            .padding(16)
+            .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(AppColor.divider, lineWidth: 1)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Linking QR code"))
+            .accessibilityIdentifier("link.qr")
+    }
+
+    /// "On your other device  Settings > Linked devices > Link a device".
+    private var path: some View {
+        ViewThatFits(in: .horizontal) {
+            VStack(spacing: 8) {
+                Text("On your other device").foregroundStyle(AppColor.textSecondary)
+                chipRow
+            }
+            VStack(spacing: 8) {
+                Text("On your other device").foregroundStyle(AppColor.textSecondary)
+                chip("Settings")
+                chip("Linked devices")
+                chip("Link a device")
+            }
+        }
+        .font(.footnote)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("link.path")
+    }
+
+    private var chipRow: some View {
+        HStack(spacing: 6) {
+            chip("Settings")
+            arrow
+            chip("Linked devices")
+            arrow
+            chip("Link a device")
+        }
+    }
+
+    private var arrow: some View {
+        Image(systemName: "chevron.forward")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(AppColor.textSecondary)
+            .accessibilityHidden(true)
+    }
+
+    private func chip(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .fontWeight(.semibold)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .fixedSize()
+    }
+
+    /// Only while waiting for the code or for the other device, or when something went wrong.
+    @ViewBuilder private var statusLine: some View {
+        if error != nil {
+            AccountErrorText(error: error)
+        } else if qrText.isEmpty || !model.isSampleData {
+            ProgressView().controlSize(.small).accessibilityIdentifier("link.waiting")
+        }
+    }
+
+    private var serverRow: some View {
+        HStack {
+            Label {
+                Text("Server: \(host)")
+            } icon: {
+                Image(systemName: "server.rack")
+            }
+            .font(.footnote)
+            .foregroundStyle(AppColor.textSecondary)
+            // An approved sign-in waiting to be saved belongs to this server: it can't be moved.
+            if !model.account.linkSavePending {
+                Button("Change") {
+                    newHost = ""
+                    askingServer = true
+                }
+                .font(.footnote)
+                .accessibilityIdentifier("link.change")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("link.server")
+    }
+
+    @ViewBuilder private var primaryButton: some View {
+        if model.isSampleData {
+            // Sample build: stands in for the iPhone confirming the scan.
+            OnboardingPrimaryButton(title: "I scanned it", identifier: "link.done") { model.onboarding.linked() }
+        } else if error != nil, model.account.linkSavePending {
+            // Approved, but this device's sign-in wasn't saved: retry the save, never a new code.
+            OnboardingPrimaryButton(title: "Try again", identifier: "link.retry") { attempt += 1 }
+        } else if error == .linkExpired {
+            OnboardingPrimaryButton(title: "Show new code", identifier: "link.newcode") { attempt += 1 }
+        }
+    }
+
+    // MARK: Logic
 
     /// Shows the code, then waits for the iPhone to approve it. When an approved sign-in is still waiting to
     /// be saved (a failed save, or the screen was left mid-retry) only the save is retried, with no new code.
@@ -112,66 +189,133 @@ struct LinkDeviceView: View {
     }
 }
 
-/// Sign in without the old device: passkey, or email and code. History starts empty.
+/// Sign in without the old device: a passkey, or an email and a code. History starts empty.
 struct LostDeviceView: View {
-    private enum Field { case email, code }
+    private enum Mode { case choose, email, code }
 
     let model: AppModel
+    @State private var mode: Mode = .choose
     @State private var email = ""
-    @State private var codeSent = false
     @State private var code = ""
     @State private var error: AccountError?
     @State private var busy = false
-    @FocusState private var focus: Field?
+    @State private var shakes = 0
 
-    private var canSubmit: Bool { email.contains("@") && (!codeSent || code.count == 6) && !busy }
+    init(model: AppModel) {
+        self.model = model
+        _mode = State(initialValue: model.account.supportsPasskeys ? .choose : .email)
+    }
+
+    private var passkeys: Bool { model.account.supportsPasskeys }
+
+    private var canSend: Bool {
+        let trimmed = email.trimmingCharacters(in: .whitespaces)
+        return trimmed.contains("@") && trimmed.contains(".") && !busy
+    }
 
     var body: some View {
-        OnboardingFormPage(title: model.account.supportsPasskeys ? "Sign in on a new device" : "Sign in with an email code",
-                           message: "Your account comes back, but old messages can only be restored from a backup.") {
-            if model.account.supportsPasskeys {
-                Section {
-                    Button("Sign in with passkey", systemImage: "person.badge.key") { signInWithPasskey() }
-                        .disabled(busy)
-                        .accessibilityIdentifier("lost.passkey")
-                } footer: {
-                    Text("Or use your email")
-                }
-            }
-            Section {
-                TextField("Email", text: $email, prompt: Text("you@example.com"))
-                    .textContentType(.emailAddress)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .focused($focus, equals: .email)
-                    .submitLabel(codeSent ? .next : .send)
-                    .onSubmit { if codeSent { focus = .code } else if canSubmit { submit() } }
-                    .accessibilityIdentifier("lost.email")
-                if codeSent {
-                    TextField("Code", text: $code, prompt: Text("123456"))
-                        .textContentType(.oneTimeCode)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
-                        .focused($focus, equals: .code)
-                        .submitLabel(.done)
-                        .onSubmit { if canSubmit { submit() } }
-                        .accessibilityIdentifier("lost.code")
-                }
-            } footer: {
-                AccountErrorText(error: error)
-            }
-        } primary: {
-            Button(action: submit) { BusyLabel(title: codeSent ? "Sign in" : "Send code", busy: busy) }
-                .disabled(!canSubmit)
-                .accessibilityIdentifier("lost.submit")
+        content
+            .environment(\.onboardingBack, { goBack() })
+    }
+
+    @ViewBuilder private var content: some View {
+        switch mode {
+        case .choose: chooseScreen
+        case .email: emailScreen
+        case .code: codeScreen
         }
     }
 
+    /// Back from the email or the code goes one screen back; from the first screen it leaves.
+    private func goBack() {
+        error = nil
+        switch mode {
+        case .choose:
+            model.onboarding.back()
+        case .email:
+            if passkeys { mode = .choose } else { model.onboarding.back() }
+        case .code:
+            mode = .email
+        }
+    }
+
+    // MARK: Screens
+
+    private var chooseScreen: some View {
+        OnboardingStepLayout(title: "Sign in", centered: true,
+                             header: AnyView(OnboardingGlyph(symbol: BiometryGlyph.symbolName))) {
+            VStack(spacing: 12) {
+                Text("Old messages return only from a backup.")
+                    .font(.title3)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                AccountErrorText(error: error)
+            }
+            .frame(maxWidth: .infinity)
+        } primary: {
+            OnboardingPrimaryButton(title: "Use passkey", busy: busy, identifier: "lost.passkey") { signInWithPasskey() }
+        } secondary: {
+            OnboardingTextButton(title: "Use email code", enabled: !busy, identifier: "lost.emailcode") {
+                error = nil
+                mode = .email
+            }
+        }
+    }
+
+    private var emailScreen: some View {
+        OnboardingStepLayout(title: "Sign in", centered: true) {
+            VStack(alignment: .leading, spacing: 10) {
+                if !passkeys {
+                    Text("Old messages return only from a backup.")
+                        .font(.footnote)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .padding(.horizontal, 4)
+                }
+                OnboardingTextField("Email", text: $email, kind: .email, identifier: "lost.email",
+                                    onSubmit: { if canSend { sendCode() } })
+                AccountErrorText(error: error)
+            }
+        } primary: {
+            OnboardingPrimaryButton(title: "Send code", busy: busy, enabled: canSend, identifier: "lost.submit") {
+                sendCode()
+            }
+        }
+    }
+
+    private var codeScreen: some View {
+        OnboardingStepLayout(title: "Enter the code") {
+            VStack(alignment: .leading, spacing: 12) {
+                CodeEntryView(code: $code, shakes: shakes, identifier: "lost.code", onComplete: { recover() })
+                codeStatus
+            }
+        } primary: {
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var codeStatus: some View {
+        if busy {
+            ProgressView().controlSize(.small).padding(.horizontal, 4)
+        } else if error == .codeInvalid {
+            Label("Wrong code", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(AppColor.danger)
+                .padding(.horizontal, 4)
+                .accessibilityIdentifier("onboarding.error")
+        } else if error != nil {
+            AccountErrorText(error: error).padding(.horizontal, 4)
+        } else {
+            OnboardingHelpLine(text: "Sent to \(email).", linkTitle: "Change", linkIdentifier: "lost.change") {
+                code = ""
+                mode = .email
+            }
+        }
+    }
+
+    // MARK: Logic
+
     private func signInWithPasskey() {
+        guard !busy else { return }
         busy = true
         Task {
             defer { busy = false }
@@ -183,26 +327,41 @@ struct LostDeviceView: View {
         }
     }
 
-    private func submit() {
+    private func sendCode() {
+        guard canSend else { return }
         busy = true
+        let address = email.trimmingCharacters(in: .whitespaces)
         Task {
             defer { busy = false }
             do throws(AccountError) {
-                if codeSent {
-                    try await model.account.recover(email: email, code: code)
-                    if model.account.supportsPasskeys {
-                        // Adding a passkey is optional: cancelling (or failing) carries on signed in.
-                        do throws(AccountError) { try await model.account.addPasskey() } catch {}
-                    }
-                    await model.didSignIn()
-                    model.onboarding.recovered()
-                } else {
-                    try await model.account.sendRecoveryCode(to: email)
-                    codeSent = true
-                    error = nil
-                    focus = .code
-                }
+                try await model.account.sendRecoveryCode(to: address)
+                email = address
+                error = nil
+                code = ""
+                mode = .code
             } catch { self.error = error }
+        }
+    }
+
+    private func recover() {
+        guard !busy else { return }
+        busy = true
+        let entered = code
+        Task {
+            defer { busy = false }
+            do throws(AccountError) {
+                try await model.account.recover(email: email, code: entered)
+                if model.account.supportsPasskeys {
+                    // Adding a passkey is optional: cancelling (or failing) carries on signed in.
+                    do throws(AccountError) { try await model.account.addPasskey() } catch {}
+                }
+                await model.didSignIn()
+                model.onboarding.recovered()
+            } catch {
+                self.error = error
+                code = ""
+                if error == .codeInvalid { shakes += 1 }
+            }
         }
     }
 }
