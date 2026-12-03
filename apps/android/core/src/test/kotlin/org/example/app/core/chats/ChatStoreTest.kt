@@ -16,7 +16,7 @@ class ChatStoreTest {
 
     @Test fun sampleDataMatchesIPhoneContent() {
         val data = SampleData.make(now)
-        assertEquals(10, data.chats.size)
+        assertEquals(13, data.chats.size)
         assertEquals(listOf("All", "Unread", "Personal", "Work"), data.folders.map { it.name })
         val names = data.contacts.map { it.displayName }
         assertTrue("مريم" in names)
@@ -24,22 +24,40 @@ class ChatStoreTest {
         assertTrue(names.any { it.length >= 30 })
         assertEquals("Dr. Anantharaman Venkatasubramanian", names.first { it.length >= 30 })
         assertEquals(setOf("neha"), data.directory.keys)
-        // Direct chats only: one chat per contact, one counterpart each.
-        assertEquals(data.chats.size, data.chats.map { it.contactId }.toSet().size)
+        // One direct chat per contact, one counterpart each; the groups have none.
+        val direct = data.chats.filter { !it.isGroup }
+        assertEquals(direct.size, direct.map { it.contactId }.toSet().size)
+        assertEquals(2, data.chats.count { it.isGroup })
         assertEquals(1, data.chats.count { it.isRequest })
         assertEquals(ChatEncryption.ServerReadable, data.chats.first { it.id == "chat-sam" }.encryption)
         assertEquals(2, data.chats.first { it.id == "chat-riya" }.unreadCount)
         assertEquals(6, data.chats.first { it.id == "chat-riya" }.messages.size)
     }
 
+    @Test fun sampleDataShowsEveryRowState() {
+        val chats = SampleData.make(now).chats
+        assertTrue(chats.any { it.pinnedAt != null }, "a pinned chat")
+        assertTrue(chats.any { it.muted && it.unreadCount > 0 }, "a muted chat with unread messages")
+        assertTrue(chats.any { it.markedUnread }, "a chat marked unread")
+        val groups = chats.filter { it.isGroup }
+        assertTrue(groups.all { it.group != null && it.title != null })
+        val family = groups.first { it.title == "Family" }
+        assertTrue(family.messages.map { it.senderId }.filter { it != "system" }.toSet().size >= 4, "several senders")
+        assertTrue(groups.any { it.lastMessage?.senderId == "me" }, "a group whose last message is mine")
+        val lastMineStatuses = chats.mapNotNull { c -> c.lastMessage?.takeIf { it.senderId == "me" }?.status }.toSet()
+        assertEquals(DeliveryStatus.entries.toSet(), lastMineStatuses, "every tick state as a last message of mine")
+        assertTrue(chats.flatMap { it.messages }.any { it.content is MessageContent.Photo && it.media != null }, "a photo that draws itself")
+    }
+
     @Test fun allFolderIsNewestFirstAndExcludesRequests() {
         val s = store()
         val all = s.chats(ChatFolder.All)
-        assertEquals("chat-riya", all.first().id)
-        assertEquals(9, all.size)
+        // Pinned chats first (the group, pinned last, then Sam), then the rest newest first.
+        assertEquals(listOf("g:sample-family", "chat-sam", "chat-riya"), all.take(3).map { it.id })
+        assertEquals(12, all.size)
         assertTrue(all.none { it.isRequest })
-        assertEquals(listOf("chat-riya"), s.chats(ChatFolder.Unread).map { it.id })
-        assertEquals(1, s.unreadChatCount())
+        assertEquals(setOf("chat-riya", "chat-dev", "g:sample-family", "chat-meera"), s.chats(ChatFolder.Unread).map { it.id }.toSet())
+        assertEquals(4, s.unreadChatCount())
     }
 
     @Test fun strangersFirstMessageLandsInRequestsNotFoldersOrUnread() {
@@ -51,7 +69,7 @@ class ChatStoreTest {
         assertTrue(request.folderIds.isEmpty())
         assertTrue(s.chats(ChatFolder.All).none { it.contactId == "stranger2" })
         assertTrue(s.chats(ChatFolder.Unread).none { it.contactId == "stranger2" })
-        assertEquals(1, s.unreadChatCount())
+        assertEquals(4, s.unreadChatCount())
         assertEquals(2, s.requests.value.size)
         assertNull(s.contacts.value.firstOrNull { it.id == "stranger2" })
         assertEquals("Someone New", s.contact("stranger2")?.displayName)
@@ -99,7 +117,40 @@ class ChatStoreTest {
         val s = store()
         s.markRead("chat-riya")
         assertEquals(0, s.chat("chat-riya")!!.unreadCount)
-        assertTrue(s.chats(ChatFolder.Unread).isEmpty())
+        assertTrue(s.chats(ChatFolder.Unread).none { it.id == "chat-riya" })
+    }
+
+    @Test fun markUnreadShowsUnreadUntilReadAndCountsOnTheChip() {
+        val s = store()
+        s.markRead("chat-arjun")
+        val before = s.unreadChatCount()
+        assertFalse(s.chat("chat-arjun")!!.isUnread)
+        s.markUnread("chat-arjun")
+        assertTrue(s.chat("chat-arjun")!!.markedUnread)
+        assertEquals(0, s.chat("chat-arjun")!!.unreadCount)
+        assertEquals(before + 1, s.unreadChatCount())
+        assertTrue(s.chats(ChatFolder.Unread).any { it.id == "chat-arjun" })
+        s.markRead("chat-arjun")
+        assertFalse(s.chat("chat-arjun")!!.markedUnread)
+        assertEquals(before, s.unreadChatCount())
+    }
+
+    @Test fun removeChatDeletesAOneToOneChatAndEnsureChatStartsItAgainEmpty() {
+        val s = store()
+        assertTrue(s.canRemoveChat("chat-riya"))
+        s.removeChat("chat-riya")
+        assertNull(s.chat("chat-riya"))
+        assertTrue(s.chats.value.none { it.id == "chat-riya" })
+        assertEquals("chat-riya", s.ensureChat("riya"))
+        assertTrue(s.chat("chat-riya")!!.messages.isEmpty())
+    }
+
+    @Test fun removeChatLeavesAGroupThePersonIsStillIn() {
+        val s = store()
+        val group = s.chats.value.first { it.isGroup }
+        assertFalse(s.canRemoveChat(group.id))
+        s.removeChat(group.id)
+        assertNotNull(s.chat(group.id))
     }
 
     @Test fun receiveFromContactCountsUnreadAndSendAppends() {

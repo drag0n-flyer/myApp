@@ -34,13 +34,13 @@ interface ChatStore {
     fun chats(folder: ChatFolder): List<Chat> = ChatListOrder.visible(chats.value, archive = false).filter { chat ->
         when (folder.kind) {
             ChatFolder.Kind.All -> true
-            ChatFolder.Kind.Unread -> chat.unreadCount > 0
+            ChatFolder.Kind.Unread -> chat.isUnread
             ChatFolder.Kind.Custom -> folder.id in chat.folderIds
         }
     }
 
     /** Number shown on the Unread chip. */
-    fun unreadChatCount(): Int = ChatListOrder.visible(chats.value, archive = false).count { it.unreadCount > 0 }
+    fun unreadChatCount(): Int = ChatListOrder.visible(chats.value, archive = false).count { it.isUnread }
 
     /** Pins or unpins. Returns false, changing nothing, when pinning would make more than [ChatListOrder.MAX_PINS]. */
     fun setPinned(chatId: String, pinned: Boolean): Boolean
@@ -125,7 +125,16 @@ interface ChatStore {
     /** Lifts a block. The contact does not come back by itself; the chat starts again when either side writes. */
     fun unblock(contactId: String)
     fun report(chatId: String)
+    /** Opening or reading the chat also clears a [markUnread]. */
     fun markRead(chatId: String)
+    /** Marks the chat unread by hand (local only): it shows the unread dot until [markRead], which opening the chat does. */
+    fun markUnread(chatId: String) {}
+    /**
+     * Removes the chat's messages and media from this device only (nobody else is told). A one-to-one chat leaves the list
+     * and comes back, empty, when either side writes again; a group the person has left or was removed from goes with
+     * its history. A group the person is still in is left alone: leave it first. See [canRemoveChat].
+     */
+    fun removeChat(chatId: String) {}
     fun incomingCall(fromAccountId: String, video: Boolean = false): IncomingCallDecision
     suspend fun addContact(username: String): Contact?
     /** Adds someone the server already named (a redeemed one-time link), without a username lookup. The default looks them up. */
@@ -155,6 +164,8 @@ interface ChatStore {
     suspend fun renameGroup(chatId: String, name: String): Unit = throw GroupChangeFailed(GroupChangeFailed.Reason.Other)
     /** Owner and admins; a JPEG that passes `ProfilePhotoRule`, or null for no photo. */
     suspend fun setGroupPhoto(chatId: String, photo: ByteArray?): Unit = throw GroupChangeFailed(GroupChangeFailed.Reason.Other)
+    /** Whether [removeChat] does something: any chat except a group this account is still in. */
+    fun canRemoveChat(chatId: String): Boolean = chat(chatId)?.let { it.group?.myState?.let { s -> s != org.example.app.core.groups.MyGroupState.Member } ?: true } ?: false
     /** Removes a group chat this account is no longer in (left or removed), with its history. Anything else does nothing. */
     fun deleteChat(chatId: String) {}
 

@@ -31,7 +31,7 @@ fun FolderChips(chips: List<FolderChip>, selectedId: String, onSelect: (String) 
             val selected = chip.folder.id == selectedId
             FilterChip(
                 selected = selected, onClick = { onSelect(chip.folder.id) },
-                label = { Text(label, maxLines = 1) },
+                label = { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,

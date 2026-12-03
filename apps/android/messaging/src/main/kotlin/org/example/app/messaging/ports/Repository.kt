@@ -33,6 +33,10 @@ data class ChatRecord(
     val membersVersion: Long? = null,
     /** [MyState.MEMBER], [MyState.REMOVED] or [MyState.LEFT]. */
     val myState: String = MyState.MEMBER,
+    /** The person marked the chat unread by hand (local only); cleared when it is read. */
+    val markedUnread: Boolean = false,
+    /** A one-to-one chat the person removed from this device: out of the list until a message is stored for it. */
+    val hidden: Boolean = false,
 ) {
     override fun equals(other: Any?) = other is ChatRecord && id == other.id && isRequest == other.isRequest && unread == other.unread &&
         muted == other.muted && lastActivity == other.lastActivity && pinnedAt == other.pinnedAt && archived == other.archived &&
@@ -272,6 +276,16 @@ interface Repository {
     fun setPinnedAt(chatId: String, at: Long?)
     fun setMuted(chatId: String, muted: Boolean)
     fun setArchived(chatId: String, archived: Boolean)
+    fun setMarkedUnread(chatId: String, marked: Boolean)
+    /** Clears [ChatRecord.hidden]; the chat shows in the list again. */
+    fun unhideChat(chatId: String)
+    /**
+     * Removes this device's copy of the chat's content in one transaction: its messages (with their reactions,
+     * receipts, attachment records and search entries), the outbox, poll votes and draft; then the attachment files
+     * that lie inside the app's media folders. The chat row stays, with nothing unread, [ChatRecord.hidden], and its
+     * conversations and keys untouched, so the other side can still write. Storing a message for it shows it again.
+     */
+    fun clearChat(chatId: String)
     /** The saved composer text, or null. */
     fun draft(chatId: String): String?
     /** Every saved draft, by chat ID. */

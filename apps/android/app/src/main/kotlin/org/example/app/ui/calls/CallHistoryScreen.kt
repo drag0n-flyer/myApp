@@ -163,7 +163,7 @@ private fun CallRow(record: CallRecord, onCall: (String, Boolean) -> Unit) {
     ListItem(
         modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.calls_call_back, record.name)) { onCall(record.contactId, record.isVideo) },
         leadingContent = { Avatar(record.name, size = 52.dp, colorKey = record.contactId) },
-        headlineContent = { Text(record.name, color = color, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
+        headlineContent = { Text(record.name, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Incoming points down-left, outgoing up-right; missed is red.
@@ -174,7 +174,7 @@ private fun CallRow(record: CallRecord, onCall: (String, Boolean) -> Unit) {
                 )
                 Text(
                     "$direction · $time", color = if (record.isMissed) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         },
@@ -203,7 +203,7 @@ private fun NewCallSheet(people: List<Contact>, onDismiss: () -> Unit, onCall: (
             items(people, key = { it.id }) { person ->
                 ListItem(
                     leadingContent = { Avatar(person.displayName, size = 44.dp, colorKey = person.id) },
-                    headlineContent = { Text(person.displayName, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
+                    headlineContent = { Text(person.displayName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     trailingContent = {
                         Row {
                             IconButton(onClick = { onCall(person.id, false) }, Modifier.size(48.dp)) {

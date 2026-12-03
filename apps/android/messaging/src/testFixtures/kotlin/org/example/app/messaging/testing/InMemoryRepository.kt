@@ -122,6 +122,20 @@ class InMemoryRepository : Repository {
     override fun setPinnedAt(chatId: String, at: Long?) = tx { s.chats[chatId]?.let { s.chats[chatId] = it.copy(pinnedAt = at) }; Unit }
     override fun setMuted(chatId: String, muted: Boolean) = tx { s.chats[chatId]?.let { s.chats[chatId] = it.copy(muted = muted) }; Unit }
     override fun setArchived(chatId: String, archived: Boolean) = tx { s.chats[chatId]?.let { s.chats[chatId] = it.copy(archived = archived, pinnedAt = if (archived) null else it.pinnedAt) }; Unit }
+    override fun setMarkedUnread(chatId: String, marked: Boolean) = tx { s.chats[chatId]?.let { s.chats[chatId] = it.copy(markedUnread = marked) }; Unit }
+    override fun unhideChat(chatId: String) = tx { s.chats[chatId]?.let { if (it.hidden) s.chats[chatId] = it.copy(hidden = false) }; Unit }
+    override fun clearChat(chatId: String) = tx {
+        val msgs = s.messages.values.filter { it.chatId == chatId }.map { it.id }.toSet()
+        msgs.forEach { s.messages.remove(it) }
+        s.reactions.keys.removeAll { it.first in msgs }
+        s.pollVotes.keys.removeAll { s.pollVotes[it]?.chatId == chatId }
+        s.attachments.values.removeAll { it.messageId in msgs }
+        s.outbox.values.removeAll { it.chatId == chatId }
+        s.receipts.keys.removeAll { it.first in msgs }
+        s.drafts.remove(chatId)
+        s.chats[chatId]?.let { s.chats[chatId] = it.copy(unread = 0, markedUnread = false, hidden = true) }
+        Unit
+    }
     override fun draft(chatId: String) = tx { s.drafts[chatId] }
     override fun drafts() = tx { s.drafts.toMap() }
     override fun setDraft(chatId: String, text: String?, at: Long) = tx {
@@ -258,7 +272,11 @@ class InMemoryRepository : Repository {
 
     // messages
     override fun insertMessage(m: MessageRecord): Boolean = tx {
-        if (m.id in s.messages) false else { s.messages[m.id] = m; true }
+        if (m.id in s.messages) false else {
+            s.messages[m.id] = m
+            s.chats[m.chatId]?.let { if (it.hidden) s.chats[m.chatId] = it.copy(hidden = false) }
+            true
+        }
     }
     override fun message(id: String) = tx { s.messages[id] }
     override fun messages(chatId: String, before: MessageRecord?, limit: Int) = tx {

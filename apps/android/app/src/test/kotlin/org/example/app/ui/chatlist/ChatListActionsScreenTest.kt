@@ -15,6 +15,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -40,7 +41,7 @@ class ChatListActionsScreenTest {
     @get:Rule val rule = createComposeRule()
 
     private val server = ServerPolicy(ModePreference.Auto, DataMode.High, IPHiding.NonContacts, true, "home.example.org")
-    private val store = SampleChatStore(SampleData.make(Instant.now()))
+    private val store = SampleChatStore(org.example.app.ui.plainSample())
     private var archiveOpened = 0
 
     private fun viewModel() =
@@ -133,6 +134,41 @@ class ChatListActionsScreenTest {
         rule.onNodeWithText("Mark as read").performClick()
         rule.waitForIdle()
         assertEquals(0, store.chat("chat-riya")!!.unreadCount)
+    }
+
+    @Test
+    fun markAsUnreadShowsTheDotAndOpeningTheChatClearsIt() {
+        launchList()
+        longPress("Sam")
+        rule.onNodeWithText("Mark as unread").performClick()
+        rule.waitForIdle()
+        assertTrue(store.chat("chat-sam")!!.markedUnread)
+        rule.onNodeWithContentDescription("Marked as unread").assertIsDisplayed()
+        // The menu now offers Mark as read; it clears the mark.
+        longPress("Sam")
+        rule.onNodeWithText("Mark as read").assertIsDisplayed()
+        rule.onNodeWithText("Mark as unread").assertDoesNotExist()
+        rule.onNodeWithText("Mark as read").performClick()
+        rule.waitForIdle()
+        assertFalse(store.chat("chat-sam")!!.markedUnread)
+        rule.onNodeWithContentDescription("Marked as unread").assertDoesNotExist()
+    }
+
+    @Test
+    fun deleteChatAsksFirstAndRemovesOnlyOnConfirm() {
+        launchList()
+        longPress("Sam")
+        rule.onNodeWithText("Delete chat").performClick()
+        rule.onNodeWithText("Delete this chat?").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertNotNull(store.chat("chat-sam"), "cancel keeps the chat")
+        longPress("Sam")
+        rule.onNodeWithText("Delete chat").performClick()
+        rule.onNodeWithText("Delete", substring = false).performClick()
+        rule.waitForIdle()
+        assertNull(store.chat("chat-sam"))
+        rule.onNodeWithText("Sam").assertDoesNotExist()
     }
 
     @Test

@@ -65,6 +65,9 @@ class ChatRowActions(
     val setMuted: (chatId: String, muted: Boolean) -> Unit,
     val setArchived: (chatId: String, archived: Boolean) -> Unit,
     val markRead: (chatId: String) -> Unit,
+    val markUnread: (chatId: String) -> Unit,
+    /** Removes the chat from this device; the row asks first. */
+    val delete: (chatId: String) -> Unit,
     val onPinRefused: () -> Unit,
 )
 
@@ -104,7 +107,7 @@ fun ChatRow(
     } else {
         modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
     }
-    val unread = row.unreadCount > 0
+    val unread = row.unreadCount > 0 || row.markedUnread
     val scheme = MaterialTheme.colorScheme
     val name = row.name.ifEmpty { stringResource(R.string.group_untitled) }
     Column(
@@ -150,7 +153,7 @@ fun ChatRow(
                     }
                     if (unread) {
                         if (row.muted || row.pinned) Spacer(Modifier.width(6.dp))
-                        UnreadBadge(row.unreadCount, muted = row.muted)
+                        if (row.unreadCount > 0) UnreadBadge(row.unreadCount, muted = row.muted) else UnreadDot(muted = row.muted)
                     }
                 }
             }
@@ -214,6 +217,14 @@ private fun PreviewLine(row: ChatRowModel, preview: String, unread: Boolean) {
     }
 }
 
+/** The mark of a chat set unread by hand: a small dot, accent or neutral for a muted chat. */
+@Composable
+fun UnreadDot(muted: Boolean, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.chat_marked_unread)
+    val scheme = MaterialTheme.colorScheme
+    Box(modifier.semantics { contentDescription = description }.size(12.dp).background(if (muted) scheme.outline else scheme.primary, CircleShape))
+}
+
 /** The unread count in a pill: accent, or neutral for a muted chat. */
 @Composable
 fun UnreadBadge(count: Int, muted: Boolean, modifier: Modifier = Modifier) {
@@ -248,6 +259,7 @@ fun SwipeableChatRow(
 ) {
     val current by rememberUpdatedState(row)
     var menuOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     fun togglePin() {
@@ -271,6 +283,8 @@ fun SwipeableChatRow(
     val archiveLabel = stringResource(if (inArchive) R.string.chat_action_unarchive else R.string.chat_action_archive)
     val muteLabel = stringResource(if (row.muted) R.string.call_ctrl_unmute else R.string.call_ctrl_mute)
     val readLabel = stringResource(R.string.chat_action_mark_read)
+    val unreadLabel = stringResource(R.string.chat_action_mark_unread)
+    val deleteLabel = stringResource(R.string.chat_row_delete)
 
     SwipeToDismissBox(
         state = state,
@@ -298,7 +312,9 @@ fun SwipeableChatRow(
                             if (!inArchive) add(CustomAccessibilityAction(pinLabel) { togglePin(); true })
                             add(CustomAccessibilityAction(muteLabel) { actions.setMuted(current.chatId, !current.muted); true })
                             add(CustomAccessibilityAction(archiveLabel) { toggleArchive(); true })
-                            if (current.unreadCount > 0) add(CustomAccessibilityAction(readLabel) { actions.markRead(current.chatId); true })
+                            if (current.unreadCount > 0 || current.markedUnread) add(CustomAccessibilityAction(readLabel) { actions.markRead(current.chatId); true })
+                            else add(CustomAccessibilityAction(unreadLabel) { actions.markUnread(current.chatId); true })
+                            if (current.canDelete) add(CustomAccessibilityAction(deleteLabel) { confirmDelete = true; true })
                     }
                 },
                 onLongClick = {
@@ -310,11 +326,34 @@ fun SwipeableChatRow(
                 if (!inArchive) DropdownMenuItem(text = { Text(pinLabel) }, onClick = { menuOpen = false; togglePin() })
                 DropdownMenuItem(text = { Text(muteLabel) }, onClick = { menuOpen = false; actions.setMuted(current.chatId, !current.muted) })
                 DropdownMenuItem(text = { Text(archiveLabel) }, onClick = { menuOpen = false; toggleArchive() })
-                if (row.unreadCount > 0) {
+                if (row.unreadCount > 0 || row.markedUnread) {
                     DropdownMenuItem(text = { Text(readLabel) }, onClick = { menuOpen = false; actions.markRead(current.chatId) })
+                } else {
+                    DropdownMenuItem(text = { Text(unreadLabel) }, onClick = { menuOpen = false; actions.markUnread(current.chatId) })
+                }
+                if (row.canDelete) {
+                    DropdownMenuItem(
+                        text = { Text(deleteLabel, color = MaterialTheme.colorScheme.error) },
+                        onClick = { menuOpen = false; confirmDelete = true },
+                    )
                 }
             }
         }
+    }
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.chat_delete_title)) },
+            text = { Text(stringResource(R.string.chat_delete_body)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = false; actions.delete(current.chatId) }) {
+                    Text(stringResource(R.string.chat_action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
 }
 

@@ -143,6 +143,45 @@ class LiveChatStoreTest {
     }
 
     @Test
+    fun markUnreadShowsUntilTheChatIsReadAndSurvivesAReload() = runTest {
+        val (rig, s, _) = joined()
+        s.markRead("acc-ana"); s.settle()
+        assertFalse(s.chat("acc-ana")!!.isUnread)
+        s.markUnread("acc-ana"); s.settle()
+        assertTrue(s.chat("acc-ana")!!.markedUnread)
+        assertTrue(rig.bob1.repo.chat("acc-ana")!!.markedUnread)
+        assertEquals(0, s.chat("acc-ana")!!.unreadCount)
+        s.setMuted("acc-ana", true); s.settle() // another write reloads the lists: the mark stays
+        assertTrue(s.chat("acc-ana")!!.markedUnread)
+        s.markRead("acc-ana"); s.settle()
+        assertFalse(s.chat("acc-ana")!!.markedUnread)
+        assertFalse(rig.bob1.repo.chat("acc-ana")!!.markedUnread)
+    }
+
+    @Test
+    fun removeChatClearsMessagesLocallyKeepsTheConversationAndComesBackWithTheNextMessage() = runTest {
+        val (rig, s, conv) = joined()
+        s.send(MessageContent.Text("hello"), "acc-ana", null); s.settle()
+        assertTrue(s.canRemoveChat("acc-ana"))
+        s.removeChat("acc-ana"); s.settle()
+        assertTrue(s.chats.value.none { it.id == "acc-ana" }, "out of the list")
+        assertTrue(rig.bob1.repo.messages("acc-ana", null, 10).isEmpty(), "messages are gone from this device")
+        assertTrue(rig.bob1.repo.conversations("acc-ana").any { it.serverId == conv.serverId }, "the conversation is kept, so the other side can write")
+        // Opening the chat again (from a contact) shows it empty.
+        s.ensureChat("acc-ana"); s.settle()
+        assertTrue(s.chat("acc-ana")!!.messages.isEmpty())
+        // Ana writes: it decrypts with the kept conversation, and the chat is back with that message.
+        s.removeChat("acc-ana"); s.settle()
+        assertTrue(s.chats.value.none { it.id == "acc-ana" })
+        rig.ana1.send(conv, ContentEnvelope.Text("after-delete", NOW + 10, "still here"))
+        rig.bob1.processor.sync()
+        s.refresh()
+        val back = s.chat("acc-ana")!!
+        assertEquals(listOf("still here"), back.messages.map { (it.content as MessageContent.Text).text })
+        assertEquals(1, back.unreadCount)
+    }
+
+    @Test
     fun sendAndReactAndEditAndDelete() = runTest {
         val (rig, s, _) = joined()
         s.send(MessageContent.Text("hello"), "acc-ana", null); s.settle()

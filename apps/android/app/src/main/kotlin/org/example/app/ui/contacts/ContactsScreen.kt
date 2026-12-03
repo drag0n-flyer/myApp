@@ -157,7 +157,7 @@ fun ContactsScreen(
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button) { onOpenChat(store.ensureChat(person.id)) },
                         leadingContent = { Avatar(person.displayName, size = 48.dp, colorKey = person.id) },
-                        headlineContent = { Text(person.displayName, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
+                        headlineContent = { Text(person.displayName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                         supportingContent = { Text(usernameText(person.username)) },
                     )
                 }

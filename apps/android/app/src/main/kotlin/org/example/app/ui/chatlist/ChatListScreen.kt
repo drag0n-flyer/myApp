@@ -165,6 +165,8 @@ internal fun rememberChatRowActions(viewModel: ChatListViewModel, snackbar: Snac
             setMuted = viewModel::setMuted,
             setArchived = viewModel::setArchived,
             markRead = viewModel::markRead,
+            markUnread = viewModel::markUnread,
+            delete = viewModel::deleteChat,
             onPinRefused = { scope.launch { snackbar.showSnackbar(pinLimit) } },
         )
     }

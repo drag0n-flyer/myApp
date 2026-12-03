@@ -70,6 +70,54 @@ abstract class RepositoryContract {
         assertTrue(repo.pollVotes("poll-1").isEmpty(), "votes go with their chat")
     }
 
+    @Test fun markedUnreadAndHiddenAreLocalFlagsThatDefaultOff() {
+        val fresh = repo.chat("chat1")!!
+        assertFalse(fresh.markedUnread)
+        assertFalse(fresh.hidden)
+        repo.setMarkedUnread("chat1", true)
+        assertTrue(repo.chat("chat1")!!.markedUnread)
+        // An incoming message (unread and activity only) does not undo the mark.
+        repo.bumpChat("chat1", 1, 50)
+        assertTrue(repo.chat("chat1")!!.markedUnread)
+        repo.setMarkedUnread("chat1", false)
+        assertFalse(repo.chat("chat1")!!.markedUnread)
+    }
+
+    @Test fun clearChatRemovesMessagesMediaAndPollVotesButKeepsTheChatHiddenAndAConversation() {
+        repo.upsertChat(ChatRecord("chat2", isRequest = false, unread = 0, muted = false, lastActivity = 1))
+        repo.upsertConversation(ConversationRecord("srv1", "chat1", byteArrayOf(1), "e2ee", null, false, 0, true, 1))
+        val file = java.io.File(mediaRoot, "pic.bin").also { it.writeText("x") }
+        val outside = java.nio.file.Files.createTempFile("outside", ".bin").toFile().also { it.writeText("x"); it.deleteOnExit() }
+        repo.insertMessage(message("m1", "one"))
+        repo.insertMessage(message("m2", "two"))
+        repo.insertMessage(message("other", "kept", chat = "chat2"))
+        repo.upsertAttachment(org.example.app.messaging.ports.AttachmentRecord("a1", "m1", "image", byteArrayOf(1), byteArrayOf(2), 1, 1, "local", 1, file.path))
+        repo.upsertAttachment(org.example.app.messaging.ports.AttachmentRecord("a2", "m2", "image", byteArrayOf(1), byteArrayOf(2), 1, 1, "local", 1, outside.path))
+        repo.setPollVote("poll-1", "bob", "chat1", listOf("a"), 10)
+        repo.setDraft("chat1", "half", 5)
+        repo.setUnread("chat1", 3)
+        repo.setMarkedUnread("chat1", true)
+
+        repo.clearChat("chat1")
+
+        assertTrue(repo.messages("chat1", null, 10).isEmpty())
+        assertNull(repo.message("m1"))
+        assertFalse(file.exists(), "a file inside the media folder is deleted")
+        assertTrue(outside.exists(), "a file outside the media folders is never deleted")
+        assertTrue(repo.pollVotes("poll-1").isEmpty())
+        assertNull(repo.draft("chat1"))
+        val row = repo.chat("chat1")!!
+        assertEquals(0, row.unread)
+        assertFalse(row.markedUnread)
+        assertTrue(row.hidden)
+        assertEquals(1, repo.conversations("chat1").size, "keys and conversation stay, so the other side can write again")
+        assertEquals(1, repo.messages("chat2", null, 10).size, "another chat is untouched")
+
+        // A stored message brings the chat back.
+        assertTrue(repo.insertMessage(message("m3", "again")))
+        assertFalse(repo.chat("chat1")!!.hidden)
+    }
+
     @Test fun inboxRawThenProcessIsAtomic() {
         val payload = "ciphertext".toByteArray()
         repo.insertRaw(listOf(raw(1, payload)))

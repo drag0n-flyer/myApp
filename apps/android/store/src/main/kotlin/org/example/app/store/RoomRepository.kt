@@ -65,7 +65,7 @@ class RoomRepository(
     override fun upsertChat(c: ChatRecord) = chats.upsert(
         ChatEntity(
             c.id, c.isRequest, c.unread, c.muted, c.lastActivity, c.pinnedAt, c.archived, c.timerSeconds,
-            c.kind, c.conversationId, c.title, c.photo, c.groupVer, c.membersVersion, c.myState,
+            c.kind, c.conversationId, c.title, c.photo, c.groupVer, c.membersVersion, c.myState, c.markedUnread, c.hidden,
         ),
     )
     override fun chat(id: String) = chats.get(id)?.toRecord()
@@ -78,6 +78,27 @@ class RoomRepository(
     override fun setPinnedAt(chatId: String, at: Long?) = chats.setPinnedAt(chatId, at)
     override fun setMuted(chatId: String, muted: Boolean) = chats.setMuted(chatId, muted)
     override fun setArchived(chatId: String, archived: Boolean) = chats.setArchived(chatId, archived)
+    override fun setMarkedUnread(chatId: String, marked: Boolean) = chats.setMarkedUnread(chatId, marked)
+    override fun unhideChat(chatId: String) = chats.unhide(chatId)
+    override fun clearChat(chatId: String) {
+        val paths = ArrayList<String>()
+        transaction {
+            val ids = messages.idsInChat(chatId)
+            ids.chunked(500).forEach { chunk ->
+                paths += messages.pathsFor(chunk)
+                outbox.removeAll(chunk)
+                messages.deleteByIds(chunk)
+            }
+            chats.deleteOutbox(chatId)
+            chats.deletePollVotes(chatId)
+            chats.clearDraft(chatId)
+            chats.setUnread(chatId, 0)
+            chats.setMarkedUnread(chatId, false)
+            chats.setHidden(chatId, true)
+        }
+        // Files go after the commit, and only from inside the app's media folders.
+        paths.forEach { p -> runCatching { java.io.File(p).takeIf(::insideMediaRoots)?.delete() } }
+    }
     override fun draft(chatId: String) = chats.draft(chatId)
     override fun drafts() = chats.drafts().associate { it.chatId to it.text }
     override fun setDraft(chatId: String, text: String?, at: Long) =
@@ -247,7 +268,12 @@ class RoomRepository(
     override fun setVerified(chatId: String, verified: String?) = safety.setVerified(chatId, verified)
 
     // messages
-    override fun insertMessage(m: MessageRecord): Boolean = messages.insert(m.toEntity()) != -1L
+    override fun insertMessage(m: MessageRecord): Boolean {
+        val inserted = messages.insert(m.toEntity()) != -1L
+        // A message stored for a removed one-to-one chat brings it back into the list.
+        if (inserted) chats.unhide(m.chatId)
+        return inserted
+    }
     override fun message(id: String) = messages.get(id)?.toRecord()
     override fun messages(chatId: String, before: MessageRecord?, limit: Int): List<MessageRecord> {
         val rows = if (before == null) messages.newest(chatId, clock(), limit) else messages.olderThan(chatId, before.sentAt, before.id, clock(), limit)
@@ -418,7 +444,7 @@ class RoomRepository(
 
 private fun ContactEntity.toRecord() = ContactRecord(accountId, username, displayName, isContact, addedAt)
 private fun ChatEntity.toRecord() = ChatRecord(
-    id, isRequest, unread, muted, lastActivity, pinnedAt, archived, timerSeconds, kind, conversationId, title, photo, groupVer, membersVersion, myState,
+    id, isRequest, unread, muted, lastActivity, pinnedAt, archived, timerSeconds, kind, conversationId, title, photo, groupVer, membersVersion, myState, markedUnread, hidden,
 )
 private fun ConversationEntity.toRecord() = ConversationRecord(serverId, chatId, groupId, mode, innerMode, modeMismatch, epoch, active, createdAt)
 private fun MessageRecord.toEntity() = MessageEntity(

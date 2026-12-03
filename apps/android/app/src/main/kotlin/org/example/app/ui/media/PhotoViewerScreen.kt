@@ -122,7 +122,7 @@ fun MediaViewerScreen(
                 Column(Modifier.weight(1f)) {
                     if (title != null) {
                         Text(title.first, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(title.second, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text(title.second, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 IconButton(
@@ -148,6 +148,13 @@ fun MediaViewerScreen(
 @Composable
 private fun ViewerPage(item: ViewerItem, opener: AttachmentOpener?, active: Boolean) {
     val messageId = item.id
+    if (item.sample != null) {
+        // Sample data has no file: the picture it draws, as large as the screen allows.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            SamplePhoto(item.sample, stringResource(R.string.preview_photo), Modifier.fillMaxWidth())
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = constraints.maxWidth
         val height = constraints.maxHeight

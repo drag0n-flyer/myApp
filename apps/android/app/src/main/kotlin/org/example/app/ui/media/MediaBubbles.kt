@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.example.app.R
+import org.example.app.ui.chat.messageClickable
 import org.example.app.core.chats.MediaBubbleState
 import org.example.app.core.chats.MediaState
 import org.example.app.core.chats.Message
@@ -131,6 +133,8 @@ fun rememberBubbleState(media: MediaState?, host: MediaHost?): MediaBubbleState 
     val local = media?.phase as? MediaState.Phase.Local
     // The other phases name no file, so there is nothing to look up.
     if (local == null) return MediaBubbleState(media) { true }
+    // Sample data draws its pictures itself: there is no file to look for.
+    if (local.path.startsWith(MediaState.SAMPLE_PREFIX)) return MediaBubbleState.Ready(local.path)
     val exists = host?.fileExists ?: { File(it).exists() }
     val state by produceState<MediaBubbleState>(MediaBubbleState.Ready(local.path), media) {
         value = withContext(Dispatchers.IO) { MediaBubbleState(media, exists) }
@@ -293,7 +297,7 @@ fun FileBubble(
             Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(8.dp))
-                .then(if (ready) Modifier.clickable(role = Role.Button) { host?.onOpenFile?.invoke(message.id, name) } else Modifier),
+                .then(if (ready) Modifier.messageClickable(role = Role.Button) { host?.onOpenFile?.invoke(message.id, name) } else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -371,6 +375,14 @@ private sealed interface PhotoLoad {
 /** A downloaded photo, decoded at the size it is shown, off the main thread, from the cache when it is there. */
 @Composable
 private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
+    val samplePath = (message.media?.phase as? MediaState.Phase.Local)?.path?.takeIf { it.startsWith(MediaState.SAMPLE_PREFIX) }
+    if (samplePath != null) {
+        SamplePhoto(
+            samplePath.removePrefix(MediaState.SAMPLE_PREFIX), stringResource(R.string.preview_photo),
+            Modifier.width(BUBBLE_PHOTO_WIDTH).messageClickable(role = Role.Button) { host?.onOpenPhoto?.invoke(message.id) },
+        )
+        return
+    }
     val density = LocalDensity.current
     val boxWidth = with(density) { BUBBLE_PHOTO_WIDTH.roundToPx() }
     val boxHeight = with(density) { BUBBLE_PHOTO_HEIGHT.roundToPx() }
@@ -409,7 +421,7 @@ private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
                     .widthIn(max = BUBBLE_PHOTO_WIDTH)
                     .heightIn(max = BUBBLE_PHOTO_HEIGHT)
                     .aspectRatio(l.bitmap.width.toFloat() / l.bitmap.height.toFloat())
-                    .clickable(role = Role.Button) { host?.onOpenPhoto?.invoke(message.id) },
+                    .messageClickable(role = Role.Button) { host?.onOpenPhoto?.invoke(message.id) },
             ) {
                 Image(
                     bitmap = l.bitmap.asImageBitmap(),
@@ -434,5 +446,32 @@ private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
         ) {
             Icon(painterResource(R.drawable.ic_image), contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** A landscape picture drawn from shapes (sky, sun, two hills), for sample data, where there is no photo file. */
+@Composable
+internal fun SamplePhoto(name: String, description: String, modifier: Modifier = Modifier, aspect: Float? = 4f / 3f) {
+    val warm = name == "sunset"
+    val skyTop = if (warm) Color(0xFF5B4B8A) else Color(0xFF6FB1E0)
+    val skyBottom = if (warm) Color(0xFFF4A261) else Color(0xFFCDE9F6)
+    Canvas(
+        (if (aspect != null) modifier.aspectRatio(aspect) else modifier).semantics { contentDescription = description },
+    ) {
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(skyTop, skyBottom)))
+        drawCircle(Color(0xFFFFF3C4), radius = size.width * 0.09f, center = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.3f))
+        val far = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, size.height * 0.72f)
+            quadraticTo(size.width * 0.3f, size.height * 0.45f, size.width * 0.62f, size.height * 0.7f)
+            quadraticTo(size.width * 0.85f, size.height * 0.55f, size.width, size.height * 0.68f)
+            lineTo(size.width, size.height); lineTo(0f, size.height); close()
+        }
+        drawPath(far, if (warm) Color(0xFF7A4E7E) else Color(0xFF5FA37A))
+        val near = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, size.height * 0.86f)
+            quadraticTo(size.width * 0.4f, size.height * 0.68f, size.width, size.height * 0.88f)
+            lineTo(size.width, size.height); lineTo(0f, size.height); close()
+        }
+        drawPath(near, if (warm) Color(0xFF3F2E56) else Color(0xFF2F7D4F))
     }
 }

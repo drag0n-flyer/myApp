@@ -23,6 +23,17 @@ fun ComposeContentTestRule.allLabels(): List<String> =
 fun msg(id: String, sender: String, content: MessageContent, status: DeliveryStatus = DeliveryStatus.Read, reply: String? = null) =
     Message(id, sender, Instant.now(), content, status, reply, emptyList())
 
+/**
+ * The sample data as it was before the groups, pins, mutes and marked-unread chats were added: direct chats only, nothing
+ * pinned, muted or marked unread, and only Riya's chat with unread messages. For tests of one list behaviour at a time.
+ */
+fun plainSample(now: Instant = Instant.now()): SampleData = SampleData.make(now).let { d ->
+    d.copy(
+        chats = d.chats.filter { !it.isGroup }
+            .map { it.copy(pinnedAt = null, muted = false, markedUnread = false, unreadCount = if (it.id == "chat-riya") it.unreadCount else 0) },
+    )
+}
+
 /** A store whose only chat is `chat-riya` with the given messages. */
 fun storeWith(
     messages: List<Message>,

@@ -23,6 +23,11 @@ interface ChatDao {
     @Query("UPDATE chats SET is_request = :v WHERE id = :id") fun setRequest(id: String, v: Boolean)
     @Query("UPDATE chats SET pinned_at = :at WHERE id = :id") fun setPinnedAt(id: String, at: Long?)
     @Query("UPDATE chats SET muted = :v WHERE id = :id") fun setMuted(id: String, v: Boolean)
+    @Query("UPDATE chats SET marked_unread = :v WHERE id = :id") fun setMarkedUnread(id: String, v: Boolean)
+    @Query("UPDATE chats SET hidden = :v WHERE id = :id") fun setHidden(id: String, v: Boolean)
+    @Query("UPDATE chats SET hidden = 0 WHERE id = :id AND hidden = 1") fun unhide(id: String)
+    @Query("DELETE FROM poll_votes WHERE chat_id = :id") fun deletePollVotes(id: String)
+    @Query("DELETE FROM drafts WHERE chat_id = :id") fun clearDraft(id: String)
     /** Archiving also unpins, in the same statement; unarchiving leaves the pin as it is (none). */
     @Query("UPDATE chats SET archived = :v, pinned_at = CASE WHEN :v THEN NULL ELSE pinned_at END WHERE id = :id")
     fun setArchived(id: String, v: Boolean)
@@ -138,6 +143,7 @@ interface MessageDao {
     )
     fun unreadAmong(ids: List<String>, own: String): List<UnreadRow>
     @Query("SELECT local_path FROM attachments WHERE message_id IN (:ids) AND local_path IS NOT NULL") fun pathsFor(ids: List<String>): List<String>
+    @Query("SELECT id FROM messages WHERE chat_id = :chatId") fun idsInChat(chatId: String): List<String>
     @Query("DELETE FROM messages WHERE id IN (:ids)") fun deleteByIds(ids: List<String>)
     @Query("SELECT * FROM profiles WHERE account_id = :id") fun profile(id: String): ProfileEntity?
     @Query("SELECT ver FROM profiles WHERE account_id = :id") fun profileVer(id: String): Int?

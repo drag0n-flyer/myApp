@@ -431,7 +431,7 @@ private fun MemberRow(name: String, member: Member, actions: List<MemberAction>,
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Avatar(name, size = 40.dp, colorKey = member.accountId)
-            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (roleLabel != null) Text(roleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (actions.isNotEmpty()) {
@@ -517,7 +517,7 @@ private fun AddMembersPicker(
                         ListItem(
                             modifier = Modifier.toggleable(value = on, role = Role.Checkbox) { picked = if (it) picked + person.id else picked - person.id },
                             leadingContent = { Avatar(person.displayName, colorKey = person.id) },
-                            headlineContent = { Text(person.displayName, maxLines = 1) },
+                            headlineContent = { Text(person.displayName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                             supportingContent = { Text(usernameText(person.username)) },
                             trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
                         )

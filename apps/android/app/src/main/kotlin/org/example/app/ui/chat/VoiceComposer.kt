@@ -240,7 +240,7 @@ internal fun PreviewBar(preview: CaptureState.Preview, ui: VoiceUi, modifier: Mo
         }
         LinearProgressIndicator(
             progress = { if (total > 0) (player.positionMs.toFloat() / total).coerceIn(0f, 1f) else 0f },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f), drawStopIndicator = {},
         )
         Text(voiceClock(if (player.playing || player.positionMs > 0) player.positionMs else total), style = MaterialTheme.typography.bodyMedium)
         IconButton(onClick = ui.onSend, enabled = !preview.sending) {
