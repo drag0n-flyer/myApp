@@ -222,13 +222,15 @@ func (m *Module) suspendAccount(w http.ResponseWriter, r *http.Request, s Sessio
 		return m.unavailable("identity")
 	}
 	changed, err := m.src.Identity.AdminSuspendAccount(ctx, id)
+	// Audit whenever the row changed, even if a later step failed: a retry
+	// reports no change.
+	if changed {
+		if aerr := m.logAction(ctx, s, "account.suspend", id, map[string]any{"reason": in.Reason}); aerr != nil {
+			return aerr
+		}
+	}
 	if err != nil {
 		return orNotFound(err, "account")
-	}
-	if changed {
-		if err := m.logAction(ctx, s, "account.suspend", id, map[string]any{"reason": in.Reason}); err != nil {
-			return err
-		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

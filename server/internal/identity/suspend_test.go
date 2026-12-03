@@ -86,8 +86,13 @@ func TestEmailSignInSuspended(t *testing.T) {
 	if code == wrong {
 		wrong = "000001"
 	}
-	if _, r := e.emailFinish(t, "ana@example.org", wrong); r.Status != 400 || r.Code() != "code_invalid" {
-		t.Fatalf("wrong code: %s", r)
+	_, got := e.emailFinish(t, "ana@example.org", wrong)
+	// A normal account, with its own code pending, answers a wrong code the same way.
+	e.signUp(t, "bea")
+	e.emailStart(t, "bea@example.org")
+	_, normal := e.emailFinish(t, "bea@example.org", wrong)
+	if got.Status != 400 || got.Status != normal.Status || got.Code() != normal.Code() || string(got.Body) != string(normal.Body) {
+		t.Fatalf("wrong code differs: suspended %s, normal %s", got, normal)
 	}
 	if _, r := e.emailFinish(t, "ana@example.org", code); r.Status != 403 || r.Code() != "account_suspended" {
 		t.Fatalf("right code: %s", r)
@@ -114,8 +119,9 @@ func TestLinkClaimSuspended(t *testing.T) {
 	if r := e.claim(l); r.Status != 403 || r.Code() != "account_suspended" {
 		t.Fatalf("claim: %s", r)
 	}
-	if e.count(t, `select count(*) from devices where account_id = $1`, approver.AccountID) != 1 {
-		t.Fatal("a device was created")
+	if e.count(t, `select count(*) from devices where account_id = $1`, approver.AccountID) != 1 ||
+		e.count(t, `select count(*) from sessions where account_id = $1`, approver.AccountID) != 1 {
+		t.Fatal("a device or session was created")
 	}
 	e.unsuspend(t, approver.AccountID)
 	if r := e.claim(l); r.Status != 200 {
@@ -175,13 +181,36 @@ func TestAdminSuspendModule(t *testing.T) {
 	if changed, err := m.AdminSuspendAccount(ctx, bob.AccountID); err != nil || changed {
 		t.Fatalf("second suspend: %v %v", changed, err)
 	}
-	if len(f.Live.Disconnected) != 2 {
-		t.Fatal("second suspend disconnected again")
+	if len(f.Live.Disconnected) != 4 {
+		t.Fatalf("second suspend should disconnect again: %+v", f.Live.Disconnected)
 	}
 	if changed, err := m.AdminUnsuspendAccount(ctx, bob.AccountID); err != nil || !changed {
 		t.Fatalf("unsuspend: %v %v", changed, err)
 	}
 	if changed, err := m.AdminUnsuspendAccount(ctx, bob.AccountID); err != nil || changed {
 		t.Fatalf("second unsuspend: %v %v", changed, err)
+	}
+}
+
+// A repeat suspend is how an admin retries: it cuts the live connections again.
+func TestAdminSuspendRetryDisconnectsAgain(t *testing.T) {
+	d, f := testkit.NewDeps(t)
+	m := identity.New(d)
+	bob := testkit.Account(t, d, "bob")
+	mac := testkit.Device(t, d, bob.AccountID, "mac")
+	ctx := context.Background()
+	if changed, err := m.AdminSuspendAccount(ctx, bob.AccountID); err != nil || !changed {
+		t.Fatalf("suspend: %v %v", changed, err)
+	}
+	f.Live.Disconnected = nil
+	if changed, err := m.AdminSuspendAccount(ctx, bob.AccountID); err != nil || changed {
+		t.Fatalf("retry: %v %v", changed, err)
+	}
+	got := map[string]int{}
+	for _, x := range f.Live.Disconnected {
+		got[x.DeviceID]++
+	}
+	if len(f.Live.Disconnected) != 2 || got[bob.DeviceID] != 1 || got[mac.DeviceID] != 1 {
+		t.Fatalf("retry disconnected %+v", f.Live.Disconnected)
 	}
 }

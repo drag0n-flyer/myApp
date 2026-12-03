@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/drag0n-flyer/myApp/server/internal/core"
 	"github.com/drag0n-flyer/myApp/server/internal/httpx"
+	"github.com/jackc/pgx/v5"
 )
 
 // FrameHandler handles one client frame. A non-nil reply is sent back to the
@@ -184,7 +185,12 @@ func (m *Module) serveWS(w http.ResponseWriter, r *http.Request) error {
 	var suspended bool
 	if err := m.d.DB.QueryRow(ctx,
 		`select a.suspended_at is not null from devices d join accounts a on a.id = d.account_id where d.id = $1`,
-		p.DeviceID).Scan(&suspended); err == nil && suspended {
+		p.DeviceID).Scan(&suspended); errors.Is(err, pgx.ErrNoRows) {
+		// The device vanished: the revoke check above has closed the socket.
+	} else if err != nil {
+		// Fail closed: the client reconnects and Verify checks it again.
+		c.close(int(websocket.StatusTryAgainLater), "try again")
+	} else if suspended {
 		c.close(suspendedCode, "suspended")
 	}
 	defer func() {

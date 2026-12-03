@@ -94,30 +94,32 @@ const suspendedCode = 4004
 
 // AdminSuspendAccount stops the account from using the server until
 // AdminUnsuspendAccount. Nothing is deleted. It reports whether it changed
-// anything; suspending a suspended account does nothing. An unknown account is
-// core.ErrNotFound.
+// the row; it closes the account's live connections on every call. An unknown
+// account is core.ErrNotFound.
 func (m *Module) AdminSuspendAccount(ctx context.Context, accountID string) (changed bool, err error) {
 	if !uuidRE.MatchString(accountID) {
 		return false, core.ErrNotFound
 	}
 	changed, err = m.setSuspended(ctx, accountID, true)
-	if err != nil || !changed {
-		return false, err
+	if err != nil {
+		return changed, err
 	}
-	// A device that connects between the commit and here is refused by the
-	// session check, so closing the sockets that exist now is enough.
+	// Live connections are cut on every call, changed or not, so repeating a
+	// suspend retries a failed one. If the row changed and a later step fails,
+	// changed is still true. A device that connects after the commit is refused
+	// by the session check.
 	rows, err := m.d.DB.Query(ctx, `select id from devices where account_id = $1`, accountID)
 	if err != nil {
-		return true, err
+		return changed, err
 	}
 	devs, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return true, err
+		return changed, err
 	}
 	for _, dev := range devs {
 		m.d.Live.Disconnect(dev, suspendedCode, "suspended")
 	}
-	return true, nil
+	return changed, nil
 }
 
 // AdminUnsuspendAccount lifts a suspension. It reports whether it changed

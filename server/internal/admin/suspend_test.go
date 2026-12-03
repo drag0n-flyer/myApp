@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +59,7 @@ func TestAdminSuspendAccount(t *testing.T) {
 	if rowCount(t, d, `select count(*) from admin_audit where action = 'account.suspend' and target = $1 and detail->>'reason' = 'abuse'`, bob.AccountID) != 1 {
 		t.Error("audit entry lacks target or reason")
 	}
-	if len(f.Live.Disconnected) != 2 {
+	if len(f.Live.Disconnected) != 4 { // each suspend call cuts both devices
 		t.Errorf("disconnected %+v", f.Live.Disconnected)
 	}
 	if rowCount(t, d, `select count(*) from accounts where id = $1 and suspended_at is not null`, eve.AccountID) != 0 {
@@ -106,5 +108,26 @@ func TestAccountsShowSuspended(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"suspendedAt":null`) {
 		t.Errorf("suspendedAt is not an explicit null: %s", rec.Body)
+	}
+}
+
+// failingIdentity reports a change and then an error, as AdminSuspendAccount
+// does when a step after the commit fails.
+type failingIdentity struct{ Identity }
+
+func (failingIdentity) AdminSuspendAccount(context.Context, string) (bool, error) {
+	return true, errors.New("device list failed")
+}
+
+func TestSuspendFailureAfterCommitStillAudits(t *testing.T) {
+	m, d, _ := newAccountEnv(t)
+	bob := testkit.Account(t, d, "bob")
+	m.src.Identity = failingIdentity{m.src.Identity}
+	rec := call(t, m, "POST", "/admin/api/accounts/"+bob.AccountID+"/suspend", map[string]string{"reason": "abuse"})
+	if rec.Code != 500 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if auditCount(t, d, "account.suspend") != 1 {
+		t.Fatal("no audit entry after a change followed by an error")
 	}
 }
