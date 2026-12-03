@@ -115,7 +115,9 @@ class ChatViewModel(
 
     private fun read(chat: Chat?, pages: List<Message>): ChatState = ChatState(
         chat = chat,
-        contactName = chat?.let { it.title ?: it.contactId?.let { id -> store.contact(id)?.displayName } } ?: "",
+        contactName = chat?.let { it.title ?: it.contactId?.let { id -> store.contact(id)?.displayName } }
+            // The chat is opened from a contact before its first message: the chat ID is then the contact's.
+            ?: store.contact(chatId)?.displayName ?: "",
         messages = if (pages.isEmpty()) chat?.messages.orEmpty() else ChatTimeline.merge(pages, chat?.messages.orEmpty()),
         sendingPaused = chat?.modeMismatch == true,
         isRequest = chat?.isRequest == true,

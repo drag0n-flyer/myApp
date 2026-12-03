@@ -46,6 +46,14 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun aChatNotStartedYetStillShowsTheContactsName() {
+        val inner = storeWith(emptyList())
+        val vm = ChatViewModel(inner, "riya", NetworkType.Wifi) { AutoDownloadSettings() }
+        assertEquals(null, inner.chat("riya"))
+        assertEquals(inner.contact("riya")!!.displayName, vm.state.value.contactName)
+    }
+
+    @Test
     fun autoDownloadIsRequestedOncePerMessage() {
         val downloads = mutableListOf<String>()
         val inner = storeWith(listOf(msg("1", "riya", MessageContent.Photo(1000))))
