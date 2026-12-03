@@ -164,7 +164,9 @@ struct ComposerView: View {
         }
     }
 
-    private var controls: some View {
+    /// The bar's row with its lifecycle hooks. `controls` adds the pickers and alerts in separate, short
+    /// expressions: as one chain the Mac build could not type-check it in reasonable time.
+    private var controlsRow: some View {
         HStack(alignment: .bottom, spacing: 7) {
             if let session, showsVoiceBar(session) {
                 voiceBar(session)
@@ -324,7 +326,12 @@ struct ComposerView: View {
             if active { session?.interrupted() }
         }
         .onChange(of: session?.state) { old, new in voiceStateChanged(from: old, to: new) }
-        #if os(macOS)
+    }
+
+    #if os(macOS)
+    /// Paste, drop and the import alerts of the Mac composer.
+    private func withFileImport(_ view: some View) -> some View {
+        view
         .background { OwnWindow { pasteWatcher.ownWindow = $0 } }
         .onAppear {
             importGuard.closed = false
@@ -362,14 +369,28 @@ struct ComposerView: View {
         .alert("Couldn't add this file.", isPresented: couldntAddShown) {
             Button("OK", role: .cancel) {}
         }
-        #endif
-        .sheet(isPresented: Binding(get: { !draftMedia.isEmpty }, set: { if !$0 { discardDraft() } })) {
+    }
+    #else
+    private func withFileImport(_ view: some View) -> some View { view }
+    #endif
+
+    private var draftShown: Binding<Bool> {
+        Binding(get: { !draftMedia.isEmpty }, set: { shown in if !shown { discardDraft() } })
+    }
+
+    private var micDeniedShown: Binding<Bool> {
+        Binding(get: { session?.denied ?? false }, set: { _ in session?.dismissDenied() })
+    }
+
+    private var controls: some View {
+        withFileImport(controlsRow)
+        .sheet(isPresented: draftShown) {
             SendPreviewView(items: draftMedia, limitBytes: attachmentLimit, send: sendDraft, cancel: discardDraft)
         }
         .alert("This video is too big to send.", isPresented: $videoTooBig) {
             Button("OK", role: .cancel) {}
         }
-        .alert("Microphone access is off", isPresented: Binding(get: { session?.denied ?? false }, set: { _ in session?.dismissDenied() })) {
+        .alert("Microphone access is off", isPresented: micDeniedShown) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Turn it on in Settings to record voice messages.")
