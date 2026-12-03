@@ -54,6 +54,16 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun aChatWithAnEmptyTitleStillShowsTheContactsName() {
+        val inner = storeWith(listOf(msg("1", "riya", MessageContent.Text("hi"))))
+        val store = object : ChatStore by inner {
+            override fun chat(id: String) = inner.chat(id)?.copy(title = "")
+        }
+        val vm = ChatViewModel(store, "chat-riya", NetworkType.Wifi) { AutoDownloadSettings() }
+        assertEquals(inner.contact("riya")!!.displayName, vm.state.value.contactName)
+    }
+
+    @Test
     fun autoDownloadIsRequestedOncePerMessage() {
         val downloads = mutableListOf<String>()
         val inner = storeWith(listOf(msg("1", "riya", MessageContent.Photo(1000))))
