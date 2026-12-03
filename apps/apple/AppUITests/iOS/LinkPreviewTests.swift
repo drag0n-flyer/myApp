@@ -33,7 +33,7 @@ final class LinkPreviewTests: XCTestCase {
         let toggle = openPrivacy(app)
         XCTAssertTrue(toggle.label.contains("Link previews"))
         XCTAssertEqual(toggle.value as? String, "0")
-        XCTAssertTrue(app.staticTexts["To make a preview, your device contacts the website, which learns your IP address."].exists)
+        XCTAssertTrue(app.staticTexts["Websites you preview see your IP address."].exists)
     }
 
     func testNothingIsOfferedWhileTheSwitchIsOff() {

@@ -62,7 +62,7 @@ struct StatusStripView: View {
         case .connected: Text(verbatim: "")
         case .connecting: Text("Connecting…")
         case .offline: Text("No connection")
-        case .suspended: Text("This account is suspended on this server. Contact the person who runs it.")
+        case .suspended: Text("Account suspended. Contact the server owner.")
         }
     }
 }

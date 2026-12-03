@@ -82,8 +82,6 @@ struct CallHistoryContent: View {
             if records.isEmpty {
                 ContentUnavailableView {
                     Label(missedOnly ? "No missed calls" : "No calls", systemImage: missedOnly ? "phone.arrow.down.left" : "phone")
-                } description: {
-                    Text(missedOnly ? "Calls you did not answer show up here." : "Your calls show up here.")
                 } actions: {
                     if let newCall {
                         Button("New call", action: newCall)

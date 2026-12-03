@@ -54,7 +54,7 @@ final class ChatFlowTests: XCTestCase {
         app.element("chat.header").tap()
         let info = app.element("chatinfo.encryption")
         XCTAssertTrue(info.waitToExist())
-        XCTAssertEqual(info.label, "Not end-to-end encrypted: the server admin can read this chat")
+        XCTAssertEqual(info.label, "The server admin can read this chat")
     }
 
     func testVerifyShowsSafetyNumber() {

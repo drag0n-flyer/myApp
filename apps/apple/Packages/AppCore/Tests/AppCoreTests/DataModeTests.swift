@@ -3,8 +3,8 @@ import Testing
 
 @Test func titles() {
     #expect(DataMode.allCases.map(\.title) == ["Ultra-low", "Data saver", "Balanced", "High quality"])
-    #expect(DataMode.ultraLow.subtitle == "Voice only, smallest data")
-    #expect(DataMode.dataSaver.subtitle == "Clear voice, low data")
+    #expect(DataMode.ultraLow.subtitle == "Voice only")
+    #expect(DataMode.dataSaver.subtitle == nil)
     #expect(DataMode.balanced.subtitle == nil && DataMode.high.subtitle == nil)
     #expect(ModePreference.auto.title == "Auto")
     #expect(ModePreference.fixed(.dataSaver).title == "Data saver")

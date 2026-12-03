@@ -33,7 +33,7 @@ public enum LinkMessage: Equatable, Sendable {
         case .ownLink: "This is your own link."
         case .expired: "This link has expired. Ask for a new one."
         case .otherServer: "This link is for a different server."
-        case .tryAgain: "Couldn't open the link. Try again in a moment."
+        case .tryAgain: "Couldn't open the link. Try again."
         }
     }
 }

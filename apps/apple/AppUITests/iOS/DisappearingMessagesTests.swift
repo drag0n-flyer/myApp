@@ -18,7 +18,7 @@ final class DisappearingMessagesTests: XCTestCase {
 
         let day = app.element("chatinfo.timer.86400")
         XCTAssertTrue(day.waitToExist())
-        XCTAssertTrue(app.staticTexts["New messages disappear from this chat after the time you choose. People can still copy or photograph them."].exists)
+        XCTAssertTrue(app.staticTexts["Others can still copy or screenshot messages."].exists)
         day.tap()
 
         app.navigationBars.buttons.element(boundBy: 0).tap()

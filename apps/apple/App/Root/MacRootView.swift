@@ -136,7 +136,7 @@ struct MacRootView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Its messages and files are removed from this device.")
+            Text("Removed from this device only.")
         }
         .sheet(isPresented: $showingAddContact, onDismiss: {
             if let url = linkFromAddContact { linkFromAddContact = nil; model.handle(url: url) }
@@ -254,16 +254,13 @@ struct MacRootView: View {
                     .id(id)
             } else {
                 MacEmptyDetail(symbol: "bubble.left.and.bubble.right", title: "Select a chat",
-                               text: "Choose a chat from the list, or start a new one with ⌘N.",
                                button: "Start a chat", buttonID: "mac.detail.new", id: "mac.detail.empty") { showingNewChat = true }
             }
         case .calls:
             MacEmptyDetail(symbol: "phone", title: "Calls",
-                           text: "Call anyone from your contacts by voice or video.",
                            button: "New call", buttonID: "mac.detail.newcall", id: "mac.detail.calls") { showingNewCall = true }
         case .contacts:
             MacEmptyDetail(symbol: "person.2", title: "Contacts",
-                           text: "Choose a contact to open your chat with them.",
                            button: "New contact", buttonID: "mac.detail.newcontact", id: "mac.detail.contacts") { showingAddContact = true }
         }
     }
@@ -279,11 +276,10 @@ struct MacRootView: View {
     }
 }
 
-/// The centred empty state of the conversation area: a symbol, one sentence and one button.
+/// The centred empty state of the conversation area: a symbol, a title and one button.
 private struct MacEmptyDetail: View {
     let symbol: String
     let title: LocalizedStringKey
-    let text: LocalizedStringKey
     let button: LocalizedStringKey
     let buttonID: String
     let id: String
@@ -297,10 +293,6 @@ private struct MacEmptyDetail: View {
                 .accessibilityHidden(true)
             Text(title)
                 .font(.title2.weight(.semibold))
-            Text(text)
-                .font(.body)
-                .foregroundStyle(AppColor.textSecondary)
-                .multilineTextAlignment(.center)
             Button(button, action: action)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

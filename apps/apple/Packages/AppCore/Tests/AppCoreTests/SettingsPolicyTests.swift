@@ -15,9 +15,9 @@ import Testing
 
 @Test func ipHiding() {
     #expect(IPHiding.allCases.map(\.title) == ["Never", "With people not in my contacts", "Always"])
-    #expect(IPHiding.never.subtitle == "Fastest; the other person may see your IP")
+    #expect(IPHiding.never.subtitle == "Others may see your IP")
     #expect(IPHiding.nonContacts.subtitle == "Recommended")
-    #expect(IPHiding.always.subtitle == "Calls may be slightly slower")
+    #expect(IPHiding.always.subtitle == nil)
     #expect(!IPHiding.nonContacts.requiresRelay(isContact: true))
     #expect(IPHiding.nonContacts.requiresRelay(isContact: false))
     #expect(IPHiding.always.requiresRelay(isContact: true) && !IPHiding.never.requiresRelay(isContact: false))

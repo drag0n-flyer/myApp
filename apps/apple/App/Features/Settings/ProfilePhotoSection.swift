@@ -97,7 +97,7 @@ struct ProfilePhotoSection: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Turn it on in Settings to take photos.")
+            Text("Turn it on in Settings.")
         }
         #endif
     }

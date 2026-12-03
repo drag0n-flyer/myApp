@@ -48,7 +48,7 @@ struct GroupAddMembersView: View {
             }
             .overlay {
                 if people.isEmpty {
-                    ContentUnavailableView("Everyone you know is already here", systemImage: "person.3")
+                    ContentUnavailableView("Everyone's already here", systemImage: "person.3")
                 }
             }
             .navigationTitle("Add members")

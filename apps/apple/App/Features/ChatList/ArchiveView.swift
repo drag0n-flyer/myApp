@@ -109,7 +109,7 @@ struct ChatRowActions: ViewModifier {
                 .accessibilityIdentifier("chatlist.action.delete.confirm")
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Its messages and files are removed from this device.")
+                Text("Removed from this device only.")
             }
             .confirmationDialog("Leave this group?", isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button("Leave group", role: .destructive) {
@@ -119,7 +119,7 @@ struct ChatRowActions: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("You will stop getting its messages. Its history stays on this device until you delete the chat.")
+                Text("You won't get new messages. Old ones stay here.")
             }
             .alert(leaveMessage.map { LocalizedStringKey($0) } ?? "", isPresented: Binding(get: { leaveMessage != nil }, set: { if !$0 { leaveMessage = nil } })) {
                 Button("OK") {}

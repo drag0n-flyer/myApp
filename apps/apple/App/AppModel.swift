@@ -221,7 +221,7 @@ final class AppModel {
                 deviceName: deviceName, sessions: sessions,
                 makeClient: { ServerClient(host: $0, session: sessions) },
                 passkeys: PasskeyAuthenticator(),
-                approvalReason: String(localized: "Confirm to approve this new device."),
+                approvalReason: String(localized: "To approve a new device"),
                 linkSnapshot: { await bridge.export() })
             account = service
             live = service

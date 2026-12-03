@@ -23,7 +23,9 @@ struct PrivacyView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(option.title).foregroundStyle(.primary)
-                                Text(option.subtitle).font(.caption).foregroundStyle(.secondary)
+                                if let subtitle = option.subtitle {
+                                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                             Spacer()
                             if model.settings.ipHiding == option {
@@ -52,22 +54,13 @@ struct PrivacyView: View {
                     set: { on in Task { _ = await model.setAppLock(on) } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("App lock")
-                        Group {
-                            if available || model.lock.appLockOn {
-                                #if os(iOS)
-                                Text("Ask for Face ID, Touch ID or your passcode to open \(AppBrand.name)")
-                                #else
-                                Text("Ask for Touch ID or your password to open \(AppBrand.name)")
-                                #endif
-                            } else {
-                                #if os(iOS)
-                                Text("Set a passcode in Settings first.")
-                                #else
-                                Text("Set a password in System Settings first.")
-                                #endif
-                            }
+                        if !(available || model.lock.appLockOn) {
+                            #if os(iOS)
+                            Text("Set a passcode in Settings first.").font(.caption).foregroundStyle(.secondary)
+                            #else
+                            Text("Set a password in System Settings first.").font(.caption).foregroundStyle(.secondary)
+                            #endif
                         }
-                        .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .disabled(!available && !model.lock.appLockOn)
@@ -96,22 +89,17 @@ struct PrivacyView: View {
             Section {
                 Toggle("Typing indicator", isOn: $model.settings.typingIndicator)
                     .accessibilityIdentifier("privacy.typing")
-            } footer: {
-                Text("Others can see when you are typing. If you turn this off, you won't see it for others either.")
-            }
-
-            Section {
                 Toggle("Online and last seen", isOn: $model.settings.onlineAndLastSeen)
                     .accessibilityIdentifier("privacy.presence")
             } footer: {
-                Text("Others can see when you were last in the app. If you turn this off, you won't see it for others either.")
+                Text("If you hide yours, you can't see others'.")
             }
 
             Section {
                 Toggle("Link previews", isOn: $model.settings.linkPreviews)
                     .accessibilityIdentifier("privacy.linkpreviews")
             } footer: {
-                Text("To make a preview, your device contacts the website, which learns your IP address.")
+                Text("Websites you preview see your IP address.")
             }
         }
         .formStyle(.grouped)

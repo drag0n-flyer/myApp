@@ -47,7 +47,7 @@ struct LicenseTextView: View {
                     Text(verbatim: repository).font(.subheadline).textSelection(.enabled)
                 }
                 if component.pending {
-                    Text("The full license text is added with this component's first release.")
+                    Text("License text comes with its first release.")
                         .font(.subheadline)
                 }
                 Text(verbatim: text)

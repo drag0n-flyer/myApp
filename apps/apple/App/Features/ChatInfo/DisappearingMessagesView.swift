@@ -66,7 +66,7 @@ struct DisappearingMessagesView: View {
                     .accessibilityIdentifier("chatinfo.timer.\(choice.seconds)")
                 }
             } footer: {
-                Text("New messages disappear from this chat after the time you choose. People can still copy or photograph them.")
+                Text("Others can still copy or screenshot messages.")
             }
         }
         .navigationTitle("Disappearing messages")

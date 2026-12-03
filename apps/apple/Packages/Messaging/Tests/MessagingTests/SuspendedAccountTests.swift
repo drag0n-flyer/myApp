@@ -27,6 +27,6 @@ import Testing
 
     @Test func suspendedGroupChangeShowsTheSuspendedSentence() {
         #expect(GroupChangeOutcome.failed(.suspended).message
-            == "This account is suspended on this server. Contact the person who runs it.")
+            == "Account suspended. Contact the server owner.")
     }
 }
