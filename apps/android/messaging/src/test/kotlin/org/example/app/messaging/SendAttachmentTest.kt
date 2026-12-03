@@ -115,12 +115,15 @@ class SendAttachmentTest {
     }
 
     /** One app session over the fixture's database; a second one models the app started again (with the start-up sweep). */
-    private fun session(f: Fixture, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
+    private fun session(f: Fixture, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session =
+        sessionOver(f, f.d.repo, stage)
+
+    private fun sessionOver(f: Fixture, repo: org.example.app.messaging.ports.Repository, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
         val d = f.d
         val api = UploadApi(d.api)
         val scope = CoroutineScope(Dispatchers.Default + Job())
         val store = LiveChatStore(
-            device = d.me, mls = d.mls, server = api, repo = d.repo, lock = d.lock, clock = d.clock, conversations = d.manager,
+            device = d.me, mls = d.mls, server = api, repo = repo, lock = d.lock, clock = d.clock, conversations = d.manager,
             inbox = d.processor, membership = d.membership, sealer = d.sealer(), escrow = d.escrow,
             readReceiptsEnabled = { true }, maxAttachmentBytes = 10_000_000L, dirs = f.dirs,
             social = object : SocialPort {
@@ -159,6 +162,86 @@ class SendAttachmentTest {
         waitUntil("the message to be sent") { statusOf(f, id) != "sending" }
         f.rig.ana1.processor.sync()
         return ContentCodec.decode(assertNotNull(f.rig.ana1.repo.message(id), "the peer has the message").envelope)
+    }
+
+    private class ThreadSpyRepo(private val inner: org.example.app.messaging.ports.Repository) :
+        org.example.app.messaging.ports.Repository by inner {
+        val readOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        val upsertsOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        override fun upsertContact(c: ContactRecord) {
+            upsertsOn += Thread.currentThread()
+            inner.upsertContact(c)
+        }
+        val foldersOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        override fun addFolder(f: org.example.app.messaging.ports.FolderRecord) { foldersOn += Thread.currentThread(); inner.addFolder(f) }
+        override fun renameFolder(id: String, name: String) { foldersOn += Thread.currentThread(); inner.renameFolder(id, name) }
+        override fun moveFolder(id: String, to: Int) { foldersOn += Thread.currentThread(); inner.moveFolder(id, to) }
+        override fun deleteFolder(id: String) { foldersOn += Thread.currentThread(); inner.deleteFolder(id) }
+        override fun attachmentForMessage(messageId: String): org.example.app.messaging.ports.AttachmentRecord? {
+            readOn += Thread.currentThread()
+            return inner.attachmentForMessage(messageId)
+        }
+    }
+
+    @Test
+    fun addingAContactWritesTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        val caller = Thread.currentThread()
+        assertNotNull(s.store.addKnownContact("acc-new", "newbie", "New Person"))
+        assertTrue(spy.upsertsOn.isNotEmpty())
+        assertTrue(spy.upsertsOn.none { it === caller }, "the contact row was written on the calling (main) thread")
+    }
+
+    @Test
+    fun folderChangesWriteTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        val caller = Thread.currentThread()
+        val one = s.store.addFolder("Friends", emptySet())
+        val two = s.store.addFolder("Work", emptySet())
+        s.store.settle()
+        assertEquals(listOf("Friends", "Work"), s.store.folders.value.filter { it.kind == org.example.app.core.chats.ChatFolder.Kind.Custom }.map { it.name })
+        s.store.renameFolder(one.id, "Pals")
+        s.store.moveFolder(two.id, 0)
+        s.store.settle()
+        s.store.deleteFolder(one.id)
+        s.store.settle()
+        assertEquals(listOf("Work"), s.store.folders.value.filter { it.kind == org.example.app.core.chats.ChatFolder.Kind.Custom }.map { it.name })
+        assertTrue(spy.foldersOn.isNotEmpty())
+        assertTrue(spy.foldersOn.none { it === caller }, "a folder change ran on the calling (main) thread")
+    }
+
+    @Test
+    fun changingMyNameWritesTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        val caller = Thread.currentThread()
+        s.store.setMyDisplayName("Ana B")
+        s.store.settle()
+        assertEquals("Ana B", s.store.me.displayName)
+        assertEquals("Ana B", f.d.repo.contact(f.d.me.accountId)?.displayName)
+        assertTrue(spy.upsertsOn.isNotEmpty())
+        assertTrue(spy.upsertsOn.none { it === caller }, "the name was written on the calling (main) thread")
+    }
+
+    @Test
+    fun downloadReadsTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        s.store.sendAttachment(source(tmp("src")).path, MediaKind.File, "acc-ana")
+        s.store.settle()
+        val id = sentId(f)
+        spy.readOn.clear()
+        val caller = Thread.currentThread()
+        s.store.download(id, "acc-ana")
+        s.store.settle()
+        assertTrue(spy.readOn.isNotEmpty(), "the download looked the attachment up")
+        assertTrue(spy.readOn.none { it === caller }, "the lookup ran on the calling (main) thread")
     }
 
     @Test

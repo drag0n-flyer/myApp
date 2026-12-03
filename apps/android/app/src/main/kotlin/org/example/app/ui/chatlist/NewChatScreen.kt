@@ -70,7 +70,7 @@ fun NewChatScreen(
                 item {
                     ListItem(
                         modifier = Modifier.clickable(role = Role.Button, onClick = onNewGroup),
-                        leadingContent = { ActionTile(R.drawable.ic_contacts) },
+                        leadingContent = { ActionTile(R.drawable.ic_group) },
                         headlineContent = { Text(stringResource(R.string.group_new), fontWeight = FontWeight.SemiBold) },
                     )
                 }

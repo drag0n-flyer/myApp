@@ -60,6 +60,16 @@ class ProfileStoreTest {
         assertContentEquals(JPEG, st.profiles.value["acc-ana"]!!.photo)
     }
 
+    @Test fun aBlockedContactKeepsTheNameItWasShownWith() = runTest {
+        val (rig, conv) = setup()
+        val st = store(rig.bob1)
+        rig.ana1.send(conv, ContentEnvelope.Profile("p1", NOW, "Ann", null, 1))
+        st.syncInbox(); st.settle()
+        assertEquals("Ann", st.contact("acc-ana")!!.displayName)
+        st.block("acc-ana"); st.settle()
+        assertEquals("Ann", st.contact("acc-ana")!!.displayName, "the Blocked list needs a name for the person")
+    }
+
     @Test fun myPhotoIsKeptAndSentToTheChatWithMyNameAndVersion() = runTest {
         val (rig, _) = setup()
         val st = store(rig.bob1)

@@ -405,9 +405,10 @@ fun ChatScreen(
                             Modifier.fillMaxWidth().testTag("chat-header").clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpenInfo).padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Avatar(state.contactName, size = 40.dp, colorKey = state.chat?.contactId ?: state.chat?.id)
+                            val headerName = state.contactName.ifEmpty { someone }
+                            Avatar(headerName, size = 40.dp, colorKey = state.chat?.contactId ?: state.chat?.id)
                             Column(Modifier.weight(1f)) {
-                                Text(state.contactName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(headerName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val subtitle = peerLineText(peer, nameOf = viewModel::senderName) ?: groupMembersLine
                                 if (subtitle != null) {
                                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

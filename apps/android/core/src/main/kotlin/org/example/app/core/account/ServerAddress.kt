@@ -16,6 +16,10 @@ data class ServerAddress(val host: String, val port: Int?, val secure: Boolean) 
             return if (port != null) "$h:$port" else h
         }
 
+    /** [hostPort], with `http://` in front for the plain-http loopback case, so a second parse keeps the scheme. */
+    val connectText: String
+        get() = if (secure) hostPort else "http://$hostPort"
+
     companion object {
         const val MAX_LENGTH = 253
         private val LOOPBACK = setOf("localhost", "127.0.0.1", "::1")

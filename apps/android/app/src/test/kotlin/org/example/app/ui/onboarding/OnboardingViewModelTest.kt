@@ -140,6 +140,15 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun loopbackHttpKeepsItsSchemeWhenConnecting() {
+        val service = Recording()
+        val vm = OnboardingViewModel(service)
+        vm.getStarted()
+        vm.chooseAddress("http://localhost:8080")
+        assertEquals(listOf("http://localhost:8080"), service.connected)
+    }
+
+    @Test
     fun inviteLinkKeepsItsPortAndHostIsChecked() {
         val service = Recording()
         val vm = OnboardingViewModel(service)

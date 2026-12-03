@@ -132,8 +132,8 @@ data class Message(
             is MessageContent.Call -> when (val s = c.summary) {
                 CallSummary.MissedAudio -> MessagePreview.Resource("preview_missed_audio_call")
                 CallSummary.MissedVideo -> MessagePreview.Resource("preview_missed_video_call")
-                is CallSummary.Audio -> MessagePreview.Resource("preview_audio_call", listOf(minutes(s.duration).toString()))
-                is CallSummary.Video -> MessagePreview.Resource("preview_video_call", listOf(minutes(s.duration).toString()))
+                is CallSummary.Audio -> MessagePreview.Resource("preview_audio_call", listOf(clock(s.duration)))
+                is CallSummary.Video -> MessagePreview.Resource("preview_video_call", listOf(clock(s.duration)))
             }
             MessageContent.Deleted -> MessagePreview.Resource("preview_deleted")
             MessageContent.Unsupported -> MessagePreview.Resource("preview_unsupported")
@@ -192,7 +192,6 @@ data class Message(
             return "${s / 60}:${if (rest < 10) "0" else ""}$rest"
         }
 
-        fun minutes(seconds: Double): Int = maxOf(1, (seconds / 60).roundToInt())
     }
 }
 

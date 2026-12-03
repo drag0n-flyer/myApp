@@ -109,7 +109,7 @@ fun ChatRow(
     }
     val unread = row.unreadCount > 0 || row.markedUnread
     val scheme = MaterialTheme.colorScheme
-    val name = row.name.ifEmpty { stringResource(R.string.group_untitled) }
+    val name = row.name.ifEmpty { stringResource(if (row.isGroup) R.string.group_untitled else R.string.group_someone) }
     Column(
         modifier = (if (selected == null) clickable else clickable.semantics { this.selected = selected })
             .background(if (selected == true) scheme.secondaryContainer else scheme.surface),

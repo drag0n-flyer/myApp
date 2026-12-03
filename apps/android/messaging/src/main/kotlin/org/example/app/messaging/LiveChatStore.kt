@@ -627,9 +627,20 @@ class LiveChatStore(
         val row = contactRows[device.accountId] ?: runCatching { repo.contact(device.accountId) }.getOrNull()
             ?: ContactRecord(device.accountId, meContact.username, name, false, nowMs())
         val updated = row.copy(displayName = name)
-        runCatching { repo.upsertContact(updated) }
+        write(reload = false) { runCatching { repo.upsertContact(updated) } }
         contactRows = contactRows + (device.accountId to updated)
         meFlow.value = Contact(device.accountId, name.ifEmpty { "You" }, meContact.username)
+    }
+
+    /** The person's own username from the server, stored with their own contact row (a new sign-up has none yet). */
+    fun setMyUsername(username: String) = synchronized(reloadLock) {
+        if (username.isEmpty() || meContact.username == username) return@synchronized
+        val row = contactRows[device.accountId] ?: runCatching { repo.contact(device.accountId) }.getOrNull()
+            ?: ContactRecord(device.accountId, username, meContact.displayName.takeIf { it != "You" }.orEmpty(), false, nowMs())
+        val updated = row.copy(username = username)
+        runCatching { repo.upsertContact(updated) }
+        contactRows = contactRows + (device.accountId to updated)
+        meFlow.value = Contact(device.accountId, meContact.displayName, username)
     }
 
     /** Reads the database: call it off the main thread. */
@@ -1136,12 +1147,13 @@ class LiveChatStore(
     }
 
     override fun download(messageId: String, chatId: String) {
-        val record = repo.attachmentForMessage(messageId) ?: return
-        val att = Att(record.id, record.key, record.digest, record.size, record.cipherSize)
         if (closed.get()) return
         inFlight.update { it + 1 }
+        // The lookup is a database read, so it runs in the scope with the rest, never on the caller's (main) thread.
         scope.launch {
             try {
+                val record = repo.attachmentForMessage(messageId) ?: return@launch
+                val att = Att(record.id, record.key, record.digest, record.size, record.cipherSize)
                 repo.setAttachmentState(record.id, AttachmentState.DOWNLOADING, 0, null)
                 reload()
                 try {
@@ -1381,10 +1393,12 @@ class LiveChatStore(
     override fun block(contactId: String) = write {
         // A group chat ID is not an account: blocking it would delete the group and send a bogus ID to the server.
         if (ChatID.isGroup(contactId)) return@write
+        // A blocked account's profile is never shown, so the name it was shown with is kept on the row for the Blocked list.
+        val shownName = nameOf(contactRows[contactId]).orEmpty()
         repo.transaction {
             repo.block(contactId, nowMs())
             repo.deleteChat(contactId)
-            repo.contact(contactId)?.let { repo.upsertContact(it.copy(isContact = false)) }
+            repo.contact(contactId)?.let { repo.upsertContact(it.copy(isContact = false, displayName = shownName.ifEmpty { it.displayName })) }
             repo.set(BLOCK_PREFIX + contactId, byteArrayOf(1))
             repo.set(UNBLOCK_PREFIX + contactId, ByteArray(0))
         }
@@ -1458,18 +1472,23 @@ class LiveChatStore(
         val user = try { social.lookUpUser(name) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
         if (user.accountId == device.accountId) return null // never add yourself
         val row = ContactRecord(user.accountId, user.username, user.displayName, true, contactRows[user.accountId]?.addedAt ?: nowMs())
-        repo.upsertContact(row)
-        reload()
-        return contactOf(row)
+        // The screens call this from the main thread: the database write and the reload run on the IO pool.
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            repo.upsertContact(row)
+            reload()
+            contactOf(row)
+        }
     }
 
     override suspend fun addKnownContact(accountId: String, username: String, displayName: String): Contact? {
         val user = username.trim().lowercase(Locale.ROOT)
         if (accountId.isBlank() || user.isEmpty() || accountId == device.accountId) return null // never add yourself
         val row = ContactRecord(accountId, user, displayName, true, contactRows[accountId]?.addedAt ?: nowMs())
-        repo.upsertContact(row)
-        reload()
-        return contactOf(row)
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            repo.upsertContact(row)
+            reload()
+            contactOf(row)
+        }
     }
 
     private val groupSync = org.example.app.messaging.sync.GroupSync(device, mls, server, repo, lock, clock, conversations, outbox, syncOnce = { inbox.sync() })
@@ -1507,7 +1526,8 @@ class LiveChatStore(
     private suspend fun <T> groupChange(block: suspend () -> T): T {
         if (closed.get()) throw GroupChangeFailed(GroupChangeFailed.Reason.Other)
         try {
-            return block().also { requestFlush(); reload() }
+            // Room refuses the main thread, and the group screens call this from there.
+            return withContext(kotlinx.coroutines.Dispatchers.IO) { block().also { requestFlush(); reload() } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: GroupChangeFailed) {
@@ -1528,10 +1548,13 @@ class LiveChatStore(
     override suspend fun createGroup(contactIds: List<String>, name: String, photo: ByteArray?): GroupCreated {
         if (closed.get()) throw GroupCreateFailed(GroupCreateFailed.Reason.Other)
         try {
-            val made = groupCreator.create(contactIds, name, photo)
-            reload()
-            requestFlush()
-            return GroupCreated(made.chatId, made.notAdded)
+            // The screen calls this on the main thread; the database work runs on the IO pool.
+            return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val made = groupCreator.create(contactIds, name, photo)
+                reload()
+                requestFlush()
+                GroupCreated(made.chatId, made.notAdded)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
@@ -1587,13 +1610,15 @@ class LiveChatStore(
 
     override fun addFolder(name: String, chatIds: Set<String>): ChatFolder {
         val folder = ChatFolder("folder-${freshId()}", name, ChatFolder.Kind.Custom)
-        try {
-            repo.transaction {
-                repo.addFolder(FolderRecord(folder.id, name, repo.folders().size))
-                repo.setFolderChats(folder.id, chatIds.sorted())
-            }
-        } catch (_: Exception) { }
-        reload()
+        // On the writer: the folder screen calls this from the main thread, which Room refuses.
+        write {
+            try {
+                repo.transaction {
+                    repo.addFolder(FolderRecord(folder.id, name, repo.folders().size))
+                    repo.setFolderChats(folder.id, chatIds.sorted())
+                }
+            } catch (_: Exception) { }
+        }
         return folder
     }
 
@@ -1661,9 +1686,9 @@ class LiveChatStore(
         return saved
     }
 
-    override fun renameFolder(id: String, name: String) { repo.renameFolder(id, name); reload() }
-    override fun deleteFolder(id: String) { repo.deleteFolder(id); reload() }
-    override fun moveFolder(id: String, toCustomIndex: Int) { repo.moveFolder(id, toCustomIndex); reload() }
+    override fun renameFolder(id: String, name: String) = write { repo.renameFolder(id, name) }
+    override fun deleteFolder(id: String) = write { repo.deleteFolder(id) }
+    override fun moveFolder(id: String, toCustomIndex: Int) = write { repo.moveFolder(id, toCustomIndex) }
 
     // Pending block and report requests: kept in `kv`, retried until the server accepts them.
 

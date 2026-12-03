@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import org.example.app.ui.theme.appColors
@@ -103,6 +104,9 @@ fun Composer(
         }
     }
     var across by remember { mutableFloatStateOf(0f) }
+    // Replying or editing puts the cursor in the field at once, as the person goes on to type.
+    val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(bar) { if (bar != null && enabled) runCatching { fieldFocus.requestFocus() } }
     var sheet by rememberSaveable { mutableStateOf(false) }
     // The caller owns the text; the cursor lives here and goes to the end whenever the caller replaces the text.
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -147,7 +151,7 @@ fun Composer(
                                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
                                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                             ),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).focusRequester(fieldFocus),
                         )
                         if (text.isBlank() && showCamera) {
                             IconButton(onClick = { onAttach(AttachChoice.Camera) }, enabled = enabled) {
