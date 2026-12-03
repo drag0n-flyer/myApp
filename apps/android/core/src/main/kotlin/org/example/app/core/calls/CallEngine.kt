@@ -2,7 +2,9 @@ package org.example.app.core.calls
 
 import kotlinx.coroutines.flow.StateFlow
 
-enum class CallEndReason { HungUp, ConnectionLost, Declined, Missed, AnsweredElsewhere, Failed }
+enum class CallEndReason { HungUp, ConnectionLost, Declined, Missed, AnsweredElsewhere, Failed,
+    /** The server has calls switched off: nothing was placed and no call line is written. */
+    Unavailable }
 
 sealed interface CallPhase {
     data object Connecting : CallPhase

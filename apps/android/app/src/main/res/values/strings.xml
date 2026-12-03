@@ -328,6 +328,8 @@
     <string name="call_no_answer">No answer</string>
     <string name="call_answered_elsewhere">Answered on another device</string>
     <string name="call_failed">Call failed</string>
+    <string name="call_unavailable">Calls aren't available on this server.</string>
+    <string name="call_unavailable_ok">OK</string>
     <string name="call_network_a11y">Network %1$s</string>
     <string name="call_mode_pill_auto">%1$s · %2$s</string>
     <string name="call_ctrl_speaker">Speaker</string>

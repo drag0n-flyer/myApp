@@ -334,6 +334,14 @@ fun AppRoot(
             },
         )
         val call by callVm.call.collectAsStateWithLifecycle()
+        // A server with calls off: no call screen, only this message over the screen the call was started from.
+        if ((call?.phase as? CallPhase.Ended)?.reason == org.example.app.core.calls.CallEndReason.Unavailable) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = callVm::dismissEnded,
+                confirmButton = { androidx.compose.material3.TextButton(onClick = callVm::dismissEnded) { Text(stringResource(R.string.call_unavailable_ok)) } },
+                text = { Text(stringResource(R.string.call_unavailable)) },
+            )
+        }
         if (locked) {
             Box {
                 LockCover(graph.appLock, deviceAuth)
@@ -628,6 +636,7 @@ private fun CallOverlay(phase: CallPhase?, callVm: CallViewModel) {
     when (phase) {
         null -> {}
         CallPhase.Incoming -> IncomingCallScreen(callVm)
+        is CallPhase.Ended -> if (phase.reason != org.example.app.core.calls.CallEndReason.Unavailable) CallScreen(callVm)
         else -> CallScreen(callVm)
     }
 }

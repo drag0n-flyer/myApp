@@ -125,6 +125,19 @@ class LiveCallEngine(
         if (live) return@enqueue
         if (org.example.app.core.groups.ChatID.isGroup(contactId)) return@enqueue // a group chat ID is no one to call
         val peer = peers.peer(contactId)
+        // A server with calls off says so on the ICE-server fetch: stop before anything is placed or written.
+        try {
+            signaling.iceServers()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: org.example.app.contracts.ServerException) {
+            if (e.code == "calls_disabled") {
+                val net = callContext(peer?.isContact == true).network
+                _state.value = CallState(contactId, CallPhase.Ended(CallEndReason.Unavailable), video, false, DataMode.entries.first(), net)
+                return@enqueue
+            }
+        } catch (_: Exception) {
+        }
         val id = newCallId()
         begin(id, peer?.contact ?: Contact(contactId, "", ""), isOutgoing = true, contact = peer?.isContact == true)
         // The call service starts before anything goes out: a phone that refuses it fails the call before it rings anyone.

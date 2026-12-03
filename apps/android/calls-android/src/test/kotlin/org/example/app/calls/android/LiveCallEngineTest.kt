@@ -92,7 +92,8 @@ class LiveCallEngineTest {
             frames += CallFrame.HANGUP
         }
         override suspend fun status(callID: String): CallStatus = status()
-        override suspend fun iceServers(): List<IceServer> = emptyList()
+        var iceError: Exception? = null
+        override suspend fun iceServers(): List<IceServer> { iceError?.let { throw it }; return emptyList() }
     }
 
     private class FakeMedia : MediaSession {
@@ -177,6 +178,24 @@ class LiveCallEngineTest {
 
     private fun ring(video: Boolean = false) = RingOutcome.Ring("c1", "bob", "Bob", video)
     private val ringPayload = CallSignalPayload(CallSignalPayload.Kind.ring, "c1", video = false)
+
+    @Test
+    fun aServerWithCallsOffEndsTheCallBeforeAnythingIsPlacedAndWritesNoCallLine() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.signaling.iceError = org.example.app.contracts.ServerException(403, "calls_disabled", null, null)
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(CallPhase.Ended(CallEndReason.Unavailable), h.engine.state.value?.phase)
+        assertEquals(emptyList(), h.history)
+        assertEquals(emptyList(), h.controller.log)
+        assertEquals(emptyList(), h.signaling.frames)
+        // Another failure of the fetch is not that: the call goes on to the ordinary path.
+        val g = harness()
+        g.signaling.iceError = org.example.app.contracts.ServerException(0, "network", null, null)
+        g.engine.start("bob", video = false)
+        runCurrent()
+        assertTrue(g.controller.log.any { it.startsWith("outgoing:") })
+    }
 
     @Test
     fun recordsHistoryOnce() = runTest(UnconfinedTestDispatcher()) {
