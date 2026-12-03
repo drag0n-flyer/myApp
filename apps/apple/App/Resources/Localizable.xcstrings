@@ -587,28 +587,6 @@
         }
       }
     },
-    "Ask for Face ID, Touch ID or your passcode to open %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask for Face ID, Touch ID or your passcode to open %@"
-          }
-        }
-      }
-    },
-    "Ask for Touch ID or your password to open %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask for Touch ID or your password to open %@"
-          }
-        }
-      }
-    },
     "Asked" : {
       "extractionState" : "manual",
       "localizations" : {
