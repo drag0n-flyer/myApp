@@ -34,15 +34,15 @@ class ContactLinkScreensTest {
 
     @Test fun myQrShowsTheCodeAndTheUsername() {
         rule.setContent { AppTheme { MyQrScreen("neha", "home.example.org", onBack = {}) } }
-        rule.onNodeWithContentDescription("Your QR code. Someone who scans it can add you.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Your QR code").assertIsDisplayed()
         rule.onNodeWithText("@neha").assertIsDisplayed()
         rule.onNodeWithText("Share").assertIsDisplayed()
     }
 
     @Test fun myQrWithoutAUsernameAsksToChooseOneAndOffersNoShare() {
         rule.setContent { AppTheme { MyQrScreen("", "home.example.org", onBack = {}) } }
-        rule.onNodeWithText("Choose a username first, then your code and link will be here.").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Your QR code. Someone who scans it can add you.").assertDoesNotExist()
+        rule.onNodeWithText("Choose a username to get your code.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Your QR code").assertDoesNotExist()
         rule.onNodeWithText("Share").assertDoesNotExist()
     }
 
@@ -77,7 +77,7 @@ class ContactLinkScreensTest {
                 )
             }
         }
-        rule.onNodeWithText("You have too many unused links. Wait for one to expire.").assertIsDisplayed()
+        rule.onNodeWithText("Too many unused links. Wait for one to expire.").assertIsDisplayed()
     }
 
     @Test fun pastedLinkIsHandedOverTrimmed() {

@@ -182,7 +182,7 @@ class ChatMediaSendTest {
         launch(registry)
         attach("Camera")
         assertEquals(Manifest.permission.CAMERA, registry.launched.single().second)
-        rule.onNodeWithText("Camera access is off. Turn it on in Settings to take photos.").assertIsDisplayed()
+        rule.onNodeWithText("Camera access is off. Turn it on in Settings.").assertIsDisplayed()
         assertEquals(emptyList(), store.sent)
         // Still usable: the attach button works again.
         rule.onNodeWithContentDescription("Attach").assertIsDisplayed()
@@ -232,7 +232,7 @@ class ChatMediaSendTest {
         launch(registry)
         rule.onNodeWithContentDescription("Record voice message").performClick()
         assertEquals(Manifest.permission.RECORD_AUDIO, registry.launched.single().second)
-        rule.onNodeWithText("Microphone access is off. Turn it on in Settings to record voice messages.").assertIsDisplayed()
+        rule.onNodeWithText("Microphone access is off. Turn it on in Settings.").assertIsDisplayed()
         rule.onNodeWithContentDescription("Record voice message").assertIsDisplayed()
         assertEquals(emptyList(), store.sent)
     }
@@ -264,7 +264,7 @@ class ChatMediaSendTest {
 
     @Test fun moreThanTenItemsAreRefusedBeforeAnythingIsSent() {
         pick(11)
-        rule.onNodeWithText("You can send up to 10 photos and videos at a time.").assertIsDisplayed()
+        rule.onNodeWithText("Too many. Send up to 10 at a time.").assertIsDisplayed()
         rule.onNodeWithText("Send").performClick()
         rule.waitForIdle()
         assertEquals(emptyList(), store.batches)
