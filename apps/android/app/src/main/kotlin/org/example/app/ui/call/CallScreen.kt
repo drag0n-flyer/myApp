@@ -275,11 +275,11 @@ private fun statusText(call: CallState): String = when (val phase = call.phase) 
 private fun AudioStage(call: CallState, name: String, modeText: String, compact: Boolean = false) {
     val colorKey = call.contactId
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = if (compact) 8.dp else 48.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = if (compact) 8.dp else 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Avatar(name, size = 110.dp, modifier = Modifier.padding(bottom = 8.dp), colorKey = colorKey)
+        Avatar(name, size = 144.dp, modifier = Modifier.padding(bottom = 8.dp), colorKey = colorKey)
         Text(name, style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
         Text(statusText(call), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

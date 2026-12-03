@@ -422,6 +422,7 @@ fun AppRoot(
                             onOpenChat = { openChat.value(it, null) },
                             onAddContact = { nav.navigate(ADD_CONTACT) },
                             onInvite = { shareInvite(context, it, graph.appLock::expectReturn) },
+                            onNewGroup = { nav.navigate(NEW_GROUP) },
                         )
                     } else if (tab == MainTab.Settings) {
                         var devices by remember { mutableIntStateOf(0) }

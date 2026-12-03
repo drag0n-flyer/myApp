@@ -13,6 +13,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -28,6 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +59,7 @@ import org.example.app.core.chats.CallSummary
 import org.example.app.core.chats.Chat
 import org.example.app.core.chats.ChatStore
 import org.example.app.core.chats.MessageContent
+import org.example.app.core.chats.Contact
 import org.example.app.ui.Avatar
 import org.example.app.ui.relativeTimeText
 
@@ -72,6 +87,9 @@ class CallHistoryViewModel(private val store: ChatStore) : ViewModel() {
 
     fun setMissedOnly(value: Boolean) { _missedOnly.value = value }
 
+    /** The people "New call" offers. */
+    val contacts: StateFlow<List<Contact>> = store.contacts
+
     private fun read(chats: List<Chat>): List<CallRecord> =
         chats.flatMap { chat ->
             // A group chat has no calls: it has no one person to call back.
@@ -96,12 +114,20 @@ fun CallHistoryScreen(
     val missedOnly by viewModel.missedOnly.collectAsStateWithLifecycle()
     val shown = if (missedOnly) records.filter { it.isMissed } else records
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val people = viewModel.contacts.collectAsStateWithLifecycle().value.sortedBy { it.displayName.lowercase() }
+    if (picking) NewCallSheet(people, onDismiss = { picking = false }, onCall = { id, video -> picking = false; onCall(id, video) })
     Scaffold(
         modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_calls)) }, scrollBehavior = scroll) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_calls), fontWeight = FontWeight.SemiBold) }, scrollBehavior = scroll) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { picking = true }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                Icon(painterResource(R.drawable.ic_call), contentDescription = stringResource(R.string.calls_new))
+            }
+        },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 88.dp)) {
             item(key = "chips") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !missedOnly, onClick = { viewModel.setMissedOnly(false) }, label = { Text(stringResource(R.string.calls_filter_all)) })
@@ -110,8 +136,12 @@ fun CallHistoryScreen(
             }
             if (shown.isEmpty()) {
                 item(key = "empty") {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                        Text(stringResource(if (missedOnly) R.string.calls_empty_missed else R.string.calls_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_call), contentDescription = null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        Text(stringResource(if (missedOnly) R.string.calls_empty_missed else R.string.calls_empty), style = MaterialTheme.typography.titleMedium)
+                        if (!missedOnly) Text(stringResource(R.string.calls_empty_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -131,7 +161,8 @@ private fun CallRow(record: CallRecord, onCall: (String, Boolean) -> Unit) {
     }
     val time = relativeTimeText(record.at)
     ListItem(
-        leadingContent = { Avatar(record.name, size = 48.dp, colorKey = record.contactId) },
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.calls_call_back, record.name)) { onCall(record.contactId, record.isVideo) },
+        leadingContent = { Avatar(record.name, size = 52.dp, colorKey = record.contactId) },
         headlineContent = { Text(record.name, color = color, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,4 +188,34 @@ private fun CallRow(record: CallRecord, onCall: (String, Boolean) -> Unit) {
             }
         },
     )
+}
+
+/** "New call": every contact with an audio and a video button. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewCallSheet(people: List<Contact>, onDismiss: () -> Unit, onCall: (String, Boolean) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(stringResource(R.string.calls_new_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        if (people.isEmpty()) {
+            Text(stringResource(R.string.calls_new_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+        }
+        LazyColumn(contentPadding = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues()) {
+            items(people, key = { it.id }) { person ->
+                ListItem(
+                    leadingContent = { Avatar(person.displayName, size = 44.dp, colorKey = person.id) },
+                    headlineContent = { Text(person.displayName, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
+                    trailingContent = {
+                        Row {
+                            IconButton(onClick = { onCall(person.id, false) }, Modifier.size(48.dp)) {
+                                Icon(painterResource(R.drawable.ic_call), contentDescription = stringResource(R.string.calls_audio_with, person.displayName), tint = MaterialTheme.colorScheme.primary)
+                            }
+                            IconButton(onClick = { onCall(person.id, true) }, Modifier.size(48.dp)) {
+                                Icon(painterResource(R.drawable.ic_videocam), contentDescription = stringResource(R.string.calls_video_with, person.displayName), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
 }

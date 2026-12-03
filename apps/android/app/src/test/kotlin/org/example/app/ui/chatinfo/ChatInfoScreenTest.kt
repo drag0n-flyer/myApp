@@ -101,8 +101,9 @@ class ChatInfoScreenTest {
         launch(store)
         rule.onNodeWithText("Audio").assertIsDisplayed()
         rule.onNodeWithText("Search").assertIsDisplayed()
-        rule.onNodeWithText("Mute").performClick()
+        rule.onNodeWithText("Mute notifications").performClick()
         assertTrue("chat-riya" in store.mutedChatIds.value)
-        rule.onNodeWithText("Unmute").assertIsDisplayed()
+        rule.onNodeWithText("Mute notifications").performClick()
+        assertTrue("chat-riya" !in store.mutedChatIds.value)
     }
 }

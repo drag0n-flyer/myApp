@@ -4,6 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import org.example.app.ui.chat.ChatSearchRequests
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -185,17 +192,17 @@ fun GroupInfoScreen(
 
     Scaffold(modifier = modifier, topBar = { InfoBar(onBack) }) { padding ->
         val sorted = remember(info.members, locale, profiles) { MemberOrder.sorted(info.members, ::nameOf, locale) }
-        LazyColumn(Modifier.padding(padding)) {
+        LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             item {
                 Column(
-                    Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Avatar(title, size = 84.dp, colorKey = chatId)
-                    Text(title, style = MaterialTheme.typography.titleLarge)
+                    Avatar(title, size = 112.dp, colorKey = chatId)
+                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
                     Text(
                         pluralStringResource(R.plurals.group_member_count, info.members.size, info.members.size),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                     )
                     if (!inGroup) Text(stringResource(R.string.group_no_longer), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     failed?.let { message ->
@@ -205,103 +212,130 @@ fun GroupInfoScreen(
                         )
                     }
                 }
-                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Groups have no calls; the chat underneath opens its search field when it is back on top.
+                    InfoAction(R.drawable.ic_search, stringResource(R.string.info_search), Modifier.weight(1f)) { ChatSearchRequests.request(chatId); onBack() }
+                }
             }
             if (myRole?.canEditInfo == true) {
                 item {
-                    ListItem(
-                        modifier = Modifier.clickable(role = Role.Button) { editingName = true },
-                        leadingContent = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null) },
-                        headlineContent = { Text(stringResource(R.string.group_edit_name)) },
-                    )
-                    ListItem(
-                        modifier = Modifier.clickable(role = Role.Button) { choosingPhoto = true },
-                        leadingContent = { Icon(painterResource(R.drawable.ic_camera), contentDescription = null) },
-                        headlineContent = { Text(stringResource(R.string.profile_change_photo)) },
-                    )
-                    if (profiles[chatId]?.photo != null) {
+                    InfoSection {
                         ListItem(
-                            modifier = Modifier.clickable(role = Role.Button) { change { store.setGroupPhoto(chatId, null) } },
-                            leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-                            headlineContent = { Text(stringResource(R.string.profile_remove_photo)) },
+                            colors = InfoRowColors,
+                            modifier = Modifier.clickable(role = Role.Button) { editingName = true },
+                            leadingContent = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text(stringResource(R.string.group_edit_name)) },
                         )
+                        ListItem(
+                            colors = InfoRowColors,
+                            modifier = Modifier.clickable(role = Role.Button) { choosingPhoto = true },
+                            leadingContent = { Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text(stringResource(R.string.profile_change_photo)) },
+                        )
+                        if (profiles[chatId]?.photo != null) {
+                            ListItem(
+                                colors = InfoRowColors,
+                                modifier = Modifier.clickable(role = Role.Button) { change { store.setGroupPhoto(chatId, null) } },
+                                leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                headlineContent = { Text(stringResource(R.string.profile_remove_photo)) },
+                            )
+                        }
                     }
-                    HorizontalDivider()
                 }
             }
-            if (myRole?.canAdd == true) {
-                item {
+            item {
+                InfoSection {
                     ListItem(
-                        modifier = Modifier.clickable(role = Role.Button) { adding = true },
-                        leadingContent = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        headlineContent = { Text(stringResource(R.string.group_add_members), color = MaterialTheme.colorScheme.primary) },
+                        colors = InfoRowColors,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenGallery),
+                        leadingContent = { Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(stringResource(R.string.info_media_and_files)) },
+                        trailingContent = { Text(chat.messages.count { it.content is MessageContent.Photo || it.content is MessageContent.File }.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
+                }
+                InfoSection {
+                    val canTime = myRole?.canSetTimer == true
+                    ListItem(
+                        colors = InfoRowColors,
+                        modifier = if (canTime) Modifier.clickable(role = Role.Button) { pickTimer = true } else Modifier,
+                        leadingContent = { Icon(painterResource(R.drawable.ic_timer), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(stringResource(R.string.info_disappearing)) },
+                        trailingContent = { Text(stringResource(DisappearingChoices.labelFor(chat.timerSeconds)), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    )
+                    val isMuted = chatId in muted || chat.muted
+                    ListItem(
+                        colors = InfoRowColors,
+                        modifier = Modifier.toggleable(isMuted, role = Role.Switch) { store.setMuted(chatId, it); revision++ },
+                        leadingContent = { Icon(painterResource(if (isMuted) R.drawable.ic_bell_off else R.drawable.ic_bell), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(stringResource(R.string.group_mute)) },
+                        trailingContent = { Switch(checked = isMuted, onCheckedChange = null) },
+                    )
+                    EncryptionInfoRows(chat)
                 }
             }
             item {
                 Text(
                     stringResource(R.string.group_members_header), style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                )
-            }
-            items(sorted, key = { it.accountId }) { member ->
-                val isMe = member.accountId == store.me.id
-                val contact = store.contact(member.accountId)
-                val actions = MemberActions.forMember(
-                    myRole, member, isMe, canMessage = contact != null, canVerify = store.supportsSafetyNumbers && chats.any { it.contactId == member.accountId },
-                )
-                MemberRow(
-                    name = nameOf(member.accountId), member = member, actions = actions,
-                    onAction = { action ->
-                        when (action) {
-                            MemberAction.Message -> onOpenMember(member.accountId, false)
-                            MemberAction.ViewSafetyNumber -> onOpenMember(member.accountId, true)
-                            MemberAction.MakeAdmin -> change { store.setRole(chatId, member.accountId, GroupRole.Admin) }
-                            MemberAction.RemoveAdmin -> change { store.setRole(chatId, member.accountId, GroupRole.Member) }
-                            MemberAction.MakeOwner -> ownerTarget = member.accountId
-                            MemberAction.Remove -> removeTarget = member.accountId
-                        }
-                    },
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 28.dp, end = 16.dp, top = 20.dp, bottom = 0.dp).semantics { heading() },
                 )
             }
             item {
-                HorizontalDivider(Modifier.padding(top = 8.dp))
-                ListItem(
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenGallery),
-                    headlineContent = { Text(stringResource(R.string.info_media_and_files)) },
-                    trailingContent = { Text(chat.messages.count { it.content is MessageContent.Photo || it.content is MessageContent.File }.toString()) },
-                )
-                HorizontalDivider()
-                val canTime = myRole?.canSetTimer == true
-                ListItem(
-                    modifier = if (canTime) Modifier.clickable(role = Role.Button) { pickTimer = true } else Modifier,
-                    leadingContent = { Icon(painterResource(R.drawable.ic_timer), contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.info_disappearing)) },
-                    trailingContent = { Text(stringResource(DisappearingChoices.labelFor(chat.timerSeconds))) },
-                )
-                HorizontalDivider()
-                val isMuted = chatId in muted || chat.muted
-                ListItem(
-                    modifier = Modifier.toggleable(isMuted, role = Role.Switch) { store.setMuted(chatId, it); revision++ },
-                    leadingContent = { Icon(painterResource(R.drawable.ic_bell_off), contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.group_mute)) },
-                    trailingContent = { Switch(checked = isMuted, onCheckedChange = null) },
-                )
-                HorizontalDivider()
-                EncryptionInfoRows(chat)
-                HorizontalDivider()
-                if (inGroup) {
-                    ListItem(
-                        modifier = Modifier.clickable(role = Role.Button) {
-                            if (myRole == GroupRole.Owner && info.members.size > 1) ownerFirst = true else confirmLeave = true
-                        },
-                        headlineContent = { Text(stringResource(R.string.group_leave), color = MaterialTheme.colorScheme.error) },
-                    )
-                } else {
-                    ListItem(
-                        modifier = Modifier.clickable(role = Role.Button) { confirmDelete = true },
-                        headlineContent = { Text(stringResource(R.string.group_delete_chat), color = MaterialTheme.colorScheme.error) },
-                    )
+                InfoSection {
+                    if (myRole?.canAdd == true) {
+                        ListItem(
+                            colors = InfoRowColors,
+                            modifier = Modifier.clickable(role = Role.Button) { adding = true },
+                            leadingContent = {
+                                Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                                }
+                            },
+                            headlineContent = { Text(stringResource(R.string.group_add_members)) },
+                        )
+                    }
+                    for (member in sorted) {
+                        val isMe = member.accountId == store.me.id
+                        val contact = store.contact(member.accountId)
+                        val actions = MemberActions.forMember(
+                            myRole, member, isMe, canMessage = contact != null, canVerify = store.supportsSafetyNumbers && chats.any { it.contactId == member.accountId },
+                        )
+                        androidx.compose.runtime.key(member.accountId) {
+                            MemberRow(
+                                name = nameOf(member.accountId), member = member, actions = actions,
+                                onAction = { action ->
+                                    when (action) {
+                                        MemberAction.Message -> onOpenMember(member.accountId, false)
+                                        MemberAction.ViewSafetyNumber -> onOpenMember(member.accountId, true)
+                                        MemberAction.MakeAdmin -> change { store.setRole(chatId, member.accountId, GroupRole.Admin) }
+                                        MemberAction.RemoveAdmin -> change { store.setRole(chatId, member.accountId, GroupRole.Member) }
+                                        MemberAction.MakeOwner -> ownerTarget = member.accountId
+                                        MemberAction.Remove -> removeTarget = member.accountId
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                InfoSection {
+                    if (inGroup) {
+                        ListItem(
+                            colors = InfoRowColors,
+                            modifier = Modifier.clickable(role = Role.Button) {
+                                if (myRole == GroupRole.Owner && info.members.size > 1) ownerFirst = true else confirmLeave = true
+                            },
+                            leadingContent = { Icon(painterResource(R.drawable.ic_back), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            headlineContent = { Text(stringResource(R.string.group_leave), color = MaterialTheme.colorScheme.error) },
+                        )
+                    } else {
+                        ListItem(
+                            colors = InfoRowColors,
+                            modifier = Modifier.clickable(role = Role.Button) { confirmDelete = true },
+                            leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            headlineContent = { Text(stringResource(R.string.group_delete_chat), color = MaterialTheme.colorScheme.error) },
+                        )
+                    }
                 }
             }
         }
@@ -320,7 +354,7 @@ fun GroupInfoScreen(
             onDismissRequest = { confirmLeave = false },
             title = { Text(stringResource(R.string.group_leave_title)) },
             text = { Text(stringResource(R.string.group_leave_body)) },
-            confirmButton = { TextButton(onClick = { confirmLeave = false; change { store.leaveGroup(chatId) } }) { Text(stringResource(R.string.group_leave)) } },
+            confirmButton = { TextButton(onClick = { confirmLeave = false; change { store.leaveGroup(chatId) } }) { Text(stringResource(R.string.group_leave), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -385,7 +419,7 @@ private fun MemberRow(name: String, member: Member, actions: List<MemberAction>,
     }
     val described = if (roleLabel == null) name else stringResource(R.string.group_member_desc, name, roleLabel)
     val labels = actions.map { it to stringResource(actionLabel(it)) }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (actions.isEmpty()) 16.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f)
                 .then(if (actions.isEmpty()) Modifier else Modifier.clickable(role = Role.Button) { open = true })
@@ -396,7 +430,7 @@ private fun MemberRow(name: String, member: Member, actions: List<MemberAction>,
                 },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Avatar(name, colorKey = member.accountId)
+            Avatar(name, size = 40.dp, colorKey = member.accountId)
             Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, modifier = Modifier.weight(1f))
             if (roleLabel != null) Text(roleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

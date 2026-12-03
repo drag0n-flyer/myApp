@@ -169,6 +169,8 @@
     <string name="info_search">Search</string>
     <string name="info_mute">Mute</string>
     <string name="info_unmute">Unmute</string>
+    <string name="info_mute_notifications">Mute notifications</string>
+    <string name="info_block_body">They won\'t be able to message or call you.</string>
     <plurals name="contacts_count">
         <item quantity="one">%d contact</item>
         <item quantity="other">%d contacts</item>
@@ -362,10 +364,21 @@
     <string name="calls_incoming">Incoming</string>
     <string name="calls_outgoing">Outgoing</string>
     <string name="calls_call_back">Call %1$s</string>
+    <string name="calls_new">New call</string>
+    <string name="calls_new_title">Call someone</string>
+    <string name="calls_new_empty">Add a contact to start calling</string>
+    <string name="calls_empty_hint">Tap New call to call one of your contacts.</string>
+    <string name="calls_audio_with">Audio call with %1$s</string>
+    <string name="calls_video_with">Video call with %1$s</string>
 
     <!-- Contacts and message requests -->
     <string name="contacts_invite">Invite people</string>
     <string name="contacts_add">Add contact</string>
+    <string name="contacts_new">New contact</string>
+    <string name="contacts_new_group">New group</string>
+    <string name="contacts_search">Search contacts</string>
+    <string name="contacts_search_clear">Clear search</string>
+    <string name="contacts_no_results">No contact matches \"%1$s\"</string>
     <string name="contacts_empty">No contacts yet</string>
     <string name="invite_message">Join me on %1$s: %2$s</string>
     <string name="add_username">Username</string>

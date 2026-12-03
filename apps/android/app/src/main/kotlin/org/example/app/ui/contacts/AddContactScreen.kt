@@ -2,6 +2,7 @@ package org.example.app.ui.contacts
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -74,7 +75,7 @@ fun AddContactScreen(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
             )
-            Button(onClick = ::submit, enabled = clean.isNotEmpty(), modifier = Modifier.padding(top = 16.dp)) {
+            Button(onClick = ::submit, enabled = clean.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(52.dp)) {
                 Text(stringResource(R.string.add_submit))
             }
             if (links != null) AddContactLinkRows(links)

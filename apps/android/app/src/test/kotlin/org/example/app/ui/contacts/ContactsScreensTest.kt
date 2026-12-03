@@ -34,7 +34,7 @@ class ContactsScreensTest {
             AppTheme { ContactsScreen(store(), inviteUrl = "https://h/invite/x", onOpenChat = { opened += it }, onAddContact = {}, onInvite = {}) }
         }
         rule.onNodeWithText("Invite people").assertIsDisplayed()
-        rule.onNodeWithText("Add contact").assertIsDisplayed()
+        rule.onNodeWithText("New contact").assertIsDisplayed()
         val total = store().contacts.value.size
         rule.onNodeWithText("$total contacts").assertIsDisplayed()
         rule.onNodeWithText("Riya").performClick()

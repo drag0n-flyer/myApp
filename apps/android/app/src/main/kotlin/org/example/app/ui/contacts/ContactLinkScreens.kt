@@ -4,7 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
@@ -97,8 +99,10 @@ fun MyQrScreen(username: String, serverHost: String, onBack: () -> Unit, modifie
                 Text(stringResource(R.string.my_qr_needs_username), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 return@Column
             }
-            QrImage(link, stringResource(R.string.my_qr_description), size = 260.dp)
-            Text(usernameText(username), style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color.White, shadowElevation = 2.dp) {
+                Box(Modifier.padding(20.dp)) { QrImage(link, stringResource(R.string.my_qr_description), size = 240.dp) }
+            }
+            Text(usernameText(username), style = MaterialTheme.typography.headlineSmall)
             Text(
                 stringResource(R.string.my_qr_footer),
                 style = MaterialTheme.typography.bodyMedium,
@@ -106,7 +110,7 @@ fun MyQrScreen(username: String, serverHost: String, onBack: () -> Unit, modifie
                 textAlign = TextAlign.Center,
             )
             val message = stringResource(R.string.invite_message, stringResource(R.string.app_name), link)
-            Button(onClick = { shareText(context, message, expectReturn) }) {
+            Button(onClick = { shareText(context, message, expectReturn) }, Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.my_qr_share), Modifier.padding(start = 8.dp))
             }
@@ -201,7 +205,7 @@ fun ContactLinkConfirmScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val shown = displayName?.takeIf { it.isNotBlank() } ?: username
-            Avatar(shown, size = 96.dp, colorKey = username)
+            Avatar(shown, size = 120.dp, colorKey = username)
             if (!displayName.isNullOrBlank()) Text(displayName, style = MaterialTheme.typography.titleLarge)
             Text(usernameText(username), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.link_confirm_message, shown), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
@@ -212,8 +216,9 @@ fun ContactLinkConfirmScreen(
                     scope.launch { if (!onAdd()) failed = true; busy = false }
                 },
                 enabled = !busy,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text(stringResource(R.string.add_submit)) }
-            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.cancel)) }
+            OutlinedButton(onClick = onBack, Modifier.fillMaxWidth().height(52.dp)) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
