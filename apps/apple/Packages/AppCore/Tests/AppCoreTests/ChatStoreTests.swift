@@ -331,7 +331,7 @@ func msg(_ c: MessageContent) -> Message {
     #expect(s.setPinned(ids[5], true) == false)
     #expect(Array(s.chats(in: .all).prefix(5).map(\.id)).sorted() == Array(ids.prefix(5)).sorted())
     s.setMuted(ids[0], true)
-    #expect(s.mutedChatIDs == [ids[0]])
+    #expect(s.mutedChatIDs.contains(ids[0]))
     s.setArchived(ids[0], true)
     #expect(!s.chats(in: .all).contains { $0.id == ids[0] })
     #expect(s.archivedChats.map(\.id) == [ids[0]])

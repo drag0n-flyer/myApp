@@ -1,10 +1,11 @@
-import AppKit
 import CallCore
 import AppCore
 import SwiftUI
 import UserNotifications
 
 #if os(macOS)
+import AppKit
+
 /// Icon rail (Chats, Calls, Contacts; Settings and the profile photo below) · list column · conversation.
 struct MacRootView: View {
     @Bindable var model: AppModel
