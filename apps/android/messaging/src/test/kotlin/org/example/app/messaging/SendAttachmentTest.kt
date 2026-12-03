@@ -167,10 +167,26 @@ class SendAttachmentTest {
     private class ThreadSpyRepo(private val inner: org.example.app.messaging.ports.Repository) :
         org.example.app.messaging.ports.Repository by inner {
         val readOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        val upsertsOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        override fun upsertContact(c: ContactRecord) {
+            upsertsOn += Thread.currentThread()
+            inner.upsertContact(c)
+        }
         override fun attachmentForMessage(messageId: String): org.example.app.messaging.ports.AttachmentRecord? {
             readOn += Thread.currentThread()
             return inner.attachmentForMessage(messageId)
         }
+    }
+
+    @Test
+    fun addingAContactWritesTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        val caller = Thread.currentThread()
+        assertNotNull(s.store.addKnownContact("acc-new", "newbie", "New Person"))
+        assertTrue(spy.upsertsOn.isNotEmpty())
+        assertTrue(spy.upsertsOn.none { it === caller }, "the contact row was written on the calling (main) thread")
     }
 
     @Test

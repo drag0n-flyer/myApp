@@ -1470,18 +1470,23 @@ class LiveChatStore(
         val user = try { social.lookUpUser(name) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
         if (user.accountId == device.accountId) return null // never add yourself
         val row = ContactRecord(user.accountId, user.username, user.displayName, true, contactRows[user.accountId]?.addedAt ?: nowMs())
-        repo.upsertContact(row)
-        reload()
-        return contactOf(row)
+        // The screens call this from the main thread: the database write and the reload run on the IO pool.
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            repo.upsertContact(row)
+            reload()
+            contactOf(row)
+        }
     }
 
     override suspend fun addKnownContact(accountId: String, username: String, displayName: String): Contact? {
         val user = username.trim().lowercase(Locale.ROOT)
         if (accountId.isBlank() || user.isEmpty() || accountId == device.accountId) return null // never add yourself
         val row = ContactRecord(accountId, user, displayName, true, contactRows[accountId]?.addedAt ?: nowMs())
-        repo.upsertContact(row)
-        reload()
-        return contactOf(row)
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            repo.upsertContact(row)
+            reload()
+            contactOf(row)
+        }
     }
 
     private val groupSync = org.example.app.messaging.sync.GroupSync(device, mls, server, repo, lock, clock, conversations, outbox, syncOnce = { inbox.sync() })
