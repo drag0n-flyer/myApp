@@ -34,7 +34,7 @@ class SettingsScreenTest {
         rule.setContent {
             AppTheme { SettingsScreen(Contact("me", "Me", "me"), "home.example.org", linkedDevices = 2, onOpen = { opened += it }, onOpenProfile = {}) }
         }
-        for (title in listOf("Server", "Linked devices", "Privacy", "Data & Storage", "Notifications", "Chat folders", "Calls & Audio", "Open-source licenses")) {
+        for (title in listOf("Server", "Linked devices", "Privacy", "Data & Storage", "Notifications", "Chat folders", "Calls & Audio", "Appearance", "Help", "Open-source licenses")) {
             rule.onNodeWithText(title).assertIsDisplayed()
         }
         rule.onNodeWithText("Privacy").performClick()

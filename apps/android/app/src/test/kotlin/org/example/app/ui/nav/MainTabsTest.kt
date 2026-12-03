@@ -28,7 +28,7 @@ class MainTabsTest {
 
     private val isTab = SemanticsMatcher("is a tab") { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab }
 
-    private fun launch() = rule.setContent { AppTheme { MainTabs() } }
+    private fun launch() = rule.setContent { AppTheme { MainTabs {} } }
 
     private fun label(tab: MainTab) = context.getString(tab.label)
 
@@ -60,7 +60,7 @@ class MainTabsTest {
 
     @Test
     fun railModeShowsTheSameTabsAndSelectsOnClick() {
-        rule.setContent { AppTheme { MainTabs(rail = true, detail = { androidx.compose.material3.Text("Detail pane") }) } }
+        rule.setContent { AppTheme { MainTabs(rail = true, detail = { androidx.compose.material3.Text("Detail pane") }) {} } }
         val names = rule.onAllNodes(isRail).fetchSemanticsNodes()
             .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }
         assertEquals(listOf("Chats", "Calls", "Contacts", "Settings"), names)
@@ -69,5 +69,25 @@ class MainTabsTest {
         rule.onNode(isRail and hasText("Settings")).performClick()
         rule.waitForIdle()
         rule.onNode(isRail and hasText("Settings")).assertIsSelected()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h800dp")
+    fun labelsStayOnOneLineAtLargestFontOnNarrowPhone() {
+        rule.setContent {
+            val base = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, 2f),
+            ) { AppTheme { MainTabs {} } }
+        }
+        for (tab in MainTab.entries) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            for (node in rule.onAllNodes(hasText(label(tab)), useUnmergedTree = true).fetchSemanticsNodes()) {
+                val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) ?: continue
+                action.action?.invoke(results)
+            }
+            assertTrue(results.isNotEmpty(), "no text layout for ${label(tab)}")
+            assertTrue(results.all { it.lineCount == 1 }, "${label(tab)} wraps: ${results.map { it.lineCount }}")
+        }
     }
 }
