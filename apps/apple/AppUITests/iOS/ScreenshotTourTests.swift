@@ -57,12 +57,12 @@ final class ScreenshotTourTests: XCTestCase {
 
         // Dark mode: list, a chat, settings.
         XCUIDevice.shared.appearance = .dark
-        app = XCUIApplication.launched(extra: ["-AppleInterfaceStyle", "Dark"])
+        app = XCUIApplication.launched(extra: ["-appearance", "dark"])
         if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("dark-chat-list") }
         if tourTap(app.element("chatlist.row.chat-riya")) {
             if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("dark-chat") }
         }
-        app = XCUIApplication.launched(extra: ["-AppleInterfaceStyle", "Dark"])
+        app = XCUIApplication.launched(extra: ["-appearance", "dark"])
         if tourTap(app.tab("Settings")) { _ = app.element("settings.data").waitForExistence(timeout: 8); shot("dark-settings") }
         XCUIDevice.shared.appearance = .light
 
