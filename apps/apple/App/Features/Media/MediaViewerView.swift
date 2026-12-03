@@ -17,9 +17,13 @@ struct ViewerRequest: Identifiable {
 extension View {
     /// Shows the viewer full screen (a sheet on the Mac) while `request` is set. The app's own viewer counts as an
     /// expected return for the app lock.
-    func mediaViewer(_ request: Binding<ViewerRequest?>) -> some View {
+    /// With a `zoom` namespace the viewer opens out of the tapped photo (iOS 18 and later).
+    func mediaViewer(_ request: Binding<ViewerRequest?>, zoom: Namespace.ID? = nil) -> some View {
         #if os(iOS)
-        return fullScreenCover(item: request) { MediaViewerView(request: $0) }
+        return fullScreenCover(item: request) { item in
+            MediaViewerView(request: item)
+                .mediaZoomDestination(id: item.items.indices.contains(item.start) ? item.items[item.start].messageID : nil, in: zoom)
+        }
             .expectsReturn(when: request.wrappedValue != nil)
         #else
         return sheet(item: request) { MediaViewerView(request: $0) }

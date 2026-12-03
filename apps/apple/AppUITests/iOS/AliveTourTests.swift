@@ -65,4 +65,22 @@ final class AliveTourTests: XCTestCase {
             shot("call-muted")
         }
     }
+
+    /// The typing bubble shows while Riya types, the scroll button comes and goes, and the app stays responsive.
+    /// Only that things exist and answer; the animations themselves are off under UI tests.
+    func testTypingBubbleAndScrollButton() {
+        let app = XCUIApplication.launched(extra: ["-scriptedTyping"])
+        guard tourTap(app.element("chatlist.row.chat-riya")) else { return }
+        _ = app.element("chat.composer.field").waitForExistence(timeout: 8)
+        XCTAssertTrue(app.element("chat.typingBubble").waitForExistence(timeout: 8), "the typing bubble shows while she types")
+
+        var swipes = 0
+        while !app.element("chat.scrollToNewest").exists, swipes < 6 {
+            app.swipeDown()
+            swipes += 1
+        }
+        if tourTap(app.element("chat.scrollToNewest"), timeout: 4) {
+            XCTAssertTrue(app.element("chat.composer.field").waitForExistence(timeout: 4), "still responsive after the jump to the end")
+        }
+    }
 }

@@ -46,9 +46,22 @@ extension View {
 /// Pressed state for round and icon buttons: a small shrink while the finger or pointer is down.
 struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .motion(Motion.quick, value: configuration.isPressed)
+        PressScaleBody(configuration: configuration)
+    }
+
+    private struct PressScaleBody: View {
+        let configuration: Configuration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                // The Mac pointer over a button lights it a little; a finger never hovers.
+                .brightness(hovering ? 0.08 : 0)
+                .onHover { hovering = $0 }
+                .motion(Motion.quick, value: configuration.isPressed)
+                .motion(Motion.quick, value: hovering)
+        }
     }
 }
 

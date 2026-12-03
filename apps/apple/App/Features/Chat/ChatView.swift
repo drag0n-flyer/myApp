@@ -58,6 +58,13 @@ struct ChatView: View {
     @State private var listGeneration = 0
     /// How many times the scroll-to-newest button ran (shown to UI tests in debug builds only).
     @State private var scrollTaps = 0
+    /// The floating date. A plain observable object that only its own overlay reads, so scrolling redraws nothing here.
+    @State private var datePill = DatePillState()
+    /// Shared by the photo thumbnails and the viewer, so the viewer opens out of the photo (iOS 18+).
+    @Namespace private var mediaZoom
+    /// Counters that fire the haptics (iPhone only): a reaction was set, a message of mine failed to send.
+    @State private var reactTick = 0
+    @State private var failTick = 0
     @State private var hits: [MessageHit] = []
     /// The query `hits` answers; "No results" shows only once it matches what is typed.
     @State private var searchedQuery = ""
@@ -94,6 +101,13 @@ struct ChatView: View {
         guard ChatID.isGroup(chatID), let info = model.groupInfo(chatID: chatID) else { return nil }
         return String(localized: "\(info.members.count) members")
     }
+    /// Messages of mine that did not send (the newest window): a new one gets an error tick.
+    private var failedCount: Int {
+        guard let chat else { return 0 }
+        return chat.messages.reduce(0) { $0 + ($1.status == .failed && $1.senderID == model.me.id ? 1 : 0) }
+    }
+    /// The other person (or a group member) is typing: a bubble with three dots shows after the newest message.
+    private var typingNow: Bool { model.isTyping(chatID: chatID) || model.groupTypingText(chatID: chatID) != nil }
     private var contact: Contact? { chat.flatMap { model.contact(id: $0.contactID) } }
 
     var body: some View {
@@ -175,6 +189,7 @@ struct ChatView: View {
                 lastNewest = chat.messages
                 firstUnreadID = ChatTimeline.firstUnreadID(messages: chat.messages, unreadCount: chat.unreadCount, myID: model.me.id)
             }
+            datePill.quiet()
             model.markRead(chatID: chatID)
             model.chatAppeared(chatID)
             openSearchIfRequested()
@@ -193,7 +208,11 @@ struct ChatView: View {
         // The lock cover: a fetch in flight is cancelled and nothing new starts while it is up.
         .onChange(of: model.lock.coversContent || model.lock.showsPrivacyCover) { _, covered in if covered { previews.reset() } }
         .mediaPreview(preview)
-        .mediaViewer($viewer)
+        .mediaViewer($viewer, zoom: mediaZoom)
+        .environment(\.mediaZoomNamespace, mediaZoom)
+        .tickOnChange(of: reactTick, .light)
+        .tickOnChange(of: failTick, .error)
+        .onChange(of: failedCount) { old, new in if new > old { failTick += 1 } }
         .onChange(of: searchRequest) { _, _ in openSearchIfRequested() }
         .onChange(of: draft) { _, text in
             previews.draftChanged(text, enabled: model.settings.linkPreviews && editing == nil && !model.lock.coversContent, fetcher: model.linkPreviewFetcher)
@@ -257,6 +276,7 @@ struct ChatView: View {
             let newest: String? = history.messages(newest: chat?.messages ?? []).last?.id
             guard let newest, !onScreen.rows.contains(newest) else { return }
             ChatDebug.count(.listRebuild)
+            datePill.quiet()
             listGeneration += 1
         }
     }
@@ -280,6 +300,7 @@ struct ChatView: View {
                         rowView(row, all: all, indexByID: indexByID, byID: byID, newestID: newestID, chat: chat, proxy: proxy)
                             .id(row.id)
                     }
+                    TypingBubbleRow(isTyping: typingNow)
                     // Always the last child: the one target for every "go to the bottom".
                     Color.clear.frame(height: 1).id(Self.bottomID)
                 }
@@ -298,21 +319,34 @@ struct ChatView: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !tracker.atBottom, newestID != nil {
-                    scrollButton(count: tracker.unseenCount(in: all)) {
-                        // The button goes away when the newest row appears, not on tap, so a scroll that
-                        // lands short leaves it there to try again.
-                        scrollTaps += 1
-                        scrollToBottom(proxy)
+                ZStack {
+                    if !tracker.atBottom, newestID != nil {
+                        scrollButton(count: tracker.unseenCount(in: all)) {
+                            // The button goes away when the newest row appears, not on tap, so a scroll that
+                            // lands short leaves it there to try again.
+                            scrollTaps += 1
+                            scrollToBottom(proxy)
+                        }
+                        .transition(Motion.pop)
                     }
                 }
+                .motion(Motion.standard, value: !tracker.atBottom && newestID != nil)
             }
+            .overlay(alignment: .top) { DatePillOverlay(state: datePill, title: dayTitle) }
             #if DEBUG
             .overlay(alignment: .topLeading) {
                 // Lets UI tests see that the button's action ran, and the chat counters. Not in release builds.
                 ChatDebugElements(scrollTaps: scrollTaps)
             }
             #endif
+            .onChange(of: typingNow) { _, typing in
+                // The bubble adds a row under the newest message: stay at the end when the person is there.
+                guard typing, tracker.atBottom else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(320))
+                    proxy.scrollTo(Self.bottomID, anchor: .bottom)
+                }
+            }
             .onChange(of: newestID) { _, new in
                 if tracker.messagesChanged(newestID: new) {
                     scrollToBottom(proxy)
@@ -354,6 +388,8 @@ struct ChatView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
                 .accessibilityAddTraits(.isHeader)
+                .onAppear { datePill.headerAppeared(day) }
+                .onDisappear { datePill.headerDisappeared(day) }
         case .unreadMarker:
             Text("Unread messages")
                 .font(.caption.weight(.semibold))
@@ -388,7 +424,7 @@ struct ChatView: View {
                 retry: { model.retrySend(messageID: message.id) },
                 actions: MessageActions.available(for: message, isMine: mine),
                 perform: { perform($0, on: message, all: all, indexByID: indexByID) },
-                react: { needsOlderRefresh = true; model.react($0, to: message.id, in: chatID, followedBy: nextID(after: message.id, all: all, indexByID: indexByID)) },
+                react: { reactTick += 1; needsOlderRefresh = true; model.react($0, to: message.id, in: chatID, followedBy: nextID(after: message.id, all: all, indexByID: indexByID)) },
                 myID: model.me.id,
                 votePoll: { model.votePoll($0, messageID: message.id, in: chatID) },
                 isHighlighted: highlightID == message.id,
@@ -402,8 +438,14 @@ struct ChatView: View {
             )
             // A new run (another sender, or a pause) gets a little air; joined bubbles stay close.
             .padding(.top, BubbleRun.at(indexByID[message.id] ?? -1, in: all).joinsAbove ? 0 : 6)
-            .onAppear { rowAppeared(message.id, index: indexByID[message.id], newestID: newestID, chat: chat, proxy: proxy) }
-            .onDisappear { rowDisappeared(message.id, newestID: newestID) }
+            .onAppear {
+                datePill.messageAppeared(message.id, at: message.sentAt)
+                rowAppeared(message.id, index: indexByID[message.id], newestID: newestID, chat: chat, proxy: proxy)
+            }
+            .onDisappear {
+                datePill.messageDisappeared(message.id)
+                rowDisappeared(message.id, newestID: newestID)
+            }
         }
     }
 

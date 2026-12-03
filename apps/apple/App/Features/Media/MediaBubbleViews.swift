@@ -56,6 +56,7 @@ struct MediaBubbleView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(isVideo ? String(localized: "Play video") : label))
             .accessibilityHint(Text("Opens it"))
+            .mediaZoomSource(id: messageID)
             .accessibilityIdentifier("chat.media.open.\(messageID)")
         case .notDownloaded where !canDownload && !isVisual:
             fileRow(symbol: "doc.fill", detail: DataFormat.size(bytes: bytes))

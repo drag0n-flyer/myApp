@@ -5416,6 +5416,17 @@
           }
         }
       }
+    },
+    "Message actions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message actions"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

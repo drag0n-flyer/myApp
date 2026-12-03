@@ -9,6 +9,9 @@ struct CallView: View {
     /// appeared in the iPhone UI test while the data sheet did.
     @State private var sheet: CallSheet?
     @State private var voiceIsolationOn = CallView.isVoiceIsolationOn
+    /// The ended call fades away just before it is taken off the screen.
+    @State private var fadingOut = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     private var video: CallVideo { CallVideo.shared }
 
@@ -73,6 +76,7 @@ struct CallView: View {
             }
         }
         .environment(\.colorScheme, .dark)
+        .opacity(fadingOut ? 0 : 1)
         .task {
             guard model.isSampleData, !model.isUITesting else { return }   // the sample engine needs a clock; the live one has its own
             while !Task.isCancelled {
@@ -86,9 +90,12 @@ struct CallView: View {
             if phase == .active { voiceIsolationOn = Self.isVoiceIsolationOn }
         }
         .task(id: model.activeCall?.isEnded) {
+            if model.activeCall?.isEnded == false { fadingOut = false }
             // UI tests keep the ended call on screen so they can read the final banner.
             guard model.activeCall?.isEnded == true, !model.isUITesting else { return }
-            try? await Task.sleep(for: .seconds(2))
+            do { try await Task.sleep(for: .milliseconds(1750)) } catch { return }
+            if reduceMotion { fadingOut = true } else { withAnimation(Motion.standard) { fadingOut = true } }
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             model.dismissEndedCall()
         }
         .sheet(item: $sheet) { which in
@@ -138,6 +145,14 @@ private struct AudioStage: View {
     let call: CallState
     let modeText: String
 
+    /// Rings go out from the photo while the call is ringing or connecting.
+    private var pulsing: Bool {
+        switch call.phase {
+        case .connecting, .ringing, .incoming: true
+        default: false
+        }
+    }
+
     private var statusText: String {
         switch call.phase {
         case .connecting: String(localized: "Connecting…")
@@ -166,6 +181,7 @@ private struct AudioStage: View {
     var body: some View {
         VStack(spacing: 6) {
             Avatar(name: call.contact.displayName, colorKey: call.contact.id, size: 140)
+                .background { PulseRings(active: pulsing, size: 140) }
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
             Text(call.contact.displayName).font(.largeTitle.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
@@ -205,6 +221,32 @@ private struct AudioStage: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(modeText))
                     .accessibilityIdentifier("call.mode")
+    }
+}
+
+/// Three rings that grow out of the photo and fade, one after the other. Still under Reduce Motion and UI tests.
+private struct PulseRings: View {
+    let active: Bool
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var out = false
+
+    private var animates: Bool { active && !reduceMotion && !Motion.isUITesting }
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .stroke(Color.white.opacity(0.5), lineWidth: 2)
+                    .frame(width: size, height: size)
+                    .scaleEffect(animates && out ? 1.7 : 1)
+                    .opacity(animates && !out ? 0.7 : 0)
+                    .animation(animates ? Animation.easeOut(duration: 2.1).repeatForever(autoreverses: false).delay(Double(index) * 0.7) : nil, value: out)
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear { if animates { out = true } }
+        .onChange(of: animates) { _, now in out = now }
     }
 }
 
