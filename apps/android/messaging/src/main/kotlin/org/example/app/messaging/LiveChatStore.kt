@@ -540,10 +540,15 @@ class LiveChatStore(
     /** Removes a group chat this account is no longer in, with its rows. A group it is still in, or a one-to-one chat, is left alone. */
     override fun deleteChat(chatId: String) = write {
         if (!ChatID.isGroup(chatId)) return@write
+        val queued = ArrayList<String>()
         repo.transaction {
             val row = repo.chat(chatId) ?: return@transaction
-            if (row.kind == ChatKind.GROUP && row.myState != MyState.MEMBER) repo.deleteChat(chatId)
+            if (row.kind == ChatKind.GROUP && row.myState != MyState.MEMBER) {
+                queued += repo.dueOutbox(Long.MAX_VALUE).filter { it.chatId == chatId }.map { it.messageId }
+                repo.deleteChat(chatId)
+            }
         }
+        outbox.forget(queued)
     }
 
     override fun setMyPhoto(photo: ByteArray?) {
@@ -1065,6 +1070,7 @@ class LiveChatStore(
                 repo.deleteUnsentMessage(id, device.accountId)
                 repo.set(PENDING_UPLOAD_PREFIX + id, ByteArray(0))
             }
+            outbox.forget(listOf(id))
         } catch (_: Exception) {
             failUpload(id)
         }
@@ -1696,6 +1702,7 @@ class LiveChatStore(
         // The attachments of what is about to go, to remove their decrypted copies afterwards.
         val openNames = repo.expiredMessageIds(now).mapNotNull { repo.attachmentForMessage(it) }.map { Downloader.openName(it.id, it.digest, it.key) }
         val removed = repo.sweepExpired(now, device.accountId)
+        outbox.forget(removed)
         // The decrypted copy in the open folder, by the exact name `Downloader.open` gave it.
         for (name in openNames) File(dirs.openDir, name).delete()
         // A failed or waiting upload that expired leaves nothing behind: its staged files and its pending key.
