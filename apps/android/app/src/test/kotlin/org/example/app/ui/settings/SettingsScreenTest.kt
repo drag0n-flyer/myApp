@@ -34,10 +34,46 @@ class SettingsScreenTest {
         rule.setContent {
             AppTheme { SettingsScreen(Contact("me", "Me", "me"), "home.example.org", linkedDevices = 2, onOpen = { opened += it }, onOpenProfile = {}) }
         }
-        for (title in listOf("Server", "Linked devices", "Privacy", "Data & Storage", "Notifications", "Chat folders", "Calls & Audio", "Appearance", "Help", "Open-source licenses")) {
+        for (title in listOf("Server", "Linked devices", "Privacy", "Storage and data", "Notifications", "Chat folders", "Calls & Audio", "Appearance", "Help", "Open-source licenses")) {
             rule.onNodeWithText(title).assertIsDisplayed()
         }
         rule.onNodeWithText("Privacy").performClick()
         assertEquals(listOf(SettingsPage.Privacy), opened)
+    }
+
+    @Test
+    fun groupsAndOrderMatchTheIPhone() {
+        assertEquals(
+            listOf(
+                listOf(SettingsPage.Privacy, SettingsPage.LinkedDevices, SettingsPage.Server),
+                listOf(SettingsPage.ChatFolders, SettingsPage.Appearance, SettingsPage.Notifications),
+                listOf(SettingsPage.DataStorage, SettingsPage.CallsAudio),
+                listOf(SettingsPage.Help, SettingsPage.Licenses),
+            ),
+            SettingsPage.groups,
+        )
+    }
+
+    @Test
+    fun profileCardShowsTheHintAndOpensTheProfile() {
+        var profile = 0
+        rule.setContent {
+            AppTheme { SettingsScreen(Contact("me", "Me", "me"), "home.example.org", linkedDevices = 2, onOpen = {}, onOpenProfile = { profile++ }) }
+        }
+        rule.onNodeWithText("Tap to edit your profile").assertIsDisplayed()
+        rule.onNodeWithText("@me").assertIsDisplayed()
+        rule.onNodeWithText("Account").assertDoesNotExist()
+        rule.onNodeWithText("Tap to edit your profile").performClick()
+        assertEquals(1, profile)
+    }
+
+    @Test
+    fun trailingValuesShowForDevicesServerAndData() {
+        rule.setContent {
+            AppTheme { SettingsScreen(Contact("me", "Me", "me"), "home.example.org", linkedDevices = 2, onOpen = {}, onOpenProfile = {}, dataLabel = "Data saver") }
+        }
+        rule.onNodeWithText("2").assertIsDisplayed()
+        rule.onNodeWithText("home.example.org").assertIsDisplayed()
+        rule.onNodeWithText("Data saver").assertIsDisplayed()
     }
 }

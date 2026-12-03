@@ -78,7 +78,7 @@ class PrivacyScreenTest {
     fun linkPreviewsIsOffByDefaultWithItsFooterAndCanBeTurnedOn() {
         launch()
         rule.onNodeWithText("Link previews").assertIsDisplayed().assertIsOff()
-        rule.onNodeWithText("To make a preview, your device contacts the website, which learns your IP address.").assertIsDisplayed()
+        rule.onNodeWithText("Websites you preview see your IP address.").assertIsDisplayed()
         assertEquals(false, settings.settings.value.linkPreviews)
         rule.onNodeWithText("Link previews").performClick()
         rule.waitForIdle()

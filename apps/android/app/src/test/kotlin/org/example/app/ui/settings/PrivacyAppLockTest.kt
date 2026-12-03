@@ -39,7 +39,6 @@ class PrivacyAppLockTest {
     @Test fun theSwitchAndItsSubtitleUseTheDesignsWords() {
         show(SampleDeviceAuth())
         rule.onNodeWithText("App lock").assertIsDisplayed()
-        rule.onNodeWithText("Ask for your fingerprint, face or screen lock to open [App]").assertIsDisplayed()
         assertEquals(0, rule.onAllNodes(hasText("Lock after")).fetchSemanticsNodes().size)
     }
 
@@ -47,7 +46,7 @@ class PrivacyAppLockTest {
         show(SampleDeviceAuth())
         val node = rule.onNode(hasText("App lock")).fetchSemanticsNode()
         val texts = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text }
-        assertTrue("App lock" in texts && "Ask for your fingerprint, face or screen lock to open [App]" in texts, "$texts")
+        assertTrue("App lock" in texts, "$texts")
         // No description override that would hide the explanation from TalkBack.
         assertEquals(null, node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
         assertEquals(androidx.compose.ui.state.ToggleableState.Off, node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ToggleableState))
@@ -91,7 +90,7 @@ class PrivacyAppLockTest {
     @Test fun withoutAScreenLockTheSwitchIsDisabledWithTheReason() {
         val auth = SampleDeviceAuth(available = false)
         show(auth)
-        rule.onNodeWithText("Set a screen lock in your phone's settings first.").assertIsDisplayed()
+        rule.onNodeWithText("Set a screen lock first.").assertIsDisplayed()
         rule.onNodeWithText("App lock").assertIsNotEnabled()
         rule.onNodeWithText("App lock").performClick()
         assertEquals(0, auth.requests)

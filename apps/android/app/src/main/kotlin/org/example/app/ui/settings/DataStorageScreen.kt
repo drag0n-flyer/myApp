@@ -23,19 +23,21 @@ fun DataStorageScreen(settings: SettingsStore, server: ServerPolicy, onBack: () 
 
     SettingsPage(stringResource(R.string.settings_data), onBack, modifier) {
         item { SectionHeader(stringResource(R.string.data_calls)) }
-        item {
-            ChoiceRow(stringResource(R.string.data_call_mode), modeChoices, current.call.callDataMode) { v ->
-                settings.update { it.copy(call = it.call.copy(callDataMode = v)) }
+        cardItem {
+            row {
+                ChoiceRow(stringResource(R.string.data_call_mode), modeChoices, current.call.callDataMode) { v ->
+                    settings.update { it.copy(call = it.call.copy(callDataMode = v)) }
+                }
             }
-        }
-        item {
-            ChoiceRow(stringResource(R.string.data_mobile_limit), limitChoices, current.call.mobileDataLimit) { v ->
-                settings.update { it.copy(call = it.call.copy(mobileDataLimit = v)) }
+            row {
+                ChoiceRow(stringResource(R.string.data_mobile_limit), limitChoices, current.call.mobileDataLimit) { v ->
+                    settings.update { it.copy(call = it.call.copy(mobileDataLimit = v)) }
+                }
             }
-        }
-        item {
-            SwitchRow(stringResource(R.string.data_video_off), current.call.videoOffOnMobile) { v ->
-                settings.update { it.copy(call = it.call.copy(videoOffOnMobile = v)) }
+            row {
+                SwitchRow(stringResource(R.string.data_video_off), current.call.videoOffOnMobile) { v ->
+                    settings.update { it.copy(call = it.call.copy(videoOffOnMobile = v)) }
+                }
             }
         }
         item {
@@ -47,19 +49,21 @@ fun DataStorageScreen(settings: SettingsStore, server: ServerPolicy, onBack: () 
             )
         }
         item { SectionHeader(stringResource(R.string.data_auto_download)) }
-        item {
-            ChoiceRow(stringResource(R.string.data_wifi), scopeChoices, current.autoDownload.onWiFi) { v ->
-                settings.update { it.copy(autoDownload = it.autoDownload.copy(onWiFi = v)) }
+        cardItem {
+            row {
+                ChoiceRow(stringResource(R.string.data_wifi), scopeChoices, current.autoDownload.onWiFi) { v ->
+                    settings.update { it.copy(autoDownload = it.autoDownload.copy(onWiFi = v)) }
+                }
             }
-        }
-        item {
-            ChoiceRow(stringResource(R.string.data_mobile), scopeChoices, current.autoDownload.onMobile) { v ->
-                settings.update { it.copy(autoDownload = it.autoDownload.copy(onMobile = v)) }
+            row {
+                ChoiceRow(stringResource(R.string.data_mobile), scopeChoices, current.autoDownload.onMobile) { v ->
+                    settings.update { it.copy(autoDownload = it.autoDownload.copy(onMobile = v)) }
+                }
             }
-        }
-        item {
-            SwitchRow(stringResource(R.string.data_voice_always), current.autoDownload.voiceAlways) { v ->
-                settings.update { it.copy(autoDownload = it.autoDownload.copy(voiceAlways = v)) }
+            row {
+                SwitchRow(stringResource(R.string.data_voice_always), current.autoDownload.voiceAlways) { v ->
+                    settings.update { it.copy(autoDownload = it.autoDownload.copy(voiceAlways = v)) }
+                }
             }
         }
     }

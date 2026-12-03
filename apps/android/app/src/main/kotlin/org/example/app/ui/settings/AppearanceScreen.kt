@@ -21,8 +21,10 @@ internal fun Appearance.titleRes(): Int = when (this) {
 fun AppearanceScreen(settings: SettingsStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val current by settings.appearance.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.settings_appearance), onBack, modifier) {
-        items(Appearance.entries.toList(), key = { it.name }) { choice ->
-            RadioRow(stringResource(choice.titleRes()), null, current == choice) { settings.setAppearance(choice) }
+        cardItem {
+            for (choice in Appearance.entries) row {
+                RadioRow(stringResource(choice.titleRes()), null, current == choice) { settings.setAppearance(choice) }
+            }
         }
     }
 }
