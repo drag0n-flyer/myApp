@@ -15,6 +15,8 @@ struct MacRootView: View {
     @State private var missedOnly = false
     @State private var showingNewChat = false
     @State private var showingNewCall = false
+    @State private var showingNewGroup = false
+    @State private var confirmDeleteChat = false
     @State private var linkFromNewChat: URL?
     @State private var showingAddContact = false
     @State private var linkFromAddContact: URL?
@@ -53,6 +55,10 @@ struct MacRootView: View {
             model.requestedSection = nil
         }
         .onChange(of: model.newChatRequests) { _, _ in showingNewChat = true }
+        .onChange(of: model.newGroupRequests) { _, _ in showingNewGroup = true }
+        .onChange(of: model.deleteChatRequests) { _, _ in
+            if selectedChatID != nil { confirmDeleteChat = true }
+        }
         .onChange(of: model.listSearchRequests) { _, _ in
             searchRequested = true
             section = .chats
@@ -94,6 +100,24 @@ struct MacRootView: View {
         }
         .animation(.default, value: model.incomingCaller)
         .sheet(isPresented: $showingNewCall) { NewCallView(model: model) }
+        .sheet(isPresented: $showingNewGroup) {
+            NewGroupView(model: model) { chatID in
+                showingNewGroup = false
+                section = .chats
+                open(.chat(id: model.openChat(with: chatID)))
+            }
+        }
+        .confirmationDialog("Delete this chat?", isPresented: $confirmDeleteChat, titleVisibility: .visible) {
+            Button("Delete chat", role: .destructive) {
+                if let id = selectedChatID {
+                    model.deleteChat(chatID: id)
+                    model.closeChatRequests += 1
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its messages and files are removed from this device.")
+        }
         .sheet(isPresented: $showingAddContact, onDismiss: {
             if let url = linkFromAddContact { linkFromAddContact = nil; model.handle(url: url) }
         }) {

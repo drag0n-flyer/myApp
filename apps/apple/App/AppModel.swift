@@ -165,6 +165,8 @@ final class AppModel {
     /// A Settings page to open at once (the chat list's "Chat folders" item); the Settings tab takes it and clears it.
     var settingsPageRequest: SettingsPage?
     var chatInfoRequests = 0
+    var newGroupRequests = 0
+    var deleteChatRequests = 0
     var closeChatRequests = 0
     private(set) var activeCall: CallState?
     var pendingInvite: InviteLink?

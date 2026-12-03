@@ -17,6 +17,12 @@ extension AppModel {
     /// Mute or Unmute for the menu. Says nothing about the chat while the app is locked.
     var muteCommandUnmutes: Bool { !lock.coversContent && (commandChat?.muted ?? false) }
 
+    /// A group the person is still in is left, not deleted (the same rule as the chat list); the menu hides Delete Chat then.
+    var deleteChatCommandApplies: Bool {
+        guard !lock.coversContent, let chat = commandChat else { return false }
+        return !(ChatID.isGroup(chat.id) && chat.myGroupState == .member)
+    }
+
     func perform(_ command: MainCommand) {
         guard isEnabled(command) else { return }
         switch command {
@@ -39,6 +45,13 @@ extension AppModel {
                 setArchived(chat.id, true)
                 if let next { openChatID = next } else { closeChatRequests += 1 }
             }
+        case .newGroup:
+            newGroupRequests += 1
+        case .markUnread:
+            if let chat = commandChat { markUnread(chatID: chat.id) }
+        case .deleteChat:
+            // The window asks first ("Delete this chat?"), like the chat list's Delete.
+            if deleteChatCommandApplies { deleteChatRequests += 1 }
         case .lockNow:
             lock.lockNow()
         case .showChats, .showCalls, .showContacts:

@@ -36,8 +36,15 @@ struct ComposerView: View {
     var sampleMode = false
     /// True while a call is on; a recording in progress stops and is kept as a preview.
     var callActive = false
+    /// Mac: files and pictures dropped on the conversation; taken and cleared here (see `receive`).
+    var incoming: Binding<[URL]>?
 
     @State private var session: VoiceSession?
+    #if os(macOS)
+    @State private var pasteWatcher = PasteWatcher()
+    @State private var pasted: [URL] = []
+    @FocusState private var fieldFocused: Bool
+    #endif
     /// The finger is down on the microphone (iPhone).
     #if os(iOS)
     @GestureState private var touching = false
@@ -230,6 +237,7 @@ struct ComposerView: View {
                     .accessibilityIdentifier("chat.composer.field")
                     .onSubmit(send)
                     #if os(macOS)
+                    .focused($fieldFocused)
                     // Return sends; Shift-Return adds a line.
                     .onKeyPress(keys: [.return], phases: .down) { press in
                         if press.modifiers.contains(.shift) { return .ignored }
@@ -306,6 +314,21 @@ struct ComposerView: View {
             if active { session?.interrupted() }
         }
         .onChange(of: session?.state) { old, new in voiceStateChanged(from: old, to: new) }
+        #if os(macOS)
+        .onAppear { pasteWatcher.start { pasted = $0 } }
+        .onDisappear { pasteWatcher.stop() }
+        .onChange(of: fieldFocused) { _, focused in pasteWatcher.composerFocused = focused }
+        .onChange(of: pasted) { _, urls in
+            guard !urls.isEmpty else { return }
+            pasted = []
+            receive(urls)
+        }
+        .onChange(of: incoming?.wrappedValue ?? []) { _, urls in
+            guard !urls.isEmpty else { return }
+            incoming?.wrappedValue = []
+            receive(urls)
+        }
+        #endif
         .sheet(isPresented: Binding(get: { !draftMedia.isEmpty }, set: { if !$0 { discardDraft() } })) {
             SendPreviewView(items: draftMedia, limitBytes: attachmentLimit, send: sendDraft, cancel: discardDraft)
         }
@@ -529,6 +552,39 @@ struct ComposerView: View {
         case .allowed: showCamera = true
         case .denied: cameraDenied = true
         }
+    }
+    #endif
+
+    #if os(macOS)
+    /// Files dropped on the conversation or pasted into the field: the same hand-off as Attach > Photo or File.
+    /// Photos and videos open the preview (a video over the limit is refused with the usual alert); other files are
+    /// sent as files. Only a live chat takes them.
+    private func receive(_ urls: [URL]) {
+        guard sendAttachment != nil, editing == nil else { return }
+        let urls = urls.filter { !$0.hasDirectoryPath }
+        var items: [DropImport.Item] = []
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            items.append(DropImport.Item(kind: DropImport.kind(forExtension: url.pathExtension), bytes: Self.fileSize(url)))
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        let plan = DropImport.plan(items, limitBytes: attachmentLimit)
+        if plan.videoTooBig { videoTooBig = true }
+        var drafts: [DraftMedia] = []
+        for index in plan.media {
+            let url = urls[index]
+            let scoped = url.startAccessingSecurityScopedResource()
+            if let copy = copyToTemp(url, name: url.lastPathComponent) {
+                drafts.append(draft(copy, items[index].kind == .video ? .video : .photo))
+            }
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        for index in plan.files { importFile(urls[index]) }
+        // Pictures that had no file (pasted, or dragged from a web page) were staged by the reader; the copies replace them.
+        for url in urls where MediaPathGuard.isInside(url, directory: MediaPreview.stagingFolder) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        showPreview(of: drafts)
     }
     #endif
 
