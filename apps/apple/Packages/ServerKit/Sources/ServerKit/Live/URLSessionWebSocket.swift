@@ -13,9 +13,12 @@ public struct URLSessionWebSocketTransport: WebSocketTransport {
         task.resume()
         // A pong only comes back once the handshake succeeded; a failed handshake throws here.
         do { try await channel.ping() } catch {
-            if (task.response as? HTTPURLResponse)?.statusCode == 401 {
+            let status = (task.response as? HTTPURLResponse)?.statusCode
+            if status == 401 {
                 throw ServerError(status: 401, code: "unauthorized")
             }
+            // The refusal's body cannot be read here: the code is unknown and the connection asks the server.
+            if status == 403 { throw ServerError(status: 403, code: "unknown") }
             throw error
         }
         return channel

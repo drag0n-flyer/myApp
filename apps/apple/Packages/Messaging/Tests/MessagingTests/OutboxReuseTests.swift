@@ -158,7 +158,7 @@ import MessagingTestKit
     @Test func droppedAndExpiredMessagesLeaveNoCiphertext() async throws {
         let rig = try await makeRig()
         try rig.outbox.enqueue(rig.p.envelope("will expire", id: "x1"), chatID: rig.p.chatID)
-        rig.p.probe.failNext(1)
+        rig.p.probe.failNext(2)
         try await flushAndWait(rig, rig.outbox, attempt: 0)
         #expect(try storedCiphertexts(rig).count == 1)
         rig.p.clock.advance(Outbox.maxAge + 1)

@@ -22,26 +22,70 @@ public actor ServerClient {
     private var signedOutReason: SignOutReason?
     /// A 4003 arrived while the confirming call was in flight: the sign-out wipes whatever the call says.
     private var revokedWhileConfirming = false
+    /// The server answered `account_suspended` and nothing has succeeded since. Transient, like being offline: nothing
+    /// is signed out or wiped, and signed-in requests are paced to one a minute (`suspendedPacing`).
+    private var suspended = false
+    private var lastSuspendedSend: Date?
+    /// The session generation the suspension was seen under: a new sign-in starts clean.
+    private var suspendedGeneration = 0
+    private var onSuspendedChange: (@Sendable (Bool) async -> Void)?
+    private let now: @Sendable () -> Date
+    /// While suspended, a signed-in request goes out at most this often (seconds).
+    static let suspendedPacing: TimeInterval = 60
 
-    public init(host: String, session: SessionStore, transport: HTTPTransport = URLSessionTransport()) {
+    public init(host: String, session: SessionStore, transport: HTTPTransport = URLSessionTransport(),
+                now: @escaping @Sendable () -> Date = { Date() }) {
         var c = URLComponents()
         c.scheme = "https"
         c.host = host
         self.baseURL = c.url ?? URL(string: "https://invalid.invalid")!
         self.session = session
         self.transport = transport
+        self.now = now
     }
 
     #if DEBUG
-    @_spi(Testing) public init(baseURL: URL, session: SessionStore, transport: HTTPTransport) {
+    @_spi(Testing) public init(baseURL: URL, session: SessionStore, transport: HTTPTransport,
+                               now: @escaping @Sendable () -> Date = { Date() }) {
         self.baseURL = baseURL
         self.session = session
         self.transport = transport
+        self.now = now
     }
     #endif
 
     public func setOnUnauthorized(_ f: @escaping @Sendable (SignOutReason) async -> Void) {
         onUnauthorized = f
+    }
+
+    /// Told on every change of the suspended state (true: the server says this account is suspended; false: a request
+    /// succeeded again).
+    public func setOnSuspendedChange(_ f: @escaping @Sendable (Bool) async -> Void) {
+        onSuspendedChange = f
+    }
+
+    public var isSuspended: Bool { suspended }
+
+    func markSuspended() async {
+        guard !suspended else { return }
+        suspended = true
+        suspendedGeneration = session.generation
+        lastSuspendedSend = now()   // the answer just seen counts as the last request
+        await onSuspendedChange?(true)
+    }
+
+    /// Any success clears the suspended state.
+    func clearSuspended() async {
+        guard suspended else { return }
+        suspended = false
+        lastSuspendedSend = nil
+        await onSuspendedChange?(false)
+    }
+
+    /// One signed-in request to find out whether the account is suspended (a refused socket upgrade does not say).
+    /// Paced like every signed-in request while suspended.
+    func probeSuspension() async {
+        _ = try? await requestRaw("GET", "/v1/me", headers: [:], auth: .session)
     }
 
     func request<Response: Decodable>(
@@ -112,6 +156,15 @@ public actor ServerClient {
             req.setValue("Bearer \(s.token)", forHTTPHeaderField: "Authorization")
         }
 
+        if suspended && suspendedGeneration != session.generation {
+            suspended = false   // another sign-in: the app already reset its own state
+            lastSuspendedSend = nil
+        }
+        if auth == .session && suspended {
+            // Paced, never rejected: too early is the same "not now" as the suspension itself.
+            if let last = lastSuspendedSend, now().timeIntervalSince(last) < Self.suspendedPacing { throw ServerError.suspended }
+            lastSuspendedSend = now()
+        }
         let sentAt = session.generation
         let data: Data
         let response: HTTPURLResponse
@@ -125,9 +178,19 @@ public actor ServerClient {
             throw ServerError.network
         }
 
-        if (200..<300).contains(response.statusCode) { return (data, response) }
+        if (200..<300).contains(response.statusCode) {
+            if auth == .session { await clearSuspended() }
+            return (data, response)
+        }
 
         let err = Self.mapError(data: data, response: response)
+        if response.statusCode == 403 && err.code == "account_suspended" {
+            // Signed in: transient (status 0 like "network"), so every retry path treats it as "not now".
+            // Signed out (sign-in): the code goes up as it is, for `AccountError.suspended`.
+            guard auth == .session else { throw err }
+            await markSuspended()
+            throw ServerError.suspended
+        }
         if response.statusCode == 401 && auth == .session {
             await handleUnauthorized(sentAt: sentAt, serverError: err.code == "unauthorized")
         }

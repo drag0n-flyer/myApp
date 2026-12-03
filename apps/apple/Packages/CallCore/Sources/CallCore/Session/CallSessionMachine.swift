@@ -577,7 +577,9 @@ public struct CallSessionMachine: Sendable {
         if everActive {
             summary = s.isVideoCall ? .video(duration: duration) : .audio(duration: duration)
         } else {
-            summary = outgoing ? .audio(duration: 0) : (s.isVideoCall ? .missedVideo : .missedAudio)
+            summary = s.isVideoCall
+                ? (outgoing ? .video(duration: 0) : .missedVideo)
+                : (outgoing ? .audio(duration: 0) : .missedAudio)
         }
         pendingLocalCandidates = []
         earlyRemoteCandidates = [:]

@@ -475,6 +475,7 @@ public final class LiveAccountService: AccountService {
         case "forbidden", "not_found": return link ? .linkExpired : .server
         case "rate_limited": return .tooManyAttempts(retryAfterSeconds: e.retryAfter)
         case "network": return .network
+        case "account_suspended", "suspended": return .suspended
         case "cancelled": return .cancelled
         default: return .server
         }

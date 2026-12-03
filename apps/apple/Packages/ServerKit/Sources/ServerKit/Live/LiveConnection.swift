@@ -23,6 +23,9 @@ public actor LiveConnection {
     private var sending: Set<String> = []
     private var early: [String: Result<Data?, Error>] = [:]
 
+    /// While the account is suspended the socket is tried again this often (seconds).
+    static let suspendedRetry = 60.0
+
     private enum Outcome: Sendable { case closed(Int?), pingTimeout }
 
     public init(
@@ -108,6 +111,7 @@ public actor LiveConnection {
             guard isCurrent(id) else { return }
             setState(.connecting)
             var code: Int?
+            var suspendedUpgrade = false
             let generation = endpoint.generation
             do {
                 let ch = try await transport.connect(url: endpoint.url, headers: endpoint.headers)
@@ -133,6 +137,24 @@ public actor LiveConnection {
                     let reason = await client.handleUpgradeUnauthorized(generation: generation)
                     return finish(id, reason == .revoked ? .revoked : .idle)
                 }
+                if let e = error as? ServerError, e.status == 403 {
+                    // The upgrade's body may be unreadable (URLSession): without the code, one signed-in call decides.
+                    if e.code == "account_suspended" {
+                        await client.markSuspended()
+                    } else {
+                        await client.probeSuspension()
+                    }
+                    if await client.isSuspended { suspendedUpgrade = true }
+                }
+            }
+            if suspendedUpgrade || code == 4004 {
+                // Suspended is "not now": keep everything, try again in a minute, normal reconnect once it works.
+                await client.markSuspended()
+                guard isCurrent(id) else { return }
+                stable = false
+                setState(.suspended)
+                do { try await clock.sleep(for: .seconds(Self.suspendedRetry)) } catch { return }
+                continue
             }
             switch code {
             case 4001:
@@ -150,7 +172,12 @@ public actor LiveConnection {
         }
     }
 
-    private func markStable(_ id: Int) { if id == runID { stable = true } }
+    /// Thirty seconds on an open socket: the server is not closing it with 4004, so a suspension is over.
+    private func markStable(_ id: Int) async {
+        guard id == runID else { return }
+        stable = true
+        await client.clearSuspended()
+    }
 
     private func runChannel(_ ch: any WebSocketChannel) async -> Outcome {
         let clock = self.clock

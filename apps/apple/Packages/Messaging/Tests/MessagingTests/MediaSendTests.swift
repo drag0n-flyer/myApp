@@ -22,6 +22,7 @@ private final class UploadGate: HTTPTransport, @unchecked Sendable {
     private var sizeRefused = false
     private var reportFraction: Double?
     private var _uploads = 0
+    private var suspended = false
     init(_ inner: HTTPTransport) { self.inner = inner }
 
     var uploads: Int { lock.withLock { _uploads } }
@@ -36,6 +37,8 @@ private final class UploadGate: HTTPTransport, @unchecked Sendable {
         }
         waiting.forEach { $0.resume() }
     }
+    /// While on, every request answers 403 `account_suspended`.
+    func suspend(_ on: Bool) { lock.withLock { suspended = on } }
     func failNext(_ count: Int = 1) { lock.withLock { failures = count } }
     /// Answers uploads with 413 too_large.
     func refuseForSize() { lock.withLock { sizeRefused = true } }
@@ -56,6 +59,10 @@ private final class UploadGate: HTTPTransport, @unchecked Sendable {
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if lock.withLock({ suspended }) {
+            let response = HTTPURLResponse(url: request.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"error":{"code":"account_suspended","message":"x"}}"#.utf8), response)
+        }
         if request.httpMethod == "POST", request.url?.path.hasSuffix("/messages") == true {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let resumeNow = lock.withLock { () -> Bool in
@@ -96,7 +103,7 @@ private final class Clock: @unchecked Sendable {
     private let lock = NSLock()
     private var current = testEpochDate
     func now() -> Date { lock.withLock { current } }
-    func advance() { lock.withLock { current = current.addingTimeInterval(1) } }
+    func advance(_ seconds: TimeInterval = 1) { lock.withLock { current = current.addingTimeInterval(seconds) } }
 }
 
 @MainActor
@@ -127,6 +134,7 @@ private struct Side {
 private struct Rig {
     let server: FakeServer
     let gate: UploadGate
+    let clock: Clock
     var ana: Side
     let bob: Side
 
@@ -145,13 +153,13 @@ private struct Rig {
             session: SessionStore(storage: MemorySessionStorage(
                 Session(host: FakeServer.host, accountID: anaDevice.accountID, deviceID: anaDevice.deviceID,
                         token: "test.\(anaDevice.accountID).\(anaDevice.deviceID)"))),
-            transport: gate)
+            transport: gate, now: clock.now)
         anaDevice = TestDevice(accountID: anaDevice.accountID, deviceID: anaDevice.deviceID, deps: deps,
                                notifier: anaDevice.notifier, directory: anaDevice.directory)
         let ana = Side(anaDevice, withAttachments: true)
         _ = await ana.store.addContact(username: "bob")
         _ = ana.store.ensureChat(with: "acc-bob")
-        return Rig(server: server, gate: gate, ana: ana, bob: Side(bobDevice, withAttachments: false))
+        return Rig(server: server, gate: gate, clock: clock, ana: ana, bob: Side(bobDevice, withAttachments: false))
     }
 
     func file(named name: String = "report.pdf", size: Int = 100_000) throws -> URL {
@@ -248,6 +256,24 @@ private struct Rig {
         #expect(rig.bob.store.chat(id: "acc-ana")?.messages.count == 1, "the peer got it once")
         #expect(!(try #require(try rig.bob.repo.attachment(messageID: peer.id)).id.isEmpty))
         #expect(rig.files(in: rig.ana.pending).isEmpty)
+    }
+
+    @Test func anUploadWhileSuspendedStaysSendingAndGoesOutAfterTheLift() async throws {
+        let rig = try await Rig.make()
+        rig.gate.suspend(true)
+        try await rig.send()
+        let id = try #require(rig.last?.id)
+        await rig.ana.store.settle()
+        #expect(rig.last?.status == .sending)
+        #expect(rig.files(in: rig.ana.pending.appendingPathComponent(id)).contains("meta.json"))
+        // The lift: the app asks the store to start those uploads again.
+        rig.gate.suspend(false)
+        rig.clock.advance(61)
+        await rig.ana.store.resumeSuspendedUploads()
+        await rig.ana.store.settle()
+        #expect(rig.last?.status == .sent)
+        let peer = try #require(await rig.bobReceives())
+        #expect(peer.content == .file(name: "report.pdf", bytes: 100_000))
     }
 
     @Test func twoRetriesUploadOnce() async throws {

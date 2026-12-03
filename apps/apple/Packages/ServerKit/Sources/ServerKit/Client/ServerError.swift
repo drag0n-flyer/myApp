@@ -14,6 +14,9 @@ public struct ServerError: Error, Equatable, Sendable {
     }
 
     static let network = ServerError(status: 0, code: "network")
+    /// The account is suspended on this server. Status 0 on purpose: every caller that retries a "network" failure
+    /// retries this one, and none that treats a 4xx as a final rejection sees it as one.
+    public static let suspended = ServerError(status: 0, code: "suspended")
     static let cancelled = ServerError(status: 0, code: "cancelled")
     static func decoding() -> ServerError { ServerError(status: 0, code: "decoding") }
 }

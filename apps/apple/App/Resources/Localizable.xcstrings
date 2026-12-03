@@ -5053,6 +5053,39 @@
           }
         }
       }
+    },
+    "This account is suspended on this server. Contact the person who runs it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account is suspended on this server. Contact the person who runs it."
+          }
+        }
+      }
+    },
+    "Account suspended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account suspended"
+          }
+        }
+      }
+    },
+    "Calls aren't available on this server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls aren't available on this server."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -16,4 +16,6 @@ public enum ConnectionState: Equatable, Sendable {
     case idle, connecting, connected
     case waiting(seconds: Double)
     case replaced, revoked
+    /// Close code 4004, or an upgrade refused with `account_suspended`: reconnects after a minute, keeps all data.
+    case suspended
 }

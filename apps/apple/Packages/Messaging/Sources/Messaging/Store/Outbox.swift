@@ -12,6 +12,8 @@ import os
 public enum OutboxError: Error, Equatable, Sendable {
     /// A network or server problem; trying again later may work.
     case retryable
+    /// The server says the account is suspended. Like `retryable`, but waiting costs no attempt and never fails the message.
+    case suspended
     /// `inner_mode` is not known yet and the server is server-readable (Design 18).
     case waitingForMode
     /// The conversation's pinned mode and the server's mode disagree so that sending must stop.
@@ -44,6 +46,8 @@ public actor Outbox: ControlSender {
     /// reads it too, so one switch governs sending and showing.
     public nonisolated let readReceiptsEnabled: @Sendable () -> Bool
     private var flushing = false
+    /// True for the error of a suspended account (`ServerError.suspended`).
+    static func isSuspended(_ error: Error) -> Bool { (error as? ServerError)?.code == ServerError.suspended.code }
 
     /// - Parameter readReceiptsEnabled: the Read receipts switch. Required (no default), so that wiring
     ///   cannot forget it. A read receipt found in the queue while it is off is dropped, not held.
@@ -163,21 +167,26 @@ public actor Outbox: ControlSender {
         // A control message has no message row; its envelope time is when it was queued.
         let queuedAt = try deps.repo.message(id: item.messageID)?.receivedAt
             ?? Date(timeIntervalSince1970: Double(envelope.at) / 1000)
-        if deps.now().timeIntervalSince(queuedAt) > Self.maxAge {
-            try deps.repo.completeSend(id: item.messageID, status: "failed")
-            return true
-        }
         switch await attempt(envelope, chatID: item.chatID, item: item) {
         case .sent:
             try deps.repo.completeSend(id: item.messageID, status: "sent")
             return true
+        case .suspended:
+            // Not now: the row stays as it is (no attempt used, nothing failed) and goes out once the account works.
+            return false
         case .failed:
             try deps.repo.completeSend(id: item.messageID, status: "failed")
             return true
         case .waiting:
+            // Waiting for the mode is not a suspension: the age limit still ends it (after the check ran).
+            if deps.now().timeIntervalSince(queuedAt) > Self.maxAge {
+                try deps.repo.completeSend(id: item.messageID, status: "failed")
+                return true
+            }
             return false
         case .retry:
-            if item.attempts + 1 >= Self.maxAttempts {
+            // The age limit counts only after an attempt, so a suspended answer (or a success) is seen first.
+            if item.attempts + 1 >= Self.maxAttempts || deps.now().timeIntervalSince(queuedAt) > Self.maxAge {
                 try deps.repo.completeSend(id: item.messageID, status: "failed")
                 return true
             }
@@ -203,13 +212,15 @@ public actor Outbox: ControlSender {
         let envelope = ContentEnvelope(
             id: UUID().uuidString.lowercased(), at: Int64((deps.now().timeIntervalSince1970 * 1000).rounded()), body: body)
         let conversation: ConversationRecord
-        do { conversation = try await conversations.preferredConversation(with: chatID) } catch { throw OutboxError.retryable }
+        do { conversation = try await conversations.preferredConversation(with: chatID) } catch {
+            throw Self.isSuspended(error) ? OutboxError.suspended : OutboxError.retryable
+        }
         try await send(envelope, in: conversation)
     }
 
     // MARK: - Sending
 
-    private enum Outcome { case sent, failed, waiting, retry }
+    private enum Outcome { case sent, failed, waiting, retry, suspended }
 
     private func attempt(_ envelope: ContentEnvelope, chatID: String, item: OutboxRecord) async -> Outcome {
         do {
@@ -234,11 +245,12 @@ public actor Outbox: ControlSender {
         } catch let error as OutboxError {
             switch error {
             case .retryable: return .retry
+            case .suspended: return .suspended
             case .waitingForMode: return .waiting
             case .modeMismatch, .rejected, .escrowFailed, .readOnlyGroup: return .failed
             }
         } catch {
-            return .retry
+            return Self.isSuspended(error) ? .suspended : .retry
         }
     }
 
@@ -337,7 +349,7 @@ public actor Outbox: ControlSender {
             if escrowWanted {
                 let key: Data
                 do { key = try await keys.key() } catch is EscrowKeyError { throw OutboxError.escrowFailed } catch {
-                    throw OutboxError.retryable
+                    throw Self.isSuspended(error) ? OutboxError.suspended : OutboxError.retryable
                 }
                 do {
                     escrowCopy = try deps.escrow.seal(
@@ -362,7 +374,7 @@ public actor Outbox: ControlSender {
                     do {
                         try await conversations.handleStaleEpoch(conversation)
                         conversation = try deps.repo.conversation(serverID: conversation.serverID) ?? conversation
-                    } catch { throw OutboxError.retryable }
+                    } catch { throw Self.isSuspended(error) ? OutboxError.suspended : OutboxError.retryable }
                 case "stale_epoch":
                     throw OutboxError.retryable
                 case "escrow_required", "escrow_forbidden":
@@ -376,7 +388,9 @@ public actor Outbox: ControlSender {
                         let fresh = try await deps.server.conversation(id: conversation.serverID)
                         try deps.repo.setServerMode(serverID: conversation.serverID, fresh.mode)
                         conversation = try deps.repo.conversation(serverID: conversation.serverID) ?? conversation
-                    } catch { throw OutboxError.retryable }
+                    } catch { throw Self.isSuspended(error) ? OutboxError.suspended : OutboxError.retryable }
+                case ServerError.suspended.code:
+                    throw OutboxError.suspended
                 default:
                     let transient = error.status == 0 || error.status >= 500 || error.status == 429 || error.status == 401
                     throw transient ? OutboxError.retryable : OutboxError.rejected(error.code)

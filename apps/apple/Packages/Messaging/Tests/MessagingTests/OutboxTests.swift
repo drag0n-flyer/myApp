@@ -26,6 +26,7 @@ final class ProbeTransport: HTTPTransport, @unchecked Sendable {
     private var failures = 0
     private var _lieMode: String?
     private var _rejectAllWith: String?
+    private var _suspended = false
 
     init(_ inner: HTTPTransport) { self.inner = inner }
 
@@ -34,9 +35,15 @@ final class ProbeTransport: HTTPTransport, @unchecked Sendable {
     /// `GET /v1/conversations/{id}` reports `mode`, and every message POST answers 409 with `code`.
     func lie(mode: String, rejectingWith code: String) { lock.withLock { _lieMode = mode; _rejectAllWith = code } }
 
+    /// While on, every request answers 403 `account_suspended` (the server's answer for a suspended account).
+    func suspend(_ on: Bool) { lock.withLock { _suspended = on } }
+
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
         let method = request.httpMethod ?? "GET"
+        if lock.withLock({ _suspended }) {
+            return Self.reply(403, #"{"error":{"code":"account_suspended","message":"x"}}"#, for: request)
+        }
         let isPost = method == "POST" && path.hasSuffix("/messages")
         if isPost {
             let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
@@ -139,7 +146,7 @@ func makePair(serverMode: String, inner: String?, clock: TestClock = TestClock()
         session: SessionStore(storage: MemorySessionStorage(
             Session(host: FakeServer.host, accountID: ana0.accountID, deviceID: ana0.deviceID,
                     token: "test.\(ana0.accountID).\(ana0.deviceID)"))),
-        transport: probe)
+        transport: probe, now: clockNow)
     deps.escrow = sealer
     if let database {
         try migrate(database)
@@ -205,6 +212,81 @@ func makePair(serverMode: String, inner: String?, clock: TestClock = TestClock()
         #expect(p.messagePosts().count == 3)
         #expect(try p.repo.message(id: env.id)?.status == "sent")
         #expect(try p.outboxRow(env.id) == nil)
+    }
+
+    @Test func suspendedAccountKeepsTheMessageQueuedWithoutUsingAttempts() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("wait for me")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.probe.suspend(true)
+        for _ in 0..<(Outbox.maxAttempts + 3) {
+            try await p.outbox.flush()
+            p.clock.advance(61)
+        }
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        #expect(try p.outboxRow(env.id)?.attempts == 0)
+        // Lifted: it goes out by itself, the same message.
+        p.probe.suspend(false)
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sent")
+        #expect(try await p.bobTexts() == ["wait for me"])
+    }
+
+    @Test func suspensionLongerThanADayDoesNotFailTheMessage() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("still here")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.probe.suspend(true)
+        try await p.outbox.flush()
+        p.clock.advance(25 * 3600)
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        p.probe.suspend(false)
+        p.clock.advance(61)
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sent")
+    }
+
+    @Test func aRowOlderThanADayIsNotFailedBeforeAnAttemptWhenSuspended() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("overnight")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.clock.advance(25 * 3600)   // the app was killed overnight: nothing remembers a suspension
+        p.probe.suspend(true)
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        #expect(try p.outboxRow(env.id)?.attempts == 0)
+        p.probe.suspend(false)
+        p.clock.advance(61)
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sent")
+    }
+
+    @Test func aRowOlderThanADayFailsAfterAnAttemptThatFailedOnTheNetwork() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("too old")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.clock.advance(25 * 3600)
+        p.probe.failNext(1)
+        try await p.outbox.flush()
+        #expect(p.messagePosts().count == 1)   // an attempt went out first
+        #expect(try p.repo.message(id: env.id)?.status == "failed")
+    }
+
+    @Test func suspendedControlMessageStaysQueuedWithoutAttempts() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("hi")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        try await p.outbox.flush()
+        p.probe.suspend(true)
+        try p.outbox.enqueueControl(.react(target: env.id, emoji: "+"), chatID: p.chatID)
+        for _ in 0..<(Outbox.maxAttempts + 2) {
+            try await p.outbox.flush()
+            p.clock.advance(61)
+        }
+        let heads = try p.repo.dueOutboxHeads(at: p.clock.now.addingTimeInterval(10_000))
+        #expect(heads.count == 1)
+        #expect(heads.first?.attempts == 0)
     }
 
     @Test func sameClientMsgIDOnRetry() async throws {
@@ -404,13 +486,13 @@ func makePair(serverMode: String, inner: String?, clock: TestClock = TestClock()
         let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
         let head = p.envelope("stale"), next = p.envelope("fresh")
         try await p.outbox.enqueue(head, chatID: p.chatID)
-        p.probe.failNext(1)
+        p.probe.failNext(2)
         try await p.outbox.flush()
         p.clock.advance(24 * 3600 + 1)
         try await p.outbox.enqueue(next, chatID: p.chatID)
         try await p.outbox.flush()
-        #expect(try p.repo.message(id: head.id)?.status == "failed")
-        #expect(p.messagePosts().count == 2)               // the old head was not tried again
+        #expect(try p.repo.message(id: head.id)?.status == "failed")   // its attempt failed, and it is past the limit
+        #expect(p.messagePosts().count == 3)               // the old head was tried once more first, then "fresh" went
         #expect(try p.repo.message(id: next.id)?.status == "sent")
     }
 
@@ -418,10 +500,11 @@ func makePair(serverMode: String, inner: String?, clock: TestClock = TestClock()
         let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
         try p.outbox.enqueueControl(.delete(target: "m-1"), chatID: p.chatID)
         let before = p.messagePosts().count
+        p.probe.failNext(1)
         p.clock.advance(24 * 3600 + 0.001)
         try await p.outbox.flush()
-        #expect(p.messagePosts().count == before, "an expired control message is not sent")
-        #expect(try p.repo.dueOutboxHeads(at: .distantFuture).isEmpty, "and leaves the queue")
+        #expect(p.messagePosts().count == before + 1, "an attempt goes out first")
+        #expect(try p.repo.dueOutboxHeads(at: .distantFuture).isEmpty, "and an expired control message that failed leaves the queue")
     }
 
     @Test func controlMessageWithin24HoursIsSent() async throws {
@@ -438,7 +521,7 @@ func makePair(serverMode: String, inner: String?, clock: TestClock = TestClock()
         let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
         let a = p.envelope("a"), b = p.envelope("b")
         try await p.outbox.enqueue(a, chatID: p.chatID)
-        p.probe.failNext(1)
+        p.probe.failNext(2)
         try await p.outbox.flush()
         p.clock.advance(24 * 3600 + 1)
         try await p.outbox.enqueue(b, chatID: p.chatID)
