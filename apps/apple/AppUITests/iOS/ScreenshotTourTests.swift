@@ -69,6 +69,5 @@ final class ScreenshotTourTests: XCTestCase {
         // The welcome screen (no skipOnboarding).
         app = XCUIApplication.launched(skipOnboarding: false)
         if app.element("welcome.haveaccount").waitForExistence(timeout: 10) { shot("welcome") }
-        XCTFail("TEMPORARY: fail on purpose so CI keeps the xcresult with the tour pictures")
     }
 }
