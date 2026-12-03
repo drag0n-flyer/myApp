@@ -165,6 +165,11 @@ final class AppModel {
     /// A Settings page to open at once (the chat list's "Chat folders" item); the Settings tab takes it and clears it.
     var settingsPageRequest: SettingsPage?
     var chatInfoRequests = 0
+    var newGroupRequests = 0
+    /// Delete Chat and Mark as Unread name the chat they checked; only the key window showing that chat acts.
+    var deleteChatRequest: ChatCommandRequest?
+    var markUnreadRequest: ChatCommandRequest?
+    var chatCommandSerial = 0
     var closeChatRequests = 0
     private(set) var activeCall: CallState?
     var pendingInvite: InviteLink?
@@ -562,11 +567,13 @@ final class AppModel {
         if let list = try? await account.devices() { linkedDevices = list }
     }
 
-    func removeDevice(id: String) async {
-        try? await account.removeDevice(id: id)
+    func removeDevice(id: String) async -> AccountError? {
+        var failure: AccountError?
+        do throws(AccountError) { try await account.removeDevice(id: id) } catch { failure = error }
         await refreshDevices()
         // The server tells the other devices; this one runs reconcile itself (the scheduler skips this device's id).
         if !linkedDevices.contains(where: { $0.id == id }) { await messaging?.reconciler.deviceRevoked(id) }
+        return failure
     }
 
     /// Deletes the account on the server, then returns to the welcome screen.

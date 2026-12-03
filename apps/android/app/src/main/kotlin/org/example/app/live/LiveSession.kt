@@ -177,7 +177,7 @@ class LiveSession(
     ).also { it.attach() }
 
     /** Start-up: KeyPackages topped up (others can add this device), leftovers swept, the inbox read, cut-short creates finished. */
-    suspend fun start() {
+    suspend fun start(startup: Boolean = true) {
         try {
             deviceSync.replenishKeyPackages()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -185,7 +185,8 @@ class LiveSession(
         } catch (e: Exception) {
             Log.w(TAG, "key packages not topped up: ${e.javaClass.simpleName}")
         }
-        chatStore.sweepStartup()
+        // Only at a real start: it deletes partial downloads, so it must not run again while downloads are going.
+        if (startup) chatStore.sweepStartup()
         chatStore.syncInbox()
         chatStore.resumePendingCreates()
         chatStore.syncGroups()

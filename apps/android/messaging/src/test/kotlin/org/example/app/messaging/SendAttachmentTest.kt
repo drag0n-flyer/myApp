@@ -29,6 +29,7 @@ import org.example.app.core.chats.SendPlan
 import kotlinx.coroutines.runBlocking
 import org.example.app.contracts.AttachmentRef
 import org.example.app.contracts.DeliveryApi
+import org.example.app.contracts.ServerException
 import org.example.app.core.chats.DeliveryStatus
 import org.example.app.core.chats.MessageContent
 import org.example.app.core.settings.MediaKind
@@ -54,18 +55,28 @@ private class UploadApi(private val inner: DeliveryApi) : DeliveryApi by inner {
         return inner.postMessage(id, epoch, ciphertext, escrow, clientMsgId)
     }
     @Volatile var failUploads = false
+    /** The account is suspended: uploads get the "not now" failure. */
+    @Volatile var suspended = false
     /** When set, the server answers uploads with this id. */
     @Volatile var answerId: String? = null
     @Volatile var gate: CompletableDeferred<Unit>? = null
     override suspend fun uploadAttachment(bytes: InputStream, length: Long): AttachmentRef {
         attempts.incrementAndGet()
-        bytes.readBytes()
+        val data = bytes.readBytes()
         gate?.await()
+        if (suspended) throw ServerException(0, "network", null, null, suspended = true)
         if (failUploads) throw IOException("offline")
-        return AttachmentRef(answerId ?: "up${uploads.incrementAndGet()}", Instant.EPOCH)
+        val ref = AttachmentRef(answerId ?: "up${uploads.incrementAndGet()}", Instant.EPOCH)
+        stored[ref.id] = data
+        return ref
     }
+    /** Uploaded ciphertext by id, served only when [serve] is set. */
+    val stored = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    @Volatile var serve = false
     override suspend fun downloadAttachment(id: String, fromByte: Long): InputStream {
         downloads.incrementAndGet()
+        if (suspended) throw ServerException(0, "network", null, null, suspended = true)
+        if (serve) return java.io.ByteArrayInputStream(stored.getValue(id).copyOfRange(fromByte.toInt(), stored.getValue(id).size))
         throw IllegalStateException("no download expected")
     }
 }
@@ -115,10 +126,10 @@ class SendAttachmentTest {
     }
 
     /** One app session over the fixture's database; a second one models the app started again (with the start-up sweep). */
-    private fun session(f: Fixture, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session =
-        sessionOver(f, f.d.repo, stage)
+    private fun session(f: Fixture, retryMs: Long = 100L, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session =
+        sessionOver(f, f.d.repo, retryMs, stage)
 
-    private fun sessionOver(f: Fixture, repo: org.example.app.messaging.ports.Repository, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
+    private fun sessionOver(f: Fixture, repo: org.example.app.messaging.ports.Repository, retryMs: Long = 100L, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
         val d = f.d
         val api = UploadApi(d.api)
         val scope = CoroutineScope(Dispatchers.Default + Job())
@@ -132,7 +143,7 @@ class SendAttachmentTest {
                 override suspend fun unblock(accountId: String) = Unit
                 override suspend fun report(accountId: String, conversationId: String?, messages: List<ReportedLine>) = Unit
             },
-            scope = scope, mediaPreparer = f.preparer, stageSource = stage,
+            scope = scope, mediaPreparer = f.preparer, stageSource = stage, suspendedRetryMs = retryMs,
             // What `MediaCache.sweep` does at app start: the outgoing (temp) folder is emptied.
             mediaSweep = { f.dirs.tempDir.listFiles()?.forEach { it.deleteRecursively() } },
         )
@@ -355,6 +366,56 @@ class SendAttachmentTest {
         assertFalse(pendingDir(f, id).exists(), "the kept copy goes after the send")
         assertEquals(1, f.d.repo.messages("acc-ana", null, 50).count { it.senderAccount == f.d.me.accountId })
         assertEquals("up1", assertIs<ContentEnvelope.File>(peerGot(f, id)).a.id)
+    }
+
+    @Test
+    fun anUploadWhileSuspendedStaysSendingAndSendsByItselfAfterTheLift() = runBlocking<Unit> {
+        val f = fixture()
+        val s = session(f)
+        s.api.suspended = true
+        s.store.sendAttachment(staged(f).path, MediaKind.File, "acc-ana")
+        waitUntil("two asks while suspended") { s.api.attempts.get() >= 2 }
+        val id = sentId(f)
+        assertEquals("sending", statusOf(f, id), "not failed")
+        assertTrue(pendingKey(f, id) && pendingDir(f, id).listFiles()!!.isNotEmpty(), "the file is kept")
+        s.api.suspended = false
+        waitUntil("the upload to finish") { f.d.repo.attachmentForMessage(id) != null }
+        s.store.settle()
+        assertEquals("up1", assertIs<ContentEnvelope.File>(peerGot(f, id)).a.id)
+        assertFalse(statusOf(f, id) == "failed")
+    }
+
+    @Test
+    fun signOutWhileAnUploadWaitsOutASuspensionDoesNotWaitForTheRetryInterval() = runBlocking<Unit> {
+        val f = fixture()
+        val s = session(f, retryMs = 60_000L)
+        s.api.suspended = true
+        s.store.sendAttachment(staged(f).path, MediaKind.File, "acc-ana")
+        waitUntil("the first ask while suspended") { s.api.attempts.get() >= 1 }
+        val started = System.currentTimeMillis()
+        kotlinx.coroutines.withTimeout(5_000) { s.store.shutdown() }
+        assertTrue(System.currentTimeMillis() - started < 5_000, "the wait stops at once on close")
+    }
+
+    @Test
+    fun aDownloadThatMeetsASuspendedAccountIsNotFailedAndStartsAgainAfterTheLift() = runBlocking<Unit> {
+        val f = fixture()
+        val s = session(f)
+        s.store.sendAttachment(staged(f).path, MediaKind.File, "acc-ana")
+        s.store.settle()
+        val id = sentId(f)
+        val record = f.d.repo.attachmentForMessage(id)!!
+        record.localPath?.let { File(it).delete() }
+        f.d.repo.setAttachmentState(record.id, AttachmentState.REMOTE, 0, null)
+        s.api.serve = true
+        s.api.suspended = true
+        s.store.download(id, "acc-ana")
+        s.store.settle()
+        assertEquals(AttachmentState.REMOTE, f.d.repo.attachmentForMessage(id)!!.state, "not failed: not yet attempted")
+        s.api.suspended = false
+        s.store.resumePendingCreates()
+        s.store.settle()
+        assertEquals(AttachmentState.LOCAL, f.d.repo.attachmentForMessage(id)!!.state, "started again by itself")
     }
 
     @Test

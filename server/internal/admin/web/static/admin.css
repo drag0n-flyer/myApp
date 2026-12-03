@@ -12,7 +12,7 @@
   --muted: #5f6b66;
   --divider: #e6eaed;
   --border: #cdd5d1;
-  --danger: #d93025;
+  --danger: #c5221f;
   --on-danger: #ffffff;
   --danger-container: #fce8e6;
   --warn: #8a5a00;
@@ -254,7 +254,8 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .notice .icon-button { min-height: 28px; min-width: 28px; margin: -2px -4px 0 0; }
 .banner { padding: 0.75rem 1rem; margin: 0 0 1rem; border-radius: var(--radius-sm); border: 2px solid var(--danger); background: var(--danger-container); }
 
-.toasts { position: fixed; z-index: 60; inset-block-end: 1.25rem; inset-inline-start: 50%; transform: translateX(-50%); display: grid; gap: 0.5rem; width: min(26rem, calc(100% - 2rem)); pointer-events: none; }
+.toasts { position: fixed; z-index: 60; inset: auto auto 1.25rem 50%; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; height: auto; transform: translateX(-50%); display: grid; gap: 0.5rem; width: min(26rem, calc(100% - 2rem)); pointer-events: none; }
+.toasts:not(:has(.toast)) { display: none; }
 .toast { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--text); color: var(--bg); border-radius: var(--radius-sm); box-shadow: var(--shadow); animation: rise 0.2s ease-out; }
 .toast .icon { color: var(--accent); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
@@ -367,3 +368,30 @@ dl.facts code { overflow-wrap: anywhere; }
 @media (max-width: 480px) { dl.facts { grid-template-columns: minmax(0, 1fr); } dl.facts dt { border-bottom: 0; padding-bottom: 0; } }
 .cards { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
 @media (max-width: 480px) { .cards { gap: 0.75rem; } .card { padding: 0.75rem 1rem; } }
+
+/* ---- Polish from the walk-through ---- */
+[tabindex="-1"]:focus { outline: none; }
+dialog .key { margin-bottom: 1rem; }
+dialog .key code { font-size: 0.95em; letter-spacing: 0.04em; user-select: all; }
+.copy-row input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.875rem; }
+
+/* Under 640px a table row becomes a small card: label and value side by side, no sideways scrolling. */
+@media (max-width: 640px) {
+  .table-wrap { overflow: visible; max-height: none; background: transparent; border: 0; box-shadow: none; }
+  .panel .table-wrap { background: transparent; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; min-width: 0; width: 100%; }
+  .table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table-wrap tr { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 0.75rem; padding: 0.25rem 0; }
+  .panel.flush .table-wrap { padding: 0 0.75rem; border-top: 1px solid var(--divider); padding-top: 0.75rem; }
+  .panel.flush .table-wrap tr { box-shadow: none; }
+  .table-wrap td { display: grid; grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr); gap: 0.75rem; align-items: center; padding: 0.5rem 1rem; border: 0; }
+  .table-wrap td::before { content: attr(data-label); color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+  .table-wrap tbody tr:hover td { background: transparent; }
+  .table-wrap td .actions-cell { justify-content: flex-start; }
+  .table-wrap td > .badge { justify-self: start; }
+  .table-wrap td, .table-wrap td code, .table-wrap td:first-child code { white-space: normal; overflow-wrap: anywhere; }
+}
+.login-card button.secondary { width: 100%; margin-top: 0.5rem; }
+
+/* Dates stay on one line while the table has room. */
+@media (min-width: 1240px) { .table-wrap td[data-label="Created"], .table-wrap td[data-label="Added"], .table-wrap td[data-label="Time"], .table-wrap td[data-label="Expires"], .table-wrap td[data-label="Last seen"], .table-wrap td[data-label="Last signed in"] { white-space: nowrap; } }

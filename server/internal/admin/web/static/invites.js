@@ -1,4 +1,4 @@
-import { api, el, clear, ready, fail, notice, showError, formatTime, formatNumber, table, confirmDialog, announce, emptyState, loading, badge, withBusy, formError, setActions, toast } from "./common.js";
+import { api, el, clear, ready, fail, notice, showError, formatTime, formatNumber, table, confirmDialog, announce, emptyState, loading, badge, withBusy, formError, setActions, toast, focusOn } from "./common.js";
 
 const list = document.getElementById("invite-list");
 const more = document.getElementById("more");
@@ -29,6 +29,7 @@ async function revoke(inv, button) {
       await api("POST", "/admin/api/invites/" + encodeURIComponent(inv.id) + "/revoke");
       notice("Invite revoked.");
       await reload();
+      focusOn(list.querySelector(".table-wrap") || list);
     } catch (err) {
       fail(err);
     }

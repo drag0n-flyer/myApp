@@ -71,6 +71,9 @@ class FakeDeliveryServer(var defaultMode: String = "e2ee") {
     var afterCommitApplied: (() -> Unit)? = null
     var failNextMessages = 0
 
+    /** The account is suspended: the client answers every signed-in call with the "not now" failure (status 0, `network`, suspended). */
+    @Volatile var suspended = false
+
     /** Runs right after a message is accepted, before the reply leaves (a test throws here to model a kill). */
     var afterMessageApplied: (() -> Unit)? = null
 
@@ -204,6 +207,7 @@ class FakeDeliveryServer(var defaultMode: String = "e2ee") {
 
         private suspend fun call(name: String) {
             synchronized(lock) { calls += "$identity $name" }
+            if (this@FakeDeliveryServer.suspended) throw ServerException(0, "network", null, null, suspended = true)
             onCall?.invoke(identity, name)
         }
 
@@ -360,6 +364,7 @@ class FakeDeliveryServer(var defaultMode: String = "e2ee") {
 
         override suspend fun postMessage(id: String, epoch: Long, ciphertext: ByteArray, escrow: ByteArray?, clientMsgId: String, expiresAtMs: Long?): Long {
             call("postMessage")
+            if (suspended) throw ServerException(0, "network", null, null, suspended = true)
             val seq = synchronized(lock) {
                 postAttempts += Posted(id, epoch, ciphertext, escrow, clientMsgId, identity, expiresAtMs)
                 if (failNextMessages > 0) {

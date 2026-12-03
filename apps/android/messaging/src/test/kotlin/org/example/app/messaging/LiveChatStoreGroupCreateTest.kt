@@ -129,6 +129,14 @@ class LiveChatStoreGroupCreateTest {
     }
 
     @Test
+    fun aSuspendedAccountIsItsOwnReasonNotAGenericFailure() = runTest {
+        val w = GroupWorld.trio()
+        val s = store(w.device("ana1"))
+        w.server.onCall = { _, call -> if (call == "createGroup") throw ServerException(0, "network", null, null, suspended = true) }
+        assertEquals(GroupCreateFailed.Reason.Suspended, assertFailsWith<GroupCreateFailed> { s.createGroup(listOf("acc-bob", "acc-cat"), "X", null) }.reason)
+    }
+
+    @Test
     fun aGroupChatIdIsNeverMadeIntoAContact() = runTest {
         val w = GroupWorld.trio()
         val s = store(w.device("ana1"))

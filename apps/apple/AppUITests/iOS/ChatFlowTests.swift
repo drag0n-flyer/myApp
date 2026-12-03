@@ -106,4 +106,19 @@ final class ChatFlowTests: XCTestCase {
         app.element("addcontact.submit").tap()
         XCTAssertTrue(app.element("contacts.row.neha").scrollToExist(in: app))
     }
+
+    /// The Family sample group opens with an "Unread messages" marker; scrolling up through its poll, file and picture
+    /// rows must leave the app answering.
+    func testScrollingUpInAGroupWithUnreadMarkerKeepsTheAppResponsive() {
+        let app = XCUIApplication.launched(extra: ["-sampleMemberGroup"])
+        XCTAssertTrue(app.element("chatlist.row.g:sample-family").waitForExistence(timeout: 10))
+        app.element("chatlist.row.g:sample-family").tap()
+        XCTAssertTrue(app.element("chat.composer.field").waitForExistence(timeout: 8))
+        app.swipeDown()
+        app.swipeDown()
+        let header = app.element("chat.header")
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "The app stopped answering after scrolling up")
+        header.tap()
+        XCTAssertTrue(app.element("groupinfo.name").waitForExistence(timeout: 10))
+    }
 }

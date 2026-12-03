@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -50,8 +51,8 @@ class ChatMediaTest {
     @Test
     fun aSamplePhotoBubbleIsDisplayed() {
         openRiya()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Photo · ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNode(hasText("Photo · ", substring = true)).assertIsDisplayed()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Photo · ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasContentDescription("Photo · ", substring = true)).assertIsDisplayed()
     }
 
     @Test

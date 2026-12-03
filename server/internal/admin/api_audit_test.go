@@ -106,6 +106,24 @@ func TestAuditSameTimestamp(t *testing.T) {
 	}
 }
 
+func TestAuditFilterSuspend(t *testing.T) {
+	m, _ := newTestModule(t)
+	seedAudit(t, m, 2, "account.suspend")
+	seedAudit(t, m, 3, "account.unsuspend")
+	seedAudit(t, m, 1, "login")
+	for action, want := range map[string]int{"account.suspend": 2, "account.unsuspend": 3} {
+		code, p, _ := getAudit(t, m, "?action="+action)
+		if code != 200 || len(p.Entries) != want {
+			t.Fatalf("%s = %d, %d entries, want %d", action, code, len(p.Entries), want)
+		}
+		for _, e := range p.Entries {
+			if e.Action != action {
+				t.Errorf("%s filter returned %s", action, e.Action)
+			}
+		}
+	}
+}
+
 func TestAuditFilter(t *testing.T) {
 	m, _ := newTestModule(t)
 	seedAudit(t, m, 3, "invite.revoke")

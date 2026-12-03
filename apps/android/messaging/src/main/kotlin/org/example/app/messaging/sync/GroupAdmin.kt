@@ -54,7 +54,7 @@ class GroupAdmin(
         throw e
     } catch (e: ServerException) {
         throw GroupChangeFailed(
-            when (e.code) {
+            if (e.suspended) Reason.Suspended else when (e.code) {
                 "owner_must_transfer" -> Reason.OwnerMustTransfer
                 "forbidden" -> Reason.Forbidden
                 "group_full" -> Reason.Full

@@ -26,19 +26,30 @@ import org.example.app.core.account.ConnectionStatus
 @Composable
 fun ConnectionBanner(status: ConnectionStatus, modifier: Modifier = Modifier) {
     if (status == ConnectionStatus.Connected) return
-    val label = stringResource(if (status == ConnectionStatus.Connecting) R.string.status_connecting else R.string.status_offline)
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
+    val label = stringResource(
+        when (status) {
+            ConnectionStatus.Connecting -> R.string.status_connecting
+            ConnectionStatus.Suspended -> R.string.status_suspended
+            else -> R.string.status_offline
+        },
+    )
+    val suspended = status == ConnectionStatus.Suspended
+    // The suspended notice is an important sentence: error-container colours, body size, wraps at any text size.
+    val container = if (suspended) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
+    val content = if (suspended) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(modifier.fillMaxWidth(), color = container) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) { contentDescription = label },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = if (suspended) 12.dp else 6.dp).semantics(mergeDescendants = true) { contentDescription = label },
+            verticalAlignment = if (suspended) Alignment.Top else Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (suspended) 12.dp else 8.dp),
         ) {
             if (status == ConnectionStatus.Connecting) {
                 CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
             } else {
-                Icon(painterResource(R.drawable.ic_warning), contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(painterResource(R.drawable.ic_warning), contentDescription = null, modifier = Modifier.size(if (suspended) 20.dp else 14.dp), tint = content)
             }
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (suspended) Text(label, style = MaterialTheme.typography.bodyMedium, color = content, modifier = Modifier.weight(1f))
+            else Text(label, fontSize = 12.sp, color = content, maxLines = 1)
         }
     }
 }

@@ -32,6 +32,8 @@ struct ChatView: View {
     @Bindable var model: AppModel
     let open: (ChatRoute) -> Void
     @State private var draft = ""
+    /// Mac: files dropped on the conversation, waiting for the composer to take them.
+    @State private var dropped = DropBatch()
     /// Tells the person's typing from text the screen sets itself (a saved draft, an edit): only typing is signalled.
     @State private var editTracker = ComposerEditTracker()
     /// The draft set aside while the edit bar fills the composer.
@@ -79,6 +81,11 @@ struct ChatView: View {
     @FocusState private var searchFocused: Bool
 
     private var chat: Chat? { model.chat(id: chatID) }
+    /// A drop is taken only where the composer shows and the chat is live.
+    private var dropEnabled: Bool {
+        guard let chat else { return false }
+        return !chat.isRequest && !chat.myGroupState.isReadOnly && !model.isSampleData && editing == nil
+    }
 
     /// Typing, online or last seen; a group shows how many members it has when nobody is typing.
     private var headerSubtitle: String? {
@@ -114,7 +121,9 @@ struct ChatView: View {
                                          editing: editing,
                                          cancelBar: cancelBar,
                                          sampleMode: model.isSampleData,
-                                         callActive: model.activeCall?.isEnded == false)
+                                         callActive: model.activeCall?.isEnded == false,
+                                         incoming: $dropped,
+                                         dropEnabled: dropEnabled)
                             }
                         }
                     }
@@ -122,6 +131,7 @@ struct ChatView: View {
                 ContentUnavailableView("This chat was removed", systemImage: "bubble.left.and.exclamationmark.bubble.right")
             }
         }
+        .chatDropTarget(enabled: dropEnabled, batch: $dropped)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 ChatHeaderView(name: chat.map { model.chatName($0) } ?? "", colorKey: contact?.id ?? (ChatID.isGroup(chatID) ? chatID : nil), status: headerSubtitle) {

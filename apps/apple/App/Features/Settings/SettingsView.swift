@@ -273,7 +273,7 @@ struct ProfileView: View {
     @State private var confirmSignOut = false
     @State private var signOutError: SignOutDecision?
     @State private var editingName = false
-    @State private var nameSaveFailed = false
+    @State private var nameSaveError: AccountError?
 
     var body: some View {
         Form {
@@ -294,8 +294,8 @@ struct ProfileView: View {
                 .accessibilityIdentifier("profile.name")
                 LabeledContent("Username", value: "@\(model.me.username)")
                 MyQRCodeRow(model: model)
-                if nameSaveFailed {
-                    Text("Couldn't save your name. Try again.")
+                if let nameSaveError {
+                    Text(nameSaveError == .suspended ? (nameSaveError.message ?? "") : String(localized: "Couldn't save your name. Try again."))
                         .font(.footnote).foregroundStyle(.red)
                         .accessibilityIdentifier("profile.name.error")
                 }
@@ -326,8 +326,8 @@ struct ProfileView: View {
                 current: DisplayNameRule.forDisplay(model.myStoredName, fallback: ""),
                 onSave: { name in
                     editingName = false
-                    nameSaveFailed = false
-                    Task { nameSaveFailed = await model.saveDisplayName(name) != nil }
+                    nameSaveError = nil
+                    Task { nameSaveError = await model.saveDisplayName(name) }
                 },
                 onCancel: { editingName = false })
         }

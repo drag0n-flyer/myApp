@@ -46,10 +46,39 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun aMessageArrivingInTheOpenVisibleChatIsReadAtOnce() {
+        val inner = storeWith(listOf(msg("1", "riya", MessageContent.Text("hi"))))
+        ChatViewModel(inner, "chat-riya", NetworkType.Wifi) { AutoDownloadSettings() }
+        inner.receive(MessageContent.Text("here"), inner.contact("riya")!!)
+        assertEquals(0, inner.chat("chat-riya")!!.unreadCount)
+    }
+
+    @Test
+    fun aMessageArrivingWhileTheChatIsNotOnScreenStaysUnreadUntilItIsShownAgain() {
+        val inner = storeWith(listOf(msg("1", "riya", MessageContent.Text("hi"))))
+        val vm = ChatViewModel(inner, "chat-riya", NetworkType.Wifi) { AutoDownloadSettings() }
+        vm.setVisible(false) // the app went to the background, or another screen is on top
+        inner.receive(MessageContent.Text("here"), inner.contact("riya")!!)
+        assertEquals(1, inner.chat("chat-riya")!!.unreadCount)
+        vm.setVisible(true)
+        assertEquals(0, inner.chat("chat-riya")!!.unreadCount)
+    }
+
+    @Test
     fun aChatNotStartedYetStillShowsTheContactsName() {
         val inner = storeWith(emptyList())
         val vm = ChatViewModel(inner, "riya", NetworkType.Wifi) { AutoDownloadSettings() }
         assertEquals(null, inner.chat("riya"))
+        assertEquals(inner.contact("riya")!!.displayName, vm.state.value.contactName)
+    }
+
+    @Test
+    fun aChatWithAnEmptyTitleStillShowsTheContactsName() {
+        val inner = storeWith(listOf(msg("1", "riya", MessageContent.Text("hi"))))
+        val store = object : ChatStore by inner {
+            override fun chat(id: String) = inner.chat(id)?.copy(title = "")
+        }
+        val vm = ChatViewModel(store, "chat-riya", NetworkType.Wifi) { AutoDownloadSettings() }
         assertEquals(inner.contact("riya")!!.displayName, vm.state.value.contactName)
     }
 

@@ -271,7 +271,7 @@ private fun statusText(call: CallState): String = when (val phase = call.phase) 
         CallEndReason.Declined -> stringResource(R.string.call_declined)
         CallEndReason.Missed -> stringResource(R.string.call_no_answer)
         CallEndReason.AnsweredElsewhere -> stringResource(R.string.call_answered_elsewhere)
-        CallEndReason.Failed -> stringResource(R.string.call_failed)
+        CallEndReason.Failed, CallEndReason.Unavailable, CallEndReason.AccountSuspended -> stringResource(R.string.call_failed)
     }
 }
 

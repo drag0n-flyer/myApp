@@ -1,6 +1,7 @@
 package org.example.app.calls.android
 
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -92,7 +93,13 @@ class LiveCallEngineTest {
             frames += CallFrame.HANGUP
         }
         override suspend fun status(callID: String): CallStatus = status()
-        override suspend fun iceServers(): List<IceServer> = emptyList()
+        var iceError: Exception? = null
+        val iceFetches = java.util.concurrent.atomic.AtomicInteger()
+        @Volatile var iceGate: CompletableDeferred<Unit>? = null
+        override suspend fun iceServers(): List<IceServer> {
+            val n = iceFetches.incrementAndGet(); iceGate?.await(); iceError?.let { throw it }
+            return listOf(IceServer(listOf("turn:fetch$n"), "u", "c"))
+        }
     }
 
     private class FakeMedia : MediaSession {
@@ -101,7 +108,8 @@ class LiveCallEngineTest {
         val closeCalls = java.util.concurrent.atomic.AtomicInteger()
         @Volatile var closeDelayMs = 0L
         @Volatile var configured = false
-        override suspend fun configure(iceServers: List<IceServer>, policy: IceTransportPolicy, video: Boolean) { configured = true }
+        @Volatile var lastIce: List<IceServer> = emptyList()
+        override suspend fun configure(iceServers: List<IceServer>, policy: IceTransportPolicy, video: Boolean) { lastIce = iceServers; configured = true }
         val offers = mutableListOf<Boolean>()
         val offerProfiles = mutableListOf<AudioProfile>()
         override suspend fun makeOffer(receive: AudioProfile, iceRestart: Boolean): String { offers += iceRestart; offerProfiles += receive; return SDP }
@@ -177,6 +185,96 @@ class LiveCallEngineTest {
 
     private fun ring(video: Boolean = false) = RingOutcome.Ring("c1", "bob", "Bob", video)
     private val ringPayload = CallSignalPayload(CallSignalPayload.Kind.ring, "c1", video = false)
+
+    @Test
+    fun anOutgoingCallShowsItsScreenAtOnceAndFetchesTheIceServersOnce() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        val gate = CompletableDeferred<Unit>()
+        h.signaling.iceGate = gate
+        h.engine.start("bob", video = false)
+        runCurrent()
+        val shown = h.engine.state.value
+        assertNotNull(shown, "the calling screen is up while the server is still being asked")
+        assertEquals("bob", shown.contactId)
+        assertEquals(emptyList(), h.controller.log, "nothing is placed before the answer")
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(h.controller.log.any { it.startsWith("outgoing:") })
+        assertEquals(1, h.signaling.iceFetches.get(), "the pre-flight result is the one the media session is configured with")
+    }
+
+    @Test
+    fun aSecondTapWhileTheServerIsBeingAskedStartsNoSecondCall() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        val gate = CompletableDeferred<Unit>()
+        h.signaling.iceGate = gate
+        h.engine.start("bob", video = false)
+        h.engine.start("bob", video = false)
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, h.controller.log.count { it.startsWith("outgoing:") }, "one call, however many taps")
+        assertEquals(1, h.signaling.frames.count { it == CallFrame.INVITE }, "one invite")
+    }
+
+    @Test
+    fun theServerCheckBeforeACallWaitsThreeSecondsAtMostThenTheCallGoesOnAsBefore() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.signaling.iceGate = CompletableDeferred() // the server never answers
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(emptyList(), h.controller.log)
+        advanceTimeBy(2_900)
+        assertEquals(emptyList(), h.controller.log, "still asking")
+        advanceTimeBy(200)
+        runCurrent()
+        assertTrue(h.controller.log.any { it.startsWith("outgoing:") }, "the call went on")
+    }
+
+    @Test
+    fun aCallThatFailsToStartLeavesNoIceServersForTheNextCall() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.controller.serviceRefused = true
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(CallPhase.Ended(CallEndReason.Failed), h.engine.state.value?.phase)
+        h.controller.serviceRefused = false
+        h.engine.ring(ring())
+        runCurrent()
+        h.engine.answer(video = false)
+        runCurrent()
+        assertEquals(listOf("turn:fetch2"), h.session.lastIce.flatMap { it.urls }, "fetched fresh for this call, not the earlier call's")
+    }
+
+    @Test
+    fun startingACallWhileSuspendedShowsTheSuspendedSentenceAtOnceAndPlacesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.signaling.iceError = org.example.app.contracts.ServerException(0, "network", null, null, suspended = true)
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(CallPhase.Ended(CallEndReason.AccountSuspended), h.engine.state.value?.phase)
+        assertEquals(emptyList(), h.history)
+        assertEquals(emptyList(), h.controller.log)
+        assertEquals(emptyList(), h.signaling.frames)
+    }
+
+    @Test
+    fun aServerWithCallsOffEndsTheCallBeforeAnythingIsPlacedAndWritesNoCallLine() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.signaling.iceError = org.example.app.contracts.ServerException(403, "calls_disabled", null, null)
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(CallPhase.Ended(CallEndReason.Unavailable), h.engine.state.value?.phase)
+        assertEquals(emptyList(), h.history)
+        assertEquals(emptyList(), h.controller.log)
+        assertEquals(emptyList(), h.signaling.frames)
+        // Another failure of the fetch is not that: the call goes on to the ordinary path.
+        val g = harness()
+        g.signaling.iceError = org.example.app.contracts.ServerException(0, "network", null, null)
+        g.engine.start("bob", video = false)
+        runCurrent()
+        assertTrue(g.controller.log.any { it.startsWith("outgoing:") })
+    }
 
     @Test
     fun recordsHistoryOnce() = runTest(UnconfinedTestDispatcher()) {
