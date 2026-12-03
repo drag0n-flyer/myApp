@@ -1,4 +1,4 @@
-import { api, el, clear, ready, fail, notice, showError, formatTime, definitionList, table, panel, emptyState, badge, confirmDialog, withBusy } from "./common.js";
+import { api, el, clear, ready, fail, notice, showError, formatTime, definitionList, table, panel, emptyState, badge, confirmDialog, withBusy, focusOn } from "./common.js";
 
 const root = document.getElementById("account");
 const id = new URLSearchParams(window.location.search).get("id");
@@ -22,6 +22,7 @@ async function signOutDevice(acc, dev, button) {
       await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/devices/" + encodeURIComponent(dev.id) + "/revoke");
       notice("Device signed out.");
       await load();
+      focusOn(document.getElementById("devices-title"));
     } catch (err) {
       fail(err);
     }
@@ -64,6 +65,8 @@ async function suspendAccount(acc, button) {
       await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/suspend", { reason: select.value });
       notice("Account suspended.");
       await load();
+      window.scrollTo(0, 0);
+      focusOn(root.querySelector(".suspended-notice h2"));
     } catch (err) {
       fail(err);
     }
@@ -82,6 +85,8 @@ async function liftSuspension(acc, button) {
       await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/unsuspend", {});
       notice("Suspension lifted.");
       await load();
+      window.scrollTo(0, 0);
+      focusOn(root.querySelector("h2"));
     } catch (err) {
       fail(err);
     }
@@ -120,7 +125,7 @@ function render(acc) {
       ]),
     ),
   );
-  const devPanel = el("section", { className: "panel flush" }, el("h2", { className: "panel-title" }, "Devices"));
+  const devPanel = el("section", { className: "panel flush" }, el("h2", { className: "panel-title", id: "devices-title" }, "Devices"));
   if (devices.length === 0) {
     devPanel.appendChild(emptyState("No devices", "This account is not signed in anywhere.", "server"));
   } else {
