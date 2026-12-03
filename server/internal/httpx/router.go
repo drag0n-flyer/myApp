@@ -56,6 +56,9 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) { rt.mux.Ser
 
 func (rt *Router) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var e *Error
+	if errors.Is(err, core.ErrSuspended) {
+		err = Err("account_suspended", "this account is suspended")
+	}
 	if !errors.As(err, &e) {
 		// Error text can carry client IPs or URLs with tokens (section 8), so
 		// log only the route pattern and the error's Go type.

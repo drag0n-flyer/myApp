@@ -19,6 +19,7 @@ type accountRow struct {
 	Email       string    `json:"email"`
 	CreatedAt   time.Time `json:"createdAt"`
 	Devices     int       `json:"devices"`
+	Suspended   bool      `json:"suspended"`
 }
 
 // listAccounts answers GET /admin/api/accounts?q=&after= (prefix search on
@@ -42,7 +43,7 @@ func (m *Module) listAccounts(w http.ResponseWriter, r *http.Request, s Session)
 	}
 	rows, err := m.d.DB.Query(r.Context(),
 		`select a.id::text, a.username, a.display_name, a.email, a.created_at,
-		        (select count(*) from devices d where d.account_id = a.id)
+		        (select count(*) from devices d where d.account_id = a.id), a.suspended_at is not null
 		 from accounts a
 		 where starts_with(a.username, $1) and a.username > $2
 		 order by a.username limit $3`, prefix, after, pageSize+1)
@@ -54,7 +55,7 @@ func (m *Module) listAccounts(w http.ResponseWriter, r *http.Request, s Session)
 	for rows.Next() {
 		var a accountRow
 		var email string
-		if err := rows.Scan(&a.ID, &a.Username, &a.DisplayName, &email, &a.CreatedAt, &a.Devices); err != nil {
+		if err := rows.Scan(&a.ID, &a.Username, &a.DisplayName, &email, &a.CreatedAt, &a.Devices, &a.Suspended); err != nil {
 			return err
 		}
 		a.Email = maskEmail(email)
@@ -90,9 +91,10 @@ func (m *Module) getAccount(w http.ResponseWriter, r *http.Request, s Session) e
 	}
 	var a accountRow
 	var email string
+	var suspendedAt *time.Time
 	err := m.d.DB.QueryRow(ctx,
-		`select id::text, username, display_name, email, created_at from accounts where id = $1`, id).
-		Scan(&a.ID, &a.Username, &a.DisplayName, &email, &a.CreatedAt)
+		`select id::text, username, display_name, email, created_at, suspended_at from accounts where id = $1`, id).
+		Scan(&a.ID, &a.Username, &a.DisplayName, &email, &a.CreatedAt, &suspendedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Err("not_found", "account not found")
 	}
@@ -124,6 +126,7 @@ func (m *Module) getAccount(w http.ResponseWriter, r *http.Request, s Session) e
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"id": a.ID, "username": a.Username, "displayName": a.DisplayName, "email": a.Email,
 		"createdAt": a.CreatedAt, "devices": devices,
+		"suspended": suspendedAt != nil, "suspendedAt": suspendedAt,
 	})
 	return nil
 }
@@ -196,6 +199,57 @@ func (m *Module) deleteAccount(w http.ResponseWriter, r *http.Request, s Session
 	}
 	if err := m.logAction(ctx, s, "account.delete", id, map[string]any{"reason": in.Reason}); err != nil {
 		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// suspendAccount answers POST /admin/api/accounts/{id}/suspend. Suspending a
+// suspended account succeeds and writes no audit entry.
+func (m *Module) suspendAccount(w http.ResponseWriter, r *http.Request, s Session) error {
+	ctx := r.Context()
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	if !deleteReasons[in.Reason] {
+		return httpx.Err("bad_request", "reason must be user_request, abuse or other")
+	}
+	id := r.PathValue("id")
+	if m.src.Identity == nil {
+		return m.unavailable("identity")
+	}
+	changed, err := m.src.Identity.AdminSuspendAccount(ctx, id)
+	// Audit whenever the row changed, even if a later step failed: a retry
+	// reports no change.
+	if changed {
+		if aerr := m.logAction(ctx, s, "account.suspend", id, map[string]any{"reason": in.Reason}); aerr != nil {
+			return aerr
+		}
+	}
+	if err != nil {
+		return orNotFound(err, "account")
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// unsuspendAccount answers POST /admin/api/accounts/{id}/unsuspend.
+func (m *Module) unsuspendAccount(w http.ResponseWriter, r *http.Request, s Session) error {
+	ctx := r.Context()
+	if m.src.Identity == nil {
+		return m.unavailable("identity")
+	}
+	changed, err := m.src.Identity.AdminUnsuspendAccount(ctx, r.PathValue("id"))
+	if err != nil {
+		return orNotFound(err, "account")
+	}
+	if changed {
+		if err := m.logAction(ctx, s, "account.unsuspend", r.PathValue("id"), nil); err != nil {
+			return err
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

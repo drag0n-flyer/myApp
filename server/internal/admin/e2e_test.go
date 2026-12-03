@@ -134,6 +134,8 @@ func TestBrowserRequestsEveryWriteAction(t *testing.T) {
 
 	b.want(b.do("POST", "/admin/api/accounts/"+bob.AccountID+"/devices/"+mac.DeviceID+"/revoke", nil, false), 204, "sign out device")
 	b.want(b.do("POST", "/admin/api/reports/"+reportID+"/handle", nil, false), 204, "mark handled")
+	b.want(b.do("POST", "/admin/api/accounts/"+bob.AccountID+"/suspend", map[string]string{"reason": "abuse"}, false), 204, "suspend account")
+	b.want(b.do("POST", "/admin/api/accounts/"+bob.AccountID+"/unsuspend", nil, false), 204, "lift suspension")
 	b.want(b.do("POST", "/admin/api/accounts/"+bob.AccountID+"/delete", map[string]string{"confirmUsername": "bob", "reason": "user_request"}, false), 204, "delete account")
 
 	// The Admins page: add, disable, enable, reset password, remove, built the

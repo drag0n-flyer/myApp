@@ -33,6 +33,9 @@ func authenticate(v core.SessionVerifier, h HandlerFunc) HandlerFunc {
 		if errors.Is(err, core.ErrNotFound) {
 			return Err("unauthorized", "invalid session")
 		}
+		if errors.Is(err, core.ErrSuspended) {
+			return Err("account_suspended", "this account is suspended")
+		}
 		if err != nil {
 			return err
 		}

@@ -17,6 +17,7 @@ var statuses = map[string]int{
 	"escrow_forbidden":    http.StatusBadRequest,
 	"unauthorized":        http.StatusUnauthorized,
 	"forbidden":           http.StatusForbidden,
+	"account_suspended":   http.StatusForbidden,
 	"invite_required":     http.StatusForbidden,
 	"invite_invalid":      http.StatusForbidden,
 	"not_found":           http.StatusNotFound,

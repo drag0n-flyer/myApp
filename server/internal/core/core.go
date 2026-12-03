@@ -18,6 +18,9 @@ import (
 // ErrNotFound is returned when a looked-up record does not exist.
 var ErrNotFound = errors.New("not found")
 
+// ErrSuspended is returned when the account exists but an admin has suspended it.
+var ErrSuspended = errors.New("account suspended")
+
 // NewID returns a random version 4 UUID in lowercase hex.
 func NewID() string {
 	var b [16]byte
@@ -50,7 +53,8 @@ type Principal struct{ AccountID, DeviceID string }
 
 // SessionVerifier turns a session token into the Principal it belongs to.
 // Implementations must return ErrNotFound (possibly wrapped) for an unknown,
-// expired or revoked token. Any other error means the check itself failed and
+// expired or revoked token, and ErrSuspended for a valid token of a suspended
+// account. Any other error means the check itself failed and
 // is reported to clients as a retryable 500, not as a sign-out.
 type SessionVerifier interface {
 	Verify(ctx context.Context, token string) (Principal, error)

@@ -263,6 +263,8 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .panel { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: var(--shadow); }
 .panel > h2 { font-size: 1.0625rem; margin-bottom: 0.75rem; }
 .panel.flush { padding: 0; overflow: hidden; }
+.panel.suspended-notice { border-color: var(--warn); background: var(--warn-container); }
+.panel.suspended-notice > h2 { color: var(--warn); }
 .panel.danger-zone { border-color: var(--danger); }
 .panel.danger-zone > h2 { color: var(--danger); }
 .panel > p + p, .panel > p + .actions { margin-top: 0.5rem; }

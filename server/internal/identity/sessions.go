@@ -38,6 +38,19 @@ func validDevice(name, platform string) error {
 // device ID and the new token. The token is 32 random bytes, base64url, and
 // only its SHA-256 is stored.
 func (m *Module) issueSession(ctx context.Context, tx pgx.Tx, accountID, deviceName, platform string) (deviceID, token string, err error) {
+	// Share-lock the account row so a suspension cannot slip in between this
+	// check and the commit.
+	var suspended bool
+	err = tx.QueryRow(ctx, `select suspended_at is not null from accounts where id = $1 for share`, accountID).Scan(&suspended)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", core.ErrNotFound
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if suspended {
+		return "", "", core.ErrSuspended
+	}
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", "", err
@@ -59,21 +72,27 @@ func (m *Module) issueSession(ctx context.Context, tx pgx.Tx, accountID, deviceN
 }
 
 // Verify is the session verifier. An unknown or revoked token gives
-// core.ErrNotFound; any other error means the lookup itself failed.
+// core.ErrNotFound; a valid token of a suspended account gives
+// core.ErrSuspended and is not touched; any other error means the lookup itself failed.
 func (m *Module) Verify(ctx context.Context, token string) (core.Principal, error) {
 	var (
 		p        core.Principal
 		lastUsed time.Time
+		suspend  bool
 	)
 	hash := hashToken(token)
 	err := m.d.DB.QueryRow(ctx,
-		`select account_id, device_id, last_used_at from sessions where token_hash = $1`, hash).
-		Scan(&p.AccountID, &p.DeviceID, &lastUsed)
+		`select s.account_id, s.device_id, s.last_used_at, a.suspended_at is not null
+		 from sessions s join accounts a on a.id = s.account_id where s.token_hash = $1`, hash).
+		Scan(&p.AccountID, &p.DeviceID, &lastUsed, &suspend)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.Principal{}, core.ErrNotFound
 	}
 	if err != nil {
 		return core.Principal{}, err
+	}
+	if suspend {
+		return core.Principal{}, core.ErrSuspended
 	}
 	if now := m.d.Now(); now.Sub(lastUsed) >= touchEvery {
 		// The guard in the where clause keeps concurrent requests from both writing.

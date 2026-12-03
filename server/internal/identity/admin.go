@@ -87,3 +87,70 @@ func (m *Module) AdminDeleteAccount(ctx context.Context, accountID string) error
 	}
 	return m.deleteAccount(ctx, accountID)
 }
+
+// suspendedCode is the WebSocket close code for a suspended account. It is
+// not revokedCode, so a client does not mistake it for a removed device.
+const suspendedCode = 4004
+
+// AdminSuspendAccount stops the account from using the server until
+// AdminUnsuspendAccount. Nothing is deleted. It reports whether it changed
+// the row; it closes the account's live connections on every call. An unknown
+// account is core.ErrNotFound.
+func (m *Module) AdminSuspendAccount(ctx context.Context, accountID string) (changed bool, err error) {
+	if !uuidRE.MatchString(accountID) {
+		return false, core.ErrNotFound
+	}
+	changed, err = m.setSuspended(ctx, accountID, true)
+	if err != nil {
+		return changed, err
+	}
+	// Live connections are cut on every call, changed or not, so repeating a
+	// suspend retries a failed one. If the row changed and a later step fails,
+	// changed is still true. A device that connects after the commit is refused
+	// by the session check.
+	rows, err := m.d.DB.Query(ctx, `select id from devices where account_id = $1`, accountID)
+	if err != nil {
+		return changed, err
+	}
+	devs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return changed, err
+	}
+	for _, dev := range devs {
+		m.d.Live.Disconnect(dev, suspendedCode, "suspended")
+	}
+	return changed, nil
+}
+
+// AdminUnsuspendAccount lifts a suspension. It reports whether it changed
+// anything. An unknown account is core.ErrNotFound.
+func (m *Module) AdminUnsuspendAccount(ctx context.Context, accountID string) (changed bool, err error) {
+	if !uuidRE.MatchString(accountID) {
+		return false, core.ErrNotFound
+	}
+	return m.setSuspended(ctx, accountID, false)
+}
+
+func (m *Module) setSuspended(ctx context.Context, accountID string, suspend bool) (bool, error) {
+	var tag interface{ RowsAffected() int64 }
+	var err error
+	if suspend {
+		tag, err = m.d.DB.Exec(ctx, `update accounts set suspended_at = $2 where id = $1 and suspended_at is null`, accountID, m.d.Now())
+	} else {
+		tag, err = m.d.DB.Exec(ctx, `update accounts set suspended_at = null where id = $1 and suspended_at is not null`, accountID)
+	}
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() == 1 {
+		return true, nil
+	}
+	var exists bool
+	if err := m.d.DB.QueryRow(ctx, `select exists (select 1 from accounts where id = $1)`, accountID).Scan(&exists); err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, core.ErrNotFound
+	}
+	return false, nil
+}

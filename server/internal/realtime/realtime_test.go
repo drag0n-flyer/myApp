@@ -350,3 +350,53 @@ func TestTrySendDropsOnFullBufferWithoutClosing(t *testing.T) {
 		t.Fatal("offline device reported as sent")
 	}
 }
+
+// sqlVerifier runs sql, then accepts the token as p.
+type sqlVerifier struct {
+	d   core.Deps
+	p   core.Principal
+	sql string
+}
+
+func (v sqlVerifier) Verify(ctx context.Context, _ string) (core.Principal, error) {
+	_, err := v.d.DB.Exec(ctx, v.sql)
+	return v.p, err
+}
+
+func dialWith(t *testing.T, v core.SessionVerifier, d core.Deps, m *Module) *websocket.Conn {
+	t.Helper()
+	c := testkit.Serve(t, d, m, testkit.WithVerifier(v))
+	srv := httptest.NewServer(c.Handler)
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/v1/ws", &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": {"Bearer x"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.CloseNow() })
+	return ws
+}
+
+func TestSuspendedBetweenVerifyAndRegisterIsClosed(t *testing.T) {
+	d, _ := testkit.NewDeps(t)
+	acct := testkit.Account(t, d, "alice")
+	v := sqlVerifier{d: d, p: acct, sql: `update accounts set suspended_at = now()`}
+	ws := dialWith(t, v, d, New(d))
+	if code := closeCode(t, ws); code != 4004 {
+		t.Fatalf("close code %d, want 4004", code)
+	}
+}
+
+func TestRegisterCheckErrorClosesWithRetryCode(t *testing.T) {
+	d, _ := testkit.NewDeps(t)
+	acct := testkit.Account(t, d, "alice")
+	// With the column gone the re-check query fails.
+	v := sqlVerifier{d: d, p: acct, sql: `alter table accounts drop column suspended_at`}
+	ws := dialWith(t, v, d, New(d))
+	if code := closeCode(t, ws); code != websocket.StatusTryAgainLater {
+		t.Fatalf("close code %d, want %d", code, websocket.StatusTryAgainLater)
+	}
+}

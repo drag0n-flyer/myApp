@@ -31,6 +31,8 @@ func TestWriteHandlersWithoutModules(t *testing.T) {
 		{"/admin/api/invites/" + inv + "/revoke", nil},
 		{"/admin/api/accounts/" + bob.AccountID + "/devices/" + bob.DeviceID + "/revoke", nil},
 		{"/admin/api/accounts/" + bob.AccountID + "/delete", map[string]string{"confirmUsername": "bob", "reason": "abuse"}},
+		{"/admin/api/accounts/" + bob.AccountID + "/suspend", map[string]string{"reason": "abuse"}},
+		{"/admin/api/accounts/" + bob.AccountID + "/unsuspend", map[string]any{}},
 		{"/admin/api/reports/" + reportID + "/handle", nil},
 	} {
 		rec := call(t, m, "POST", c.path, c.body)
