@@ -359,10 +359,7 @@ struct ComposerView: View {
         .alert("This file is too big to send.", isPresented: $fileTooBig) {
             Button("OK", role: .cancel) {}
         }
-        // Only when nothing else is presented: it waits for the preview sheet and the too-big alerts to go.
-        .alert("Couldn't add this file.", isPresented: Binding(
-            get: { couldntAdd && draftMedia.isEmpty && !videoTooBig && !fileTooBig },
-            set: { if !$0 { couldntAdd = false } })) {
+        .alert("Couldn't add this file.", isPresented: couldntAddShown) {
             Button("OK", role: .cancel) {}
         }
         #endif
@@ -593,6 +590,20 @@ struct ComposerView: View {
     #endif
 
     #if os(macOS)
+    /// The "Couldn't add this file." alert, shown only when nothing else is presented: it waits for the preview
+    /// sheet and the too-big alerts to go. A property of its own, so the body stays quick to type-check.
+    private var couldntAddShown: Binding<Bool> {
+        Binding(
+            get: {
+                guard couldntAdd, draftMedia.isEmpty else { return false }
+                return !videoTooBig && !fileTooBig
+            },
+            set: { shown in
+                if !shown { couldntAdd = false }
+            }
+        )
+    }
+
     /// Files dropped on the conversation or pasted into the field: the same hand-off as Attach > Photo or File.
     /// Photos and videos open the preview; other files are sent as files. Anything over the size limit refuses the
     /// whole drop before a byte is copied. Only a live chat takes them, one batch at a time; the copying runs off the
