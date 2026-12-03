@@ -45,8 +45,11 @@ actor ThumbnailLoader {
 struct PhotoThumbnail: View {
     let url: URL
     @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 220
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 160
+    @ScaledMetric(relativeTo: .body) private var scaledWidth: CGFloat = 220
+    @ScaledMetric(relativeTo: .body) private var scaledHeight: CGFloat = 160
+    /// Never wider than a bubble can be, even at the largest text size.
+    private var width: CGFloat { min(scaledWidth, 250) }
+    private var height: CGFloat { min(scaledHeight, 182) }
     @State private var result: Phase = .loading
 
     private enum Phase {

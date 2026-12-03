@@ -6,7 +6,8 @@ struct MediaBubbleView: View {
     @ScaledMetric(relativeTo: .body) private var scaledMediaWidth: CGFloat = 220
     /// Never wider than a bubble can be, even at the largest text size.
     private var mediaWidth: CGFloat { min(scaledMediaWidth, 250) }
-    @ScaledMetric(relativeTo: .body) private var mediaHeight: CGFloat = 160
+    @ScaledMetric(relativeTo: .body) private var scaledMediaHeight: CGFloat = 160
+    private var mediaHeight: CGFloat { min(scaledMediaHeight, 182) }
     let isPhoto: Bool
     /// A video (sent as a file): shows its first frame, a play glyph and the length.
     var isVideo = false
