@@ -35,6 +35,8 @@ type Identity interface {
 	RevokeInvite(ctx context.Context, id string) error
 	AdminRevokeDevice(ctx context.Context, deviceID string) error
 	AdminDeleteAccount(ctx context.Context, accountID string) error
+	AdminSuspendAccount(ctx context.Context, accountID string) (changed bool, err error)
+	AdminUnsuspendAccount(ctx context.Context, accountID string) (changed bool, err error)
 }
 
 // Sources are the other modules' read and write hooks.
