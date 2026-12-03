@@ -699,18 +699,19 @@ class AppGraph(
 
     suspend fun seedOwnName(session: org.example.app.live.LiveSession) {
         val store = session.chatStore
-        if (store.myStoredName.isNotEmpty()) return
+        if (store.myStoredName.isNotEmpty() && store.me.username.isNotEmpty()) return
         val generation = settingsStore.generation
-        val name = try {
-            IdentityApi(session.client).me().displayName
+        val me = try {
+            IdentityApi(session.client).me()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             return // silent: the next open tries again
         }
-        val clean = org.example.app.core.profile.DisplayNameRule.forDisplay(name, "")
+        val clean = org.example.app.core.profile.DisplayNameRule.forDisplay(me.displayName, "")
         // Same guard as a save: a sign-out or another session while the read was out means this name is not ours to store.
-        if (clean.isEmpty() || settingsStore.generation != generation || liveSession !== session || chatStore !== store) return
-        if (store.myStoredName.isEmpty()) store.setMyDisplayName(clean)
+        if (settingsStore.generation != generation || liveSession !== session || chatStore !== store) return
+        if (clean.isNotEmpty() && store.myStoredName.isEmpty()) store.setMyDisplayName(clean)
+        store.setMyUsername(me.username)
     }
 
     private val findByEmailLock = Mutex()

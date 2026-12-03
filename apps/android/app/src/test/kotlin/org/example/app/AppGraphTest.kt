@@ -773,6 +773,17 @@ class AppGraphTest {
     }
 
     @Test
+    fun seedingFillsTheOwnUsernameEvenWhenTheNameIsStored() = runBlocking {
+        val (graph, session) = openedWithoutSeeding()
+        session.chatStore.setMyDisplayName("Local")
+        assertEquals("", session.chatStore.me.username)
+        answer = { r -> if (r.method == "GET" && r.url.encodedPath == "/v1/me") 200 to meJson else null }
+        graph.seedOwnName(session)
+        assertEquals("ana", session.chatStore.me.username)
+        assertEquals("Local", session.chatStore.me.displayName)
+    }
+
+    @Test
     fun seedingNeverOverwritesANameThatIsAlreadyStored() = runBlocking {
         val (graph, session) = openedWithoutSeeding()
         session.chatStore.setMyDisplayName("Local")

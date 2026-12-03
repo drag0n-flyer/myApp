@@ -632,6 +632,17 @@ class LiveChatStore(
         meFlow.value = Contact(device.accountId, name.ifEmpty { "You" }, meContact.username)
     }
 
+    /** The person's own username from the server, stored with their own contact row (a new sign-up has none yet). */
+    fun setMyUsername(username: String) = synchronized(reloadLock) {
+        if (username.isEmpty() || meContact.username == username) return@synchronized
+        val row = contactRows[device.accountId] ?: runCatching { repo.contact(device.accountId) }.getOrNull()
+            ?: ContactRecord(device.accountId, username, meContact.displayName.takeIf { it != "You" }.orEmpty(), false, nowMs())
+        val updated = row.copy(username = username)
+        runCatching { repo.upsertContact(updated) }
+        contactRows = contactRows + (device.accountId to updated)
+        meFlow.value = Contact(device.accountId, meContact.displayName, username)
+    }
+
     /** Reads the database: call it off the main thread. */
     override fun messages(chatId: String, before: String?, limit: Int): List<Message> {
         if (limit <= 0) return emptyList()
