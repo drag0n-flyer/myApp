@@ -114,7 +114,7 @@ fun ChatInfoScreen(
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Avatar(contact.displayName, size = 112.dp, colorKey = contact.id)
                 Text(contact.displayName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
-                Text(usernameText(contact.username), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                if (contact.username.isNotBlank()) Text(usernameText(contact.username), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onCall != null) InfoAction(R.drawable.ic_call, stringResource(R.string.info_audio), Modifier.weight(1f)) { onCall(false) }

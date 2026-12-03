@@ -105,7 +105,7 @@ fun SearchScreen(
                             modifier = Modifier.clickable(role = Role.Button) { onOpenContact(row.contact.id) },
                             leadingContent = { Avatar(row.contact.displayName, size = 48.dp, colorKey = row.contact.id) },
                             headlineContent = { Text(row.contact.displayName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                            supportingContent = { Text(usernameText(row.contact.username)) },
+                            supportingContent = if (row.contact.username.isBlank()) null else { { Text(usernameText(row.contact.username)) } },
                         )
                         is SearchRow.Message -> ListItem(
                             modifier = Modifier.clickable(role = Role.Button) { onOpenMessage(row.result.hit.chatId, row.result.hit.messageId) },

@@ -1393,10 +1393,12 @@ class LiveChatStore(
     override fun block(contactId: String) = write {
         // A group chat ID is not an account: blocking it would delete the group and send a bogus ID to the server.
         if (ChatID.isGroup(contactId)) return@write
+        // A blocked account's profile is never shown, so the name it was shown with is kept on the row for the Blocked list.
+        val shownName = nameOf(contactRows[contactId]).orEmpty()
         repo.transaction {
             repo.block(contactId, nowMs())
             repo.deleteChat(contactId)
-            repo.contact(contactId)?.let { repo.upsertContact(it.copy(isContact = false)) }
+            repo.contact(contactId)?.let { repo.upsertContact(it.copy(isContact = false, displayName = shownName.ifEmpty { it.displayName })) }
             repo.set(BLOCK_PREFIX + contactId, byteArrayOf(1))
             repo.set(UNBLOCK_PREFIX + contactId, ByteArray(0))
         }
