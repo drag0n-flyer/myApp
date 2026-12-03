@@ -217,6 +217,10 @@ fun CallScreen(
                             remote = live?.remote, local = live?.local, avatarName = viewModel.contactName(current), avatarKey = current.contactId,
                             egl = live?.eglContext, remoteVideoOn = remoteOn, mirrorLocal = front,
                         )
+                        Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(viewModel.contactName(current), style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
+                            Text(statusText(current), style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.8f))
+                        }
                     } else {
                         AudioStage(current, viewModel.contactName(current), modeText(viewModel, current), compact = landscape)
                     }

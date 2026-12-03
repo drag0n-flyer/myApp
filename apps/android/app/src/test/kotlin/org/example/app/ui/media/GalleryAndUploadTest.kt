@@ -2,6 +2,7 @@ package org.example.app.ui.media
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,7 +41,7 @@ class GalleryAndUploadTest {
 
     private fun waitForText(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun galleryShowsTheSamplePhotoAsADownloadTileAndTheSampleFileOnTheFilesTab() {
+    @Test fun galleryShowsTheSamplePhotoAsADrawnTileAndTheSampleFileOnTheFilesTab() {
         val store = SampleChatStore()
         rule.setContent {
             AppTheme { GalleryScreen(store, "chat-riya", opener = null, onBack = {}) }
@@ -48,8 +49,9 @@ class GalleryAndUploadTest {
         rule.onNodeWithText("Media and files").assertIsDisplayed()
         rule.onNodeWithText("Media").assertIsDisplayed()
         rule.onNodeWithText("Files").assertIsDisplayed()
-        // The sample photo is not downloaded: its square offers Download.
-        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Download")).fetchSemanticsNodes().isNotEmpty() }
+        // The sample photo draws itself: its square shows the picture, not a Download button.
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Photo")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasContentDescription("Download")).assertCountEquals(0)
     }
 
     @Test fun theFilesTabListsTheSampleFileWithItsSize() {

@@ -127,6 +127,6 @@ fun CallControl(
         Box(Modifier.size(buttonSize).background(fill, CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = null, tint = content)
         }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

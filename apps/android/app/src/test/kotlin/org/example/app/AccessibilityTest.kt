@@ -142,7 +142,7 @@ class AccessibilityTest {
     @Test fun chatInfo() = screen { ChatInfoScreen(store(), "chat-riya", onBack = {}, onCall = {}, onSearch = {}, onBlocked = {}) }
 
     private fun groupStore() = store().also { s -> kotlinx.coroutines.runBlocking { s.createGroup(listOf("riya", "arjun"), "Book club", null) } }
-    private fun groupId(s: SampleChatStore) = s.chats.value.first { it.isGroup }.id
+    private fun groupId(s: SampleChatStore) = s.chats.value.first { it.title == "Book club" }.id
 
     @Test fun groupInfo() { val s = groupStore(); screen { ChatInfoScreen(s, groupId(s), onBack = {}, onCall = {}, onSearch = {}, onBlocked = {}) } }
 

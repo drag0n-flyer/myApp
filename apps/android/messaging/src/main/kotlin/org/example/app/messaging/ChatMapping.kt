@@ -155,7 +155,7 @@ internal object ChatMapping {
         encryption = encryption(preferred), folderIds = folderIds, unreadCount = record.unread,
         messages = messages, isRequest = record.isRequest, modeMismatch = conversations.any { it.modeMismatch },
         pinnedAt = record.pinnedAt?.let(java.time.Instant::ofEpochMilli), muted = record.muted, archived = record.archived,
-        timerSeconds = record.timerSeconds,
+        timerSeconds = record.timerSeconds, markedUnread = record.markedUnread,
         readOnly = record.kind == ChatKind.GROUP && record.myState != org.example.app.messaging.ports.MyState.MEMBER,
     )
 

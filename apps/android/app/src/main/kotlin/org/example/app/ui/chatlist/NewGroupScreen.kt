@@ -121,7 +121,7 @@ fun NewGroupScreen(
                                 picked = if (it) picked + person.id else picked - person.id
                             },
                             leadingContent = { Avatar(person.displayName, colorKey = person.id) },
-                            headlineContent = { Text(person.displayName, maxLines = 1) },
+                            headlineContent = { Text(person.displayName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                             supportingContent = { Text(usernameText(person.username)) },
                             trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
                         )

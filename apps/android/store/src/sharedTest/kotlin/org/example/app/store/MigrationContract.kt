@@ -90,6 +90,8 @@ abstract class MigrationContract {
             assertEquals(true, chat.muted)
             assertNull(chat.pinnedAt)
             assertFalse(chat.archived)
+            assertFalse(chat.markedUnread, "version 7 flags start off for an old chat")
+            assertFalse(chat.hidden)
             assertEquals(2, chat.unread)
             assertEquals(3, repo.messages("chat-a", null, 10).size + repo.messages("chat-b", null, 10).size + repo.messages("chat-c", null, 10).size)
             assertEquals("outbox-1", repo.dueOutboxHeads(Long.MAX_VALUE).single().messageId)

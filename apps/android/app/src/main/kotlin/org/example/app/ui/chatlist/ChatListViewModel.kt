@@ -45,6 +45,10 @@ data class ChatRowModel(
     val isGroup: Boolean = false,
     /** Delivery state of the last message when it is mine (shown as a tick before the preview); null otherwise. */
     val lastStatus: org.example.app.core.chats.DeliveryStatus? = null,
+    /** The person marked the chat unread by hand: a dot shows until it is opened. */
+    val markedUnread: Boolean = false,
+    /** Whether Delete chat applies: false for a group the person is still in. */
+    val canDelete: Boolean = false,
 )
 
 data class ChatListState(
@@ -87,7 +91,7 @@ class ChatListViewModel(
                 requestCount = requests.size,
                 rows = store.chats(folder).filter { !groups || it.isGroup }.map(::rowOf),
                 archivedRows = archived.map(::rowOf),
-                archivedUnread = archived.count { it.unreadCount > 0 },
+                archivedUnread = archived.count { it.isUnread },
                 serverHost = server.host,
                 modeKey = DataModePolicy.stripLabelKey(server, user.call, network),
             )
@@ -119,7 +123,7 @@ class ChatListViewModel(
             pinned = chat.pinnedAt != null, muted = chat.muted, draft = chat.draft,
             previewSender = if (named && !fromMe) store.personName(last!!.senderId)?.takeIf { it.isNotEmpty() } ?: "" else null,
             previewFromMe = fromMe,
-            isGroup = chat.isGroup,
+            isGroup = chat.isGroup, markedUnread = chat.markedUnread, canDelete = store.canRemoveChat(chat.id),
             lastStatus = last?.takeIf { it.senderId == store.me.id && it.content !is org.example.app.core.chats.MessageContent.System }?.status,
         )
     }
@@ -135,7 +139,7 @@ class ChatListViewModel(
 
     /** Archived chats are left alone: they keep their unread count. */
     fun markAllRead() {
-        store.chats.value.filter { it.unreadCount > 0 && !it.archived }.forEach { store.markRead(it.id) }
+        store.chats.value.filter { it.isUnread && !it.archived }.forEach { store.markRead(it.id) }
     }
 
     /** False, and nothing changed, when this would be a sixth pinned chat. */
@@ -143,4 +147,6 @@ class ChatListViewModel(
     fun setMuted(chatId: String, muted: Boolean) = store.setMuted(chatId, muted)
     fun setArchived(chatId: String, archived: Boolean) = store.setArchived(chatId, archived)
     fun markRead(chatId: String) = store.markRead(chatId)
+    fun markUnread(chatId: String) = store.markUnread(chatId)
+    fun deleteChat(chatId: String) = store.removeChat(chatId)
 }

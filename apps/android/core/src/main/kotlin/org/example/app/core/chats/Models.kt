@@ -61,6 +61,11 @@ sealed interface MessageContent {
 
 /** Download state of a photo, voice message or file. */
 data class MediaState(val attachmentId: String, val phase: Phase) {
+    companion object {
+        /** A local path that starts like this is a picture the sample data draws itself: there is no file. Never a real path. */
+        const val SAMPLE_PREFIX = "sample:"
+    }
+
     sealed interface Phase {
         data object Remote : Phase
         data class Downloading(val progress: Double) : Phase
@@ -216,7 +221,12 @@ data class Chat(
     val readOnly: Boolean = false,
     /** A group chat's member list and whether this account is still in it; null for a one-to-one chat. */
     val group: org.example.app.core.groups.GroupInfo? = null,
+    /** The person marked the chat as unread (local only): it shows the unread dot until the chat is opened. */
+    val markedUnread: Boolean = false,
 ) {
+    /** Unread messages, or marked unread by hand. */
+    val isUnread: Boolean get() = unreadCount > 0 || markedUnread
+
     /** True for a group chat (`g:<conversationID>`). */
     val isGroup: Boolean get() = org.example.app.core.groups.ChatID.isGroup(id)
 

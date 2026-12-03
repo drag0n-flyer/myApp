@@ -45,7 +45,7 @@ class ChatListScreenTest {
         }
     }
 
-    private fun store() = SampleChatStore(SampleData.make(Instant.now()))
+    private fun store() = SampleChatStore(org.example.app.ui.plainSample())
 
     @Test
     fun folderChipsFilterTheList() {

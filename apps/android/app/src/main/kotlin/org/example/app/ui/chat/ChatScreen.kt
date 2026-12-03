@@ -52,6 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -161,6 +163,7 @@ fun ChatScreen(
     var text by rememberSaveable { mutableStateOf(viewModel.draft()) }
     val composerPreview = rememberComposerPreview(text, editing != null)
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var listBounds by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var forwardText by rememberSaveable { mutableStateOf<String?>(null) }
     var highlighted by remember { mutableStateOf<String?>(null) }
@@ -493,7 +496,12 @@ fun ChatScreen(
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        Box(
+            Modifier.padding(padding).onGloballyPositioned { c ->
+                val r = c.boundsInWindow()
+                listBounds = androidx.compose.ui.unit.IntRect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+            },
+        ) {
             LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true) {
                 items(rowsNewestFirst, key = { it.key }, contentType = { it::class }) { row ->
                     when (row) {
@@ -535,6 +543,8 @@ fun ChatScreen(
                                             onAction = { action -> menuFor = null; perform(action, message.id) },
                                             // Who got and read it: my own message in a group.
                                             onInfo = if (isGroup && own) ({ menuFor = null; infoFor = message.id }) else null,
+                                            region = listBounds,
+                                            alignEnd = own,
                                         )
                                     }
                                 },
@@ -640,8 +650,12 @@ private fun MessageMenu(
     onAction: (MessageAction) -> Unit,
     /** "Message info" for my message in a group; null for no such item. */
     onInfo: (() -> Unit)? = null,
+    /** The part of the window the message list fills; the menu stays inside it when it can. */
+    region: androidx.compose.ui.unit.IntRect? = null,
+    /** My message: the menu lines up with the bubble's end edge. */
+    alignEnd: Boolean = false,
 ) {
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+    MessageMenuPopup(region, alignEnd, onDismiss) {
         if (MessageAction.React in actions) {
             Row(Modifier.padding(horizontal = 8.dp)) {
                 for (emoji in MessageActions.reactionEmoji) {
@@ -667,18 +681,16 @@ private fun MessageMenu(
                 MessageAction.Delete -> R.drawable.ic_delete
                 MessageAction.React -> null
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(label)) },
-                leadingIcon = icon?.let { { Icon(painterResource(it), contentDescription = null) } },
-                onClick = { onAction(action) },
-            )
+            MenuRow(onClick = { onAction(action) }) {
+                if (icon != null) Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(end = 16.dp))
+                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+            }
         }
         if (onInfo != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.message_info)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
-                onClick = onInfo,
-            )
+            MenuRow(onClick = onInfo) {
+                Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.padding(end = 16.dp))
+                Text(stringResource(R.string.message_info), style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }

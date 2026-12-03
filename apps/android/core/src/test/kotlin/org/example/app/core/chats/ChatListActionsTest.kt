@@ -10,7 +10,11 @@ import kotlin.test.assertTrue
 class ChatListActionsTest {
     private val start = Instant.parse("2026-10-28T12:00:00Z")
     private var now = start
-    private fun store() = SampleChatStore(SampleData.make(start), clock = { now })
+    /** The sample chats without the groups and without the pre-set pin, mute and marked-unread, so each test sets its own. */
+    private fun store() = SampleChatStore(
+        SampleData.make(start).let { d -> d.copy(chats = d.chats.filter { !it.isGroup }.map { it.copy(pinnedAt = null, muted = false, markedUnread = false) }) },
+        clock = { now },
+    )
     private fun tick() { now = now.plusSeconds(10) }
     private fun ids(s: SampleChatStore) = s.chats.value.map { it.id }
 

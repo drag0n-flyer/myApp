@@ -380,7 +380,7 @@ class LiveChatStore(
         // A draft typed before its chat existed: write it now that the row is here.
         val rowIds = records.map { it.id }.toSet()
         for ((id, text) in draftsPending) if (text.isNotEmpty() && id in rowIds) write(reload = false) { persistDraft(id) }
-        val built = records.mapNotNull { record ->
+        val built = records.filter { !it.hidden }.mapNotNull { record ->
             val all = repo.conversations(record.id)
             val latest = repo.messages(record.id, null, CACHED_MESSAGES)
             // A request made only by a failed Welcome rests on the server's unproven claim of who sent it: it is not
@@ -1419,11 +1419,28 @@ class LiveChatStore(
         else -> ""
     }
 
+    override fun markUnread(chatId: String) = write { repo.setMarkedUnread(chatId, true) }
+
+    /** Local only: a group the person is still in is left alone; a one-to-one chat keeps its keys and conversation, so it can start again. */
+    override fun removeChat(chatId: String) {
+        if (!canRemoveChat(chatId)) return
+        draftsPending.remove(chatId)
+        write {
+            val row = repo.chat(chatId) ?: return@write
+            if (row.kind == ChatKind.GROUP) {
+                if (row.myState != MyState.MEMBER) repo.deleteChat(chatId)
+            } else {
+                repo.clearChat(chatId)
+            }
+        }
+    }
+
     override fun markRead(chatId: String) = write {
         val chat = repo.chat(chatId) ?: return@write
         val ids = peerMessageIds(chatId) { it.status != "read" }
-        if (chat.unread == 0 && ids.isEmpty()) return@write
+        if (chat.unread == 0 && ids.isEmpty() && !chat.markedUnread) return@write
         repo.setUnread(chatId, 0)
+        if (chat.markedUnread) repo.setMarkedUnread(chatId, false)
         repo.updateStatus(ids, "read")
         // A message request gets no receipt until it is accepted.
         if (!chat.isRequest && ids.isNotEmpty()) { receipts.read(chatId, ids); requestFlush() }
@@ -1535,6 +1552,7 @@ class LiveChatStore(
 
     override fun ensureChat(contactId: String): String {
         ensureChatRow(contactId)
+        if (!ChatID.isGroup(contactId)) runCatching { repo.unhideChat(contactId) }
         reload()
         return contactId
     }

@@ -36,6 +36,10 @@ data class ChatEntity(
     @ColumnInfo(name = "group_ver") val groupVer: Int? = null,
     @ColumnInfo(name = "members_version") val membersVersion: Long? = null,
     @ColumnInfo(name = "my_state", defaultValue = "'member'") val myState: String = "member",
+    /** Marked unread by hand. Added in version 7. */
+    @ColumnInfo(name = "marked_unread", defaultValue = "0") val markedUnread: Boolean = false,
+    /** A one-to-one chat removed from this device, shown again when a message is stored for it. Added in version 7. */
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 )
 
 /** A member of a group chat and their role. Added in version 5. */

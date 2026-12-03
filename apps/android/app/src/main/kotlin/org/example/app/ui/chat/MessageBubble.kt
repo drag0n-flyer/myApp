@@ -150,6 +150,7 @@ fun MessageBubble(
     val reactionCounts = remember(message.reactions) { message.reactions.groupingBy { it }.eachCount().entries.toList() }
     val attachment = content.isAttachment()
     val parts = rememberMetaParts(message, isOwn, attachment)
+    androidx.compose.runtime.CompositionLocalProvider(LocalMessageLongPress provides onLongPress) {
     SwipeToReply(onSwipeReply, modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().then(replyAction)
@@ -197,6 +198,7 @@ fun MessageBubble(
                 menu()
             }
         }
+    }
     }
 }
 
@@ -302,7 +304,7 @@ private fun ReplyQuote(reply: Message?, author: String, onClick: () -> Unit, own
     val description = if (reply != null) stringResource(R.string.reply_to, author) + ": " + text else text
     Row(
         modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = if (own) 0.07f else 0.05f))
-            .height(IntrinsicSize.Min).clickable(role = Role.Button, onClick = onClick)
+            .height(IntrinsicSize.Min).messageClickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))

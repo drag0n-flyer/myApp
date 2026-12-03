@@ -125,7 +125,7 @@ fun LinkPreviewCardView(card: LinkPreviewCard, modifier: Modifier = Modifier, on
         Row(verticalAlignment = Alignment.Top) {
             Column(
                 Modifier.weight(1f)
-                    .clickable(onClickLabel = open, role = Role.Button) { runCatching { uri.openUri(card.url) } }
+                    .messageClickable(onClickLabel = open, role = Role.Button) { runCatching { uri.openUri(card.url) } }
                     .semantics(mergeDescendants = true) {},
             ) {
                 if (image != null) {

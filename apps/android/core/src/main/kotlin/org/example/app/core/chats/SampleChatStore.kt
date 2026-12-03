@@ -267,7 +267,16 @@ class SampleChatStore(
 
     override fun report(chatId: String) = mutate { _reported.value = _reported.value + chatId }
 
-    override fun markRead(chatId: String) = mutate { change(chatId) { it.copy(unreadCount = 0) } }
+    override fun markRead(chatId: String) = mutate { change(chatId) { it.copy(unreadCount = 0, markedUnread = false) } }
+
+    override fun markUnread(chatId: String) = mutate { change(chatId) { it.copy(markedUnread = true) } }
+
+    override fun removeChat(chatId: String) = mutate {
+        val chat = allChats.firstOrNull { it.id == chatId } ?: return@mutate
+        if (!canRemoveChat(chatId)) return@mutate
+        allChats = allChats.filter { it.id != chat.id }
+        _profiles.value = _profiles.value - chatId
+    }
 
     override fun incomingCall(fromAccountId: String, video: Boolean): IncomingCallDecision {
         if (_contacts.value.any { it.id == fromAccountId }) return IncomingCallDecision.Ring

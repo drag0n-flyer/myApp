@@ -95,7 +95,7 @@ fun NewChatScreen(
                 ListItem(
                     modifier = Modifier.clickable(role = Role.Button) { onChoose(person.id) },
                     leadingContent = { Avatar(person.displayName, size = 48.dp, colorKey = person.id) },
-                    headlineContent = { Text(person.displayName, maxLines = 1) },
+                    headlineContent = { Text(person.displayName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     supportingContent = { Text(usernameText(person.username)) },
                 )
             }

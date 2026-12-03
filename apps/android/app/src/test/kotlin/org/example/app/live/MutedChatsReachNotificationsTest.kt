@@ -59,10 +59,12 @@ class MutedChatsReachNotificationsTest {
     fun unmutingMakesTheNextNotificationLoudAgain() {
         val store = SampleChatStore(SampleData.make(Instant.now()))
         current = store
+        // The sample data starts with two muted chats (Dev and the Family group).
+        val before = PushRuntime.mutedChatIds()
         store.setMuted("chat-arjun", true)
-        assertEquals(setOf("chat-arjun"), PushRuntime.mutedChatIds())
+        assertEquals(before + "chat-arjun", PushRuntime.mutedChatIds())
         store.setMuted("chat-arjun", false)
-        assertTrue(PushRuntime.mutedChatIds().isEmpty())
+        assertEquals(before, PushRuntime.mutedChatIds())
     }
 
     @Test

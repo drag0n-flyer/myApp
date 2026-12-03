@@ -34,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -43,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -70,8 +73,8 @@ fun PollBody(poll: MessageContent.Poll, enabled: Boolean, nameOf: (String) -> St
             val description = stringResource(R.string.poll_option_description, option.text, votes, (fraction * 100).roundToInt())
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                    .selectable(selected = selected, enabled = enabled, role = if (poll.multi) Role.Checkbox else Role.RadioButton) { onVote(option.id) }
-                    .semantics { contentDescription = description },
+                    .messageClickable(enabled = enabled, role = if (poll.multi) Role.Checkbox else Role.RadioButton) { onVote(option.id) }
+                    .semantics { this.selected = selected; contentDescription = description },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     // The row is the control; the mark only shows the state.
@@ -102,7 +105,7 @@ fun PollBody(poll: MessageContent.Poll, enabled: Boolean, nameOf: (String) -> St
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PollVotesSheet(poll: MessageContent.Poll, nameOf: (String) -> String, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -122,7 +125,7 @@ fun PollVotesSheet(poll: MessageContent.Poll, nameOf: (String) -> String, onDism
                     val name = nameOf(account)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(name, size = 32.dp, colorKey = account)
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -141,9 +144,12 @@ fun NewPollSheet(onDismiss: () -> Unit, onSend: (question: String, options: List
     val options = remember { mutableStateListOf("", "") }
     var multi by rememberSaveable { mutableStateOf(false) }
     val ready = PollRules.build(question, options) != null
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // Opens fully, so the sheet is as tall as the screen allows; the fields scroll and "Send poll" stays pinned above the
+    // navigation bar and the keyboard (the sheet's own window insets keep it clear of the system bars).
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.poll_new_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -181,9 +187,13 @@ fun NewPollSheet(onDismiss: () -> Unit, onSend: (question: String, options: List
                 Text(multiLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = multi, onCheckedChange = null)
             }
-            Button(onClick = { if (onSend(question, options.toList(), multi)) onDismiss() }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.poll_send))
-            }
+        }
+        Button(
+            onClick = { if (onSend(question, options.toList(), multi)) onDismiss() }, enabled = ready,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(stringResource(R.string.poll_send))
+        }
         }
     }
 }

@@ -220,6 +220,12 @@ private fun Thumbnail(message: Message, opener: AttachmentOpener?, cache: PhotoC
     }
     val (bitmap, videoMs) = loaded ?: (null to null)
     val label = stringResource(if (videoMs != null) R.string.media_play_video else R.string.preview_photo)
+    val sample = ChatMediaIndex.sampleName(message)
+    if (sample != null) {
+        // Sample data has no file: the picture it draws, cropped square by the tile.
+        SamplePhoto(sample, label, Modifier.fillMaxSize().clickable(role = Role.Button) { onOpen(message.id) }, aspect = null)
+        return
+    }
     Box(Modifier.fillMaxSize().clickable(role = Role.Button) { onOpen(message.id) }.semantics { contentDescription = label }) {
         if (bitmap != null) {
             Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
