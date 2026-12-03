@@ -562,11 +562,13 @@ final class AppModel {
         if let list = try? await account.devices() { linkedDevices = list }
     }
 
-    func removeDevice(id: String) async {
-        try? await account.removeDevice(id: id)
+    func removeDevice(id: String) async -> AccountError? {
+        var failure: AccountError?
+        do throws(AccountError) { try await account.removeDevice(id: id) } catch { failure = error }
         await refreshDevices()
         // The server tells the other devices; this one runs reconcile itself (the scheduler skips this device's id).
         if !linkedDevices.contains(where: { $0.id == id }) { await messaging?.reconciler.deviceRevoked(id) }
+        return failure
     }
 
     /// Deletes the account on the server, then returns to the welcome screen.
