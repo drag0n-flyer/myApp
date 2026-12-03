@@ -18,9 +18,9 @@ final class ProfileNameTests: XCTestCase {
         let field = app.textFields["profile.name.field"]
         XCTAssertTrue(field.waitToExist())
         // The field starts with the stored name; clear it, and Save is off while it is empty.
-        field.tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()   // the cursor at the end of the text
         let stored = (field.value as? String) ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: stored.count))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: stored.count + 12))
         XCTAssertFalse(app.buttons["profile.name.save"].isEnabled)
 
         field.typeText("Asha Rao")
