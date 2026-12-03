@@ -17,6 +17,8 @@ enum class UsernameCheck {
 
 sealed class AccountError : Exception() {
     data object InviteRequired : AccountError()
+    /** The server has suspended this account: sign-in answers with this. */
+    data object Suspended : AccountError()
     data object InviteInvalid : AccountError()
     data object UsernameTaken : AccountError()
     data object InvalidUsername : AccountError()

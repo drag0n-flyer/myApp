@@ -122,12 +122,13 @@ class LiveConnectionTest {
 
     private fun connection(pingMs: Long = 25_000): LiveConnection {
         if (!serverStarted) { server.start(); serverStarted = true }
-        val client = ServerClient(server.url("/"), store, OkHttpClient())
+        val client = ServerClient(server.url("/"), store, OkHttpClient()).also { this.client = it }
         client.setOnUnauthorized { unauthorized++; reasons += it }
         return LiveConnection(client, OkHttpClient(), clock, Random(1), pingIntervalMillis = pingMs).also { live = it }
     }
 
     private var serverStarted = false
+    private var client: ServerClient? = null
     private val reasons = java.util.concurrent.CopyOnWriteArrayList<org.example.app.net.SignOutReason>()
 
     private fun <T> eventually(what: String, block: () -> T?): T {
@@ -376,6 +377,26 @@ class LiveConnectionTest {
         clock.advance(120_000)
         Thread.sleep(300)
         assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun suspended4004KeepsTheSessionWaitsAMinuteAndReconnectsByItself() = runBlocking {
+        upgrade(); upgrade()
+        val c = connection()
+        c.start()
+        eventually("s") { serverSockets.poll() }.close(4004, "suspended")
+        eventually("suspended") { if (client!!.suspended.value) true else null }
+        assertEquals(0, unauthorized)
+        assertNotNull(store.current)
+        assertTrue(c.states.value != ConnectionState.Revoked)
+        eventually("a one-minute wait") { if (60_000L in clock.requestedCopy()) true else null }
+        assertEquals(1, server.requestCount)
+        clock.advance(60_000)
+        awaitState(c, ConnectionState.Connected)
+        eventually("a second socket") { serverSockets.poll() }
+        clock.advance(30_000)
+        eventually("recovered") { if (!client!!.suspended.value) true else null }
+        assertEquals(2, server.requestCount)
     }
 
     @Test

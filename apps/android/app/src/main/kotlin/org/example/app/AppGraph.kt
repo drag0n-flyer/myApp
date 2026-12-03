@@ -122,8 +122,9 @@ private const val SHUTDOWN_MS = 10_000L
  * The status from the socket state, whether the session is gone and the network. A replaced or revoked socket, or a
  * session that ended, will not reconnect by itself: that is Offline, not "Connecting…" forever.
  */
-internal fun statusOf(socket: ConnectionState?, sessionGone: Boolean, networkUp: Boolean): ConnectionStatus = when {
+internal fun statusOf(socket: ConnectionState?, sessionGone: Boolean, networkUp: Boolean, suspended: Boolean = false): ConnectionStatus = when {
     sessionGone || socket == ConnectionState.Replaced || socket == ConnectionState.Revoked -> ConnectionStatus.Offline
+    suspended && networkUp -> ConnectionStatus.Suspended
     else -> ConnectionStatus.from(socketConnected = socket == ConnectionState.Connected, hasNetwork = networkUp)
 }
 
@@ -248,6 +249,8 @@ class AppGraph(
     private val socketState = MutableStateFlow<ConnectionState?>(null)
     /** True once the session that was open has ended (sign-out, revocation): nothing will reconnect. */
     private val sessionGone = MutableStateFlow(false)
+    /** The server answers `account_suspended` to this session: a notice, never a sign-out. */
+    private val accountSuspended = MutableStateFlow(false)
     /** The system's current default network (any object: the callbacks' `Network`, or a test's stand-in). */
     private var defaultNetwork: Any? = null
 
@@ -257,7 +260,7 @@ class AppGraph(
      */
     val connectionStatus: StateFlow<ConnectionStatus> =
         if (sampleData) MutableStateFlow(ConnectionStatus.Connected)
-        else combine(socketState, sessionGone, networkUp, ::statusOf)
+        else combine(socketState, sessionGone, networkUp, accountSuspended, ::statusOf)
             .stateIn(scope, SharingStarted.Eagerly, statusOf(null, false, networkUp.value))
 
     /** The system reports a default network. Also the test seam. */
@@ -569,6 +572,7 @@ class AppGraph(
         val live = session.socket.socket
         sessionGone.value = false
         session.scope.launch { live.states.collect { socketState.value = it } }
+        session.scope.launch { session.client.suspended.collect { accountSuspended.value = it } }
         // The socket's events have one collector: the watcher. A pushed inbox item is read on the way through.
         // Call frames go on to the session's `LiveCallEngine`.
         val events = live.events.onEach {
@@ -610,6 +614,7 @@ class AppGraph(
             if (it != null) liveSignals = null
         }.also {
             socketState.value = null
+            accountSuspended.value = false
             if (it != null) sessionGone.value = true
         }
     }

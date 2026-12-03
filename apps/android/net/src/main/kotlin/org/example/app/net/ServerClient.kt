@@ -36,11 +36,15 @@ import org.example.app.contracts.ServerException
  */
 enum class SignOutReason { Revoked, SessionEnded }
 
+/** A suspended account is tried again at most this often. */
+internal const val SUSPENDED_RETRY_MS = 60_000L
+
 class ServerClient internal constructor(
     internal val baseUrl: HttpUrl,
     private val session: SessionStore,
     http: OkHttpClient,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     constructor(host: String, session: SessionStore, http: OkHttpClient = OkHttpClient()) :
         this(HttpUrl.Builder().scheme("https").host(host).build(), session, http)
@@ -66,6 +70,25 @@ class ServerClient internal constructor(
 
     /** Attachment transfers have no whole-call cap; connect, read and write timeouts still apply. */
     internal val rawHttp: OkHttpClient = base.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
+
+    private val _suspended = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /**
+     * True while the server answers `account_suspended` (403) to signed-in requests. This is not a sign-out: the session and
+     * all local data stay. While it is true a signed-in request goes out at most once a minute; any success clears it.
+     */
+    val suspended: kotlinx.coroutines.flow.StateFlow<Boolean> = _suspended
+
+    @Volatile private var suspendedAt = 0L
+
+    internal fun noteSuspended() {
+        suspendedAt = clock()
+        _suspended.value = true
+    }
+
+    internal fun noteReachable() {
+        _suspended.value = false
+    }
 
     private var onUnauthorized: (suspend (SignOutReason) -> Unit)? = null
     private val unauthorizedLock = Mutex()
@@ -133,9 +156,13 @@ class ServerClient internal constructor(
                 }
             }
         }
-        if (outcome is StreamResponse) return outcome
+        if (outcome is StreamResponse) {
+            if (auth == Auth.Session) noteReachable()
+            return outcome
+        }
         outcome as ServerException
         if (outcome.status == 401 && auth == Auth.Session) handleUnauthorized(sentAt, outcome.code == "unauthorized")
+        if (outcome.code == "account_suspended" && auth == Auth.Session) noteSuspended()
         throw outcome
     }
 
@@ -166,6 +193,7 @@ class ServerClient internal constructor(
         // Generation first: a save between the two reads then only makes this request look older, never newer.
         val sentAt = session.generation
         if (auth == Auth.Session) {
+            if (_suspended.value && clock() - suspendedAt < SUSPENDED_RETRY_MS) throw ServerException(403, "account_suspended", null, null)
             val s = session.current ?: throw ServerException(401, "unauthorized", null, null)
             rb.header("Authorization", "Bearer ${s.token}")
         }
@@ -197,9 +225,13 @@ class ServerClient internal constructor(
                 }
             }
         }
-        if (outcome is RawResponse) return outcome
+        if (outcome is RawResponse) {
+            if (auth == Auth.Session) noteReachable()
+            return outcome
+        }
         outcome as ServerException
         if (outcome.status == 401 && auth == Auth.Session) handleUnauthorized(sentAt, outcome.code == "unauthorized")
+        if (outcome.code == "account_suspended" && auth == Auth.Session) noteSuspended()
         throw outcome
     }
 

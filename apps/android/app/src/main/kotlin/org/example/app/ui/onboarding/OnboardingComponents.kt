@@ -100,6 +100,7 @@ fun HeroIcon(@androidx.annotation.DrawableRes icon: Int, modifier: Modifier = Mo
 /** The plain-words text for an error, announced to TalkBack when it appears. */
 @Composable
 fun accountErrorText(error: AccountError): String = when (error) {
+    AccountError.Suspended -> stringResource(R.string.err_account_suspended)
     AccountError.InviteRequired -> stringResource(R.string.err_invite_required)
     AccountError.InviteInvalid -> stringResource(R.string.err_invite_invalid)
     AccountError.UsernameTaken -> stringResource(R.string.err_username_taken)

@@ -327,8 +327,10 @@
     <string name="call_declined">Call declined</string>
     <string name="call_no_answer">No answer</string>
     <string name="call_answered_elsewhere">Answered on another device</string>
+    <string name="status_suspended">This account is suspended on this server. Contact the person who runs it.</string>
+    <string name="err_account_suspended">This account is suspended on this server. Contact the person who runs it.</string>
     <string name="call_failed">Call failed</string>
-    <string name="call_unavailable">Calls aren't available on this server.</string>
+    <string name="call_unavailable">Calls aren\'t available on this server.</string>
     <string name="call_unavailable_ok">OK</string>
     <string name="call_network_a11y">Network %1$s</string>
     <string name="call_mode_pill_auto">%1$s · %2$s</string>

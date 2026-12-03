@@ -31,9 +31,11 @@ class ServerClientTest {
     private val store = SessionStore(MemorySecretStore())
     private val session = Session("example.org", "a1", "d1", "tok")
 
+    private var nowMs = 1_000_000L
+
     private fun client(): ServerClient {
         server.start()
-        return ServerClient(server.url("/"), store, OkHttpClient())
+        return ServerClient(server.url("/"), store, OkHttpClient(), clock = { nowMs })
     }
 
     @AfterTest
@@ -330,5 +332,48 @@ class ServerClientTest {
         server.enqueue(MockResponse().setBody("""{"nope":1}"""))
         val e = assertFailsWith<ServerException> { client().get(Auth.None) }
         assertEquals("decoding", e.code)
+    }
+
+    private val suspended = """{"error":{"code":"account_suspended","message":"x"}}"""
+
+    @Test
+    fun aSuspendedAnswerSignsNoOneOutAndKeepsTheSession() = runBlocking {
+        val c = client()
+        store.save(session)
+        var signedOut = 0
+        c.setOnUnauthorized { signedOut++ }
+        server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
+        val e = assertFailsWith<ServerException> { c.get(Auth.Session) }
+        assertEquals("account_suspended", e.code)
+        assertEquals(403, e.status)
+        assertEquals(0, signedOut)
+        assertEquals(session, store.current)
+        assertEquals(true, c.suspended.value)
+    }
+
+    @Test
+    fun whileSuspendedASignedInRequestGoesOutAtMostOnceAMinuteAndASuccessEndsIt() = runBlocking {
+        val c = client()
+        store.save(session)
+        server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
+        assertFailsWith<ServerException> { c.get(Auth.Session) }
+        assertEquals(1, server.requestCount)
+        nowMs += 59_000
+        val e = assertFailsWith<ServerException> { c.get(Auth.Session) }
+        assertEquals("account_suspended", e.code)
+        assertEquals(1, server.requestCount, "a second request went out inside the minute")
+        // Sign-in calls are not held back: they answer for themselves.
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        c.get(Auth.None)
+        assertEquals(2, server.requestCount)
+        nowMs += 2_000
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        c.get(Auth.Session)
+        assertEquals(3, server.requestCount)
+        assertEquals(false, c.suspended.value)
+        // Still suspended: the next try is a minute after the last answer, not at once.
+        server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
+        assertFailsWith<ServerException> { c.get(Auth.Session) }
+        assertEquals(4, server.requestCount)
     }
 }

@@ -26,7 +26,13 @@ import org.example.app.core.account.ConnectionStatus
 @Composable
 fun ConnectionBanner(status: ConnectionStatus, modifier: Modifier = Modifier) {
     if (status == ConnectionStatus.Connected) return
-    val label = stringResource(if (status == ConnectionStatus.Connecting) R.string.status_connecting else R.string.status_offline)
+    val label = stringResource(
+        when (status) {
+            ConnectionStatus.Connecting -> R.string.status_connecting
+            ConnectionStatus.Suspended -> R.string.status_suspended
+            else -> R.string.status_offline
+        },
+    )
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) { contentDescription = label },
@@ -38,7 +44,8 @@ fun ConnectionBanner(status: ConnectionStatus, modifier: Modifier = Modifier) {
             } else {
                 Icon(painterResource(R.drawable.ic_warning), contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The suspended notice is a sentence and may take two lines.
+            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (status == ConnectionStatus.Suspended) 3 else 1)
         }
     }
 }

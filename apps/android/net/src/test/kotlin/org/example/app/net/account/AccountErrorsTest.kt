@@ -27,4 +27,10 @@ class AccountErrorsTest {
         assertEquals(AccountError.LinkExpired, AccountErrors.map(err("expired"), link = true))
         assertEquals(AccountError.LinkExpired, AccountErrors.map(err("not_found"), link = true))
     }
+
+    @Test
+    fun aSuspendedAccountIsItsOwnError() {
+        assertEquals(AccountError.Suspended, AccountErrors.map(err("account_suspended")))
+        assertEquals(AccountError.Suspended, AccountErrors.map(err("account_suspended"), link = true))
+    }
 }

@@ -593,6 +593,15 @@ class AppGraphTest {
     }
 
     @Test
+    fun aSuspendedAccountShowsTheNoticeNotOfflineAndNeverSignedOut() {
+        assertEquals(ConnectionStatus.Suspended, statusOf(ConnectionState.Disconnected, sessionGone = false, networkUp = true, suspended = true))
+        assertEquals(ConnectionStatus.Suspended, statusOf(ConnectionState.Connected, sessionGone = false, networkUp = true, suspended = true))
+        assertEquals(ConnectionStatus.Connected, statusOf(ConnectionState.Connected, sessionGone = false, networkUp = true, suspended = false))
+        // No network is still no network; a session that ended is still ended.
+        assertEquals(ConnectionStatus.Offline, statusOf(null, sessionGone = true, networkUp = true, suspended = true))
+    }
+
+    @Test
     fun aReplacedOrEndedSessionIsOfflineNotConnectingForever() {
         assertEquals(ConnectionStatus.Offline, statusOf(ConnectionState.Replaced, sessionGone = false, networkUp = true))
         assertEquals(ConnectionStatus.Offline, statusOf(ConnectionState.Revoked, sessionGone = false, networkUp = true))

@@ -189,6 +189,13 @@ class LiveConnection internal constructor(
                 return
             }
             if (outcome.code == 4001) return finish(id, ConnectionState.Replaced)
+            if (outcome.code == 4004 || outcome.httpStatus == 403) {
+                // Suspended on this server: not a sign-out and nothing is wiped. Try again in a minute, by itself.
+                client.noteSuspended()
+                setState(id, ConnectionState.Disconnected)
+                clock.delay(org.example.app.net.SUSPENDED_RETRY_MS)
+                continue
+            }
             setState(id, ConnectionState.Disconnected)
             val wait = synchronized(lock) {
                 if (stable) {
@@ -227,6 +234,8 @@ class LiveConnection internal constructor(
                 openJobs += launch {
                     clock.delay(30_000)
                     synchronized(lock) { if (id == runId) stable = true }
+                    // Held for a while without the server closing it with 4004: the account is not suspended (any success also clears it).
+                    client.noteReachable()
                 }
                 openJobs += launch {
                     while (true) {
