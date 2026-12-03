@@ -23,6 +23,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SmokeTest {
     @get:Rule val rule = createEmptyComposeRule()
+
+    /** A call asks for the microphone first; the system dialog would hide the app, so the test grants it up front. */
+    @get:Rule val microphone: androidx.test.rule.GrantPermissionRule =
+        androidx.test.rule.GrantPermissionRule.grant(android.Manifest.permission.RECORD_AUDIO)
     private lateinit var scenario: ActivityScenario<MainActivity>
 
     /** The live services are the default since task I1: this test asks for the sample ones. */
