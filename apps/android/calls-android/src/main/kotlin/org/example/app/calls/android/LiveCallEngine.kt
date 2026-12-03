@@ -106,7 +106,7 @@ class LiveCallEngine(
     @Volatile private var mediaJob: Job? = null
     @Volatile private var ticker: Job? = null
     /** The ICE servers fetched before an outgoing call was placed; the next media setup uses them once instead of asking again. */
-    @Volatile private var preflightIce: List<org.example.app.calls.session.IceServer>? = null
+    @Volatile private var preflightIce: Pair<String, List<org.example.app.calls.session.IceServer>>? = null
     /** Calls whose history (or missed notice) is written: each is written once. */
     private val recorded = LinkedHashSet<String>()
 
@@ -131,12 +131,13 @@ class LiveCallEngine(
         val peer = peers.peer(contactId)
         // The calling screen is up at once; the server is asked for the ICE servers once and that answer is kept for the media setup.
         preflightIce = null
+        val id = newCallId()
         val net0 = callContext(peer?.isContact == true).network
         _state.value = CallState(contactId, CallPhase.Connecting, video, false, DataMode.entries.first(), net0)
         // A server with calls off says so on the ICE-server fetch: stop before anything is placed or written. A server that
         // does not answer within three seconds is not waited for: the call goes on as it did before this check existed.
         try {
-            preflightIce = kotlinx.coroutines.withTimeoutOrNull(PREFLIGHT_MS) { signaling.iceServers() }
+            preflightIce = kotlinx.coroutines.withTimeoutOrNull(PREFLIGHT_MS) { signaling.iceServers() }?.let { id to it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
@@ -151,12 +152,12 @@ class LiveCallEngine(
             }
         } catch (_: Exception) {
         }
-        val id = newCallId()
         begin(id, peer?.contact ?: Contact(contactId, "", ""), isOutgoing = true, contact = peer?.isContact == true)
         // The call service starts before anything goes out: a phone that refuses it fails the call before it rings anyone.
         try {
             controller.reportOutgoing(CallInfo(id, contact, video))
         } catch (_: Exception) {
+            preflightIce = null // the call never started: its servers must not be used by another call
             val net = callContext(isContact).network
             _state.value = CallState(contactId, CallPhase.Ended(CallEndReason.Failed), video, false, DataMode.entries.first(), net)
             return@enqueue
@@ -366,6 +367,13 @@ class LiveCallEngine(
 
     private suspend fun seal(frame: CallEffect.SendFrame): ByteArray = sealer.seal(requireNotNull(frame.payload), contact.id)
 
+    /** The servers fetched before this call was placed, once, and only for that call. */
+    private fun takePreflight(): List<org.example.app.calls.session.IceServer>? {
+        val kept = preflightIce
+        preflightIce = null
+        return kept?.takeIf { it.first == callId }?.second
+    }
+
     private suspend fun configure(effect: CallEffect.ConfigureMedia): CallEvent? {
         closeMedia()
         return try {
@@ -374,7 +382,7 @@ class LiveCallEngine(
                 session = s
                 mediaJob = scope.launch { s.events.collect { submit(CallEvent.Media(it)) } }
             }
-            s.configure(preflightIce?.also { preflightIce = null } ?: signaling.iceServers(), effect.policy, effect.video)
+            s.configure(takePreflight() ?: signaling.iceServers(), effect.policy, effect.video)
             null
         } catch (e: CancellationException) {
             throw e

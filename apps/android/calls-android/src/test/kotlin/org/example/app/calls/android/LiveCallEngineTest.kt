@@ -96,7 +96,10 @@ class LiveCallEngineTest {
         var iceError: Exception? = null
         val iceFetches = java.util.concurrent.atomic.AtomicInteger()
         @Volatile var iceGate: CompletableDeferred<Unit>? = null
-        override suspend fun iceServers(): List<IceServer> { iceFetches.incrementAndGet(); iceGate?.await(); iceError?.let { throw it }; return emptyList() }
+        override suspend fun iceServers(): List<IceServer> {
+            val n = iceFetches.incrementAndGet(); iceGate?.await(); iceError?.let { throw it }
+            return listOf(IceServer(listOf("turn:fetch$n"), "u", "c"))
+        }
     }
 
     private class FakeMedia : MediaSession {
@@ -105,7 +108,8 @@ class LiveCallEngineTest {
         val closeCalls = java.util.concurrent.atomic.AtomicInteger()
         @Volatile var closeDelayMs = 0L
         @Volatile var configured = false
-        override suspend fun configure(iceServers: List<IceServer>, policy: IceTransportPolicy, video: Boolean) { configured = true }
+        @Volatile var lastIce: List<IceServer> = emptyList()
+        override suspend fun configure(iceServers: List<IceServer>, policy: IceTransportPolicy, video: Boolean) { lastIce = iceServers; configured = true }
         val offers = mutableListOf<Boolean>()
         val offerProfiles = mutableListOf<AudioProfile>()
         override suspend fun makeOffer(receive: AudioProfile, iceRestart: Boolean): String { offers += iceRestart; offerProfiles += receive; return SDP }
@@ -225,6 +229,21 @@ class LiveCallEngineTest {
         advanceTimeBy(200)
         runCurrent()
         assertTrue(h.controller.log.any { it.startsWith("outgoing:") }, "the call went on")
+    }
+
+    @Test
+    fun aCallThatFailsToStartLeavesNoIceServersForTheNextCall() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.controller.serviceRefused = true
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(CallPhase.Ended(CallEndReason.Failed), h.engine.state.value?.phase)
+        h.controller.serviceRefused = false
+        h.engine.ring(ring())
+        runCurrent()
+        h.engine.answer(video = false)
+        runCurrent()
+        assertEquals(listOf("turn:fetch2"), h.session.lastIce.flatMap { it.urls }, "fetched fresh for this call, not the earlier call's")
     }
 
     @Test

@@ -47,14 +47,20 @@ class AccountActions(
 
     /** Starts [action] unless one is running (then it does nothing). */
     fun start(action: ProfileAction) {
-        launch(action, { if (it is AccountError.Network) R.string.status_offline else R.string.err_server }) {
+        launch(action, {
+            when (it) {
+                is AccountError.Network -> R.string.status_offline
+                is AccountError.Suspended -> R.string.err_account_suspended
+                else -> R.string.err_server
+            }
+        }) {
             if (action == ProfileAction.SigningOut) signOut() else deleteAccount()
         }
     }
 
     /** Saves the display name unless an action is running (then it does nothing). Any failure is [R.string.profile_name_error]. */
     fun saveName(name: String) {
-        launch(ProfileAction.SavingName, { R.string.profile_name_error }) { saveName.invoke(name) }
+        launch(ProfileAction.SavingName, { if (it is AccountError.Suspended) R.string.err_account_suspended else R.string.profile_name_error }) { saveName.invoke(name) }
     }
 
     private fun launch(action: ProfileAction, errorOf: (Exception) -> Int, work: suspend () -> Unit) {

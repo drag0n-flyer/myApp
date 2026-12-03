@@ -74,6 +74,9 @@ class ChatViewModel(
     private var refreshOldest: String? = null
 
     // Only this chat matters: other chats changing must not recompute anything.
+    /** True while the chat is on screen and the app is in the foreground; the screen reports it. A message that arrives while it is true is read. */
+    private val visible = MutableStateFlow(true)
+
     private val chatFlow = combine(store.chats, store.requests) { chats, requests ->
         chats.firstOrNull { it.id == chatId } ?: requests.firstOrNull { it.id == chatId }
     }.distinctUntilChanged()
@@ -89,6 +92,11 @@ class ChatViewModel(
         val chat = store.chat(chatId)
         firstUnreadId = chat?.let { ChatTimeline.firstUnreadId(it.messages, it.unreadCount, store.me.id) }
         store.markRead(chatId)
+        // A reply that arrives while this chat is open and visible is read at once (and its receipt goes if receipts are on).
+        // Not on screen, or the app in the background: it stays unread, and the next open or return reads it.
+        viewModelScope.launch {
+            combine(chatFlow, visible) { chat, on -> chat != null && on && chat.unreadCount > 0 }.collect { due -> if (due) store.markRead(chatId) }
+        }
         viewModelScope.launch {
             var seen: List<Message>? = null
             chatFlow.collect { chat ->
@@ -168,6 +176,8 @@ class ChatViewModel(
         signals?.messageSent(chatId)
         return true
     }
+
+    fun setVisible(on: Boolean) { visible.value = on }
 
     /** The chat screen was left: a typing signal that is out ends at once. Sends nothing when none is out. */
     fun leftChat() { signals?.messageSent(chatId) }

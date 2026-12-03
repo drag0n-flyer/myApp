@@ -126,10 +126,10 @@ class SendAttachmentTest {
     }
 
     /** One app session over the fixture's database; a second one models the app started again (with the start-up sweep). */
-    private fun session(f: Fixture, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session =
-        sessionOver(f, f.d.repo, stage)
+    private fun session(f: Fixture, retryMs: Long = 100L, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session =
+        sessionOver(f, f.d.repo, retryMs, stage)
 
-    private fun sessionOver(f: Fixture, repo: org.example.app.messaging.ports.Repository, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
+    private fun sessionOver(f: Fixture, repo: org.example.app.messaging.ports.Repository, retryMs: Long = 100L, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
         val d = f.d
         val api = UploadApi(d.api)
         val scope = CoroutineScope(Dispatchers.Default + Job())
@@ -143,7 +143,7 @@ class SendAttachmentTest {
                 override suspend fun unblock(accountId: String) = Unit
                 override suspend fun report(accountId: String, conversationId: String?, messages: List<ReportedLine>) = Unit
             },
-            scope = scope, mediaPreparer = f.preparer, stageSource = stage, suspendedRetryMs = 100L,
+            scope = scope, mediaPreparer = f.preparer, stageSource = stage, suspendedRetryMs = retryMs,
             // What `MediaCache.sweep` does at app start: the outgoing (temp) folder is emptied.
             mediaSweep = { f.dirs.tempDir.listFiles()?.forEach { it.deleteRecursively() } },
         )
@@ -383,6 +383,18 @@ class SendAttachmentTest {
         s.store.settle()
         assertEquals("up1", assertIs<ContentEnvelope.File>(peerGot(f, id)).a.id)
         assertFalse(statusOf(f, id) == "failed")
+    }
+
+    @Test
+    fun signOutWhileAnUploadWaitsOutASuspensionDoesNotWaitForTheRetryInterval() = runBlocking<Unit> {
+        val f = fixture()
+        val s = session(f, retryMs = 60_000L)
+        s.api.suspended = true
+        s.store.sendAttachment(staged(f).path, MediaKind.File, "acc-ana")
+        waitUntil("the first ask while suspended") { s.api.attempts.get() >= 1 }
+        val started = System.currentTimeMillis()
+        kotlinx.coroutines.withTimeout(5_000) { s.store.shutdown() }
+        assertTrue(System.currentTimeMillis() - started < 5_000, "the wait stops at once on close")
     }
 
     @Test

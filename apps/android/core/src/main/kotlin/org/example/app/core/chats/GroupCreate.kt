@@ -6,6 +6,8 @@ class GroupCreated(val chatId: String, val notAdded: List<String>)
 /** A group that could not be made. Nothing was left behind except, for [Reason.Other] after the server made it, a group that finishes later. */
 class GroupCreateFailed(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
     enum class Reason {
+        /** The account is suspended on this server: "not now", the same sentence as everywhere else. */
+        Suspended,
         /** Nobody picked could be added (no device ready yet). */
         NobodyReachable,
         /** The server does not know one of the people. */

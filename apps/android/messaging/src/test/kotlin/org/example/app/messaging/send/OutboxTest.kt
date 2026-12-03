@@ -291,14 +291,44 @@ class OutboxTest {
     fun controlMessageExpiresAfter24Hours() = runTest {
         val (rig, _) = joined()
         rig.ana1.outbox.enqueueControl("acc-bob") { id, at -> ContentEnvelope.Delete(id, at, "m-1") }
-        // One attempt answered with a retryable error first: only then does the age limit apply.
-        rig.server.failNextMessages = 1
+        // The age limit applies when an attempt answers with a retryable error: two such answers here.
+        rig.server.failNextMessages = 2
         rig.ana1.outbox.flush()
         val before = rig.server.messages.size
         rig.ana1.nowMs = NOW + 24 * 3_600_000L + 1
         rig.ana1.outbox.flush()
         assertEquals(before, rig.server.messages.size, "an expired control message is not sent")
         assertTrue(rig.ana1.repo.dueOutbox(Long.MAX_VALUE).isEmpty(), "and leaves the queue")
+    }
+
+    @Test
+    fun aRowRetriedOnceThenHeldThroughALongSuspensionIsStillSentAfterTheLift() = runTest {
+        val (rig, _) = joined()
+        rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
+        rig.server.failNextMessages = 1
+        rig.ana1.outbox.flush() // a retryable answer while offline
+        rig.server.suspended = true
+        rig.ana1.nowMs = NOW + 25 * 3_600_000L // suspended for more than a day, the process alive
+        rig.ana1.outbox.flush()
+        assertEquals("sending", rig.ana1.repo.message("m-1")?.status, "held, not failed by age")
+        rig.server.suspended = false
+        rig.ana1.outbox.flush()
+        assertEquals(1, rig.posted("m-1").size, "sent after the lift")
+        assertEquals("sent", rig.ana1.repo.message("m-1")?.status)
+    }
+
+    @Test
+    fun aSuspendedAccountWhileTheConversationIsLookedUpHoldsTheRowWithoutAnAttempt() = runTest {
+        val rig = Rig().start()
+        rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
+        rig.server.suspended = true
+        repeat(Outbox.MAX_ATTEMPTS + 2) { rig.ana1.outbox.flush() }
+        val held = rig.ana1.repo.dueOutbox(Long.MAX_VALUE).single { it.messageId == "m-1" }
+        assertEquals(0, held.attempts)
+        assertEquals("sending", rig.ana1.repo.message("m-1")?.status)
+        rig.server.suspended = false
+        rig.ana1.outbox.flush()
+        assertEquals(1, rig.posted("m-1").size)
     }
 
     @Test

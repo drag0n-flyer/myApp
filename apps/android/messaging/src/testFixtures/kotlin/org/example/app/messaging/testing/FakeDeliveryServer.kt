@@ -207,6 +207,7 @@ class FakeDeliveryServer(var defaultMode: String = "e2ee") {
 
         private suspend fun call(name: String) {
             synchronized(lock) { calls += "$identity $name" }
+            if (this@FakeDeliveryServer.suspended) throw ServerException(0, "network", null, null, suspended = true)
             onCall?.invoke(identity, name)
         }
 

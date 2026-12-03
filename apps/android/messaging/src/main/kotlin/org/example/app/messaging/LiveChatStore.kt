@@ -311,9 +311,13 @@ class LiveChatStore(
         writesInFlight.first { it == 0 }
     }
 
+    /** Completed by [shutdown]: ends the waits of work that is pausing for a suspended account. */
+    private val closedSignal = CompletableDeferred<Unit>()
+
     /** Stops the store before its data is wiped (sign-out): later work does nothing. */
     suspend fun shutdown() {
         closed.set(true)
+        closedSignal.complete(Unit)
         settle()
         problems.value = emptyMap() // nothing of this account is kept past sign-out
     }
@@ -996,7 +1000,9 @@ class LiveChatStore(
                 throw e
             } catch (e: org.example.app.contracts.ServerException) {
                 if (!e.suspended) { failUpload(id); return }
-                delay(suspendedRetryMs)
+                // Asked again after a pause; a sign-out or wipe (close) ends the wait at once and leaves the row as it is.
+                kotlinx.coroutines.withTimeoutOrNull(suspendedRetryMs) { closedSignal.await() }
+                if (closed.get()) return
             } catch (_: Exception) {
                 failUpload(id)
                 return
@@ -1582,7 +1588,7 @@ class LiveChatStore(
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
             throw GroupCreateFailed(
-                when (e.code) {
+                if (e.suspended) GroupCreateFailed.Reason.Suspended else when (e.code) {
                     "not_found" -> GroupCreateFailed.Reason.NotFound
                     "group_full" -> GroupCreateFailed.Reason.Full
                     else -> GroupCreateFailed.Reason.Other

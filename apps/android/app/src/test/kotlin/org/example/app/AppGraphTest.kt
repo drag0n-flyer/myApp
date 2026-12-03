@@ -935,20 +935,57 @@ class AppGraphTest {
     }
 
     @Test
-    fun whenASuspensionLiftsTheSessionStartWorkRunsAgain() = runBlocking {
-        val flow = kotlinx.coroutines.flow.MutableStateFlow(false)
-        val seen = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
-        val lifts = AtomicInteger(0)
-        val job = kotlinx.coroutines.GlobalScope.launch { flow.collectLifts({ seen += it }) { lifts.incrementAndGet() } }
-        fun settle(n: Int) { val end = System.currentTimeMillis() + 5_000; while (seen.size < n && System.currentTimeMillis() < end) Thread.sleep(5) }
-        settle(1)
-        assertEquals(0, lifts.get(), "not suspended at the start is not a lift")
-        flow.value = true; settle(2)
-        assertEquals(0, lifts.get())
-        flow.value = false; settle(3)
-        Thread.sleep(50)
-        assertEquals(1, lifts.get())
-        job.cancel()
+    fun whenASuspensionLiftsTheSessionStartWorkRunsAgainButNeverTheStartupSweep() = runBlocking {
+        val flow = MutableStateFlow(false)
+        saveSession()
+        val graph = AppGraph(context, sampleData = false, scope = scope, platform = platform())
+        graph.suspensionOf = { flow }
+        val session = assertNotNull(graph.openSession())
+        session.chatStore.settle()
+        // The session's own first start-up must be over before the partial download is made.
+        run {
+            var last = -1
+            var steady = 0
+            val end = System.currentTimeMillis() + 10_000
+            while (steady < 5 && System.currentTimeMillis() < end) {
+                Thread.sleep(100)
+                val now = requests.get()
+                if (now == last) steady++ else { steady = 0; last = now }
+            }
+        }
+        val part = File(root, "media/blobs").apply { mkdirs() }.resolve("x.enc.part").apply { writeText("partial") }
+        val before = requests.get()
+        flow.value = true
+        Thread.sleep(200)
+        flow.value = false
+        val end = System.currentTimeMillis() + 10_000
+        while (requests.get() == before && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertTrue(requests.get() > before, "the session start work ran again")
+        Thread.sleep(300)
+        assertTrue(part.exists(), "a download in progress keeps its partial file: the startup sweep does not run on a lift")
+    }
+
+    @Test
+    fun signOutWithNoOpenSessionWhileSuspendedWipesLocally() = runBlocking {
+        saveSession()
+        val graph = AppGraph(context, sampleData = false, scope = scope, platform = platform())
+        val deletes = mutableListOf<String>()
+        answer = { r ->
+            if (r.method == "DELETE") synchronized(deletes) { deletes += r.url.encodedPath }
+            403 to """{"error":{"code":"account_suspended","message":"x"}}"""
+        }
+        graph.signOut()
+        assertEquals(emptyList(), synchronized(deletes) { deletes.toList() })
+        assertEquals(AccountState.SignedOut, graph.accountState)
+        assertTrue(File(root, "secrets").listFiles().isNullOrEmpty(), "the session is gone")
+    }
+
+    @Test
+    fun savingTheNameWhileSuspendedSaysSuspendedNotOffline() = runBlocking {
+        val (graph, _) = opened()
+        answer = { _ -> 403 to """{"error":{"code":"account_suspended","message":"x"}}""" }
+        assertFailsWith<AccountError.Suspended> { graph.saveDisplayName("New Name") }
+        Unit
     }
 
     @Test

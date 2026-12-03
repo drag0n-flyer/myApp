@@ -208,20 +208,15 @@ class Outbox(
         }
         // A control message has no message row; its envelope time is when it was queued.
         val queuedAt = repo.message(item.messageId)?.receivedAt ?: envelope.at
-        // The age limit applies only to a row that an attempt in this process answered with a retryable error (not a
-        // suspended one): a row found old after a restart gets its attempt first, so it never fails without a request.
-        if (clock.now() - queuedAt > MAX_AGE_MS && item.messageId in retriedHere) {
-            repo.completeSend(item.messageId, "failed")
-            return true
-        }
         val stored = if (item.ciphertext != null && item.cipherEpoch != null && item.cipherConversation != null) StoredCiphertext(item.cipherConversation, item.cipherEpoch, item.ciphertext) else null
         return when (attempt(envelope, item.chatId, item.messageId, stored)) {
             Outcome.Sent -> true.also { repo.completeSend(item.messageId, "sent") }
             Outcome.Failed -> true.also { repo.completeSend(item.messageId, "failed") }
             Outcome.Waiting -> false
             Outcome.Retry -> {
-                retriedHere += item.messageId
-                if (item.attempts + 1 >= MAX_ATTEMPTS) {
+                // The age limit is applied here, after an attempt that answered with a retryable error that is not a
+                // suspended one: a row never fails by age before a request has gone out for it in this run.
+                if (item.attempts + 1 >= MAX_ATTEMPTS || clock.now() - queuedAt > MAX_AGE_MS) {
                     repo.completeSend(item.messageId, "failed")
                     return true
                 }
@@ -246,9 +241,6 @@ class Outbox(
     }
 
     // Sending
-
-    /** Rows an attempt of this process answered with a retryable error. Lost with the process on purpose (see [process]). */
-    private val retriedHere: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     private enum class Outcome { Sent, Failed, Waiting, Retry }
 

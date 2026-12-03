@@ -93,7 +93,11 @@ fun PrivacyScreen(
                         throw e
                     } catch (e: Exception) {
                         saving = false
-                        emailError = if (e is AccountError.Network) R.string.err_network else R.string.err_server
+                        emailError = when (e) {
+                            is AccountError.Network -> R.string.err_network
+                            is AccountError.Suspended -> R.string.err_account_suspended
+                            else -> R.string.err_server
+                        }
                     }
                 }
             }
