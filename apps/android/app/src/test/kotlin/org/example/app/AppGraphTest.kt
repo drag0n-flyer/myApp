@@ -753,6 +753,8 @@ class AppGraphTest {
 
     @Test
     fun aFailedSaveAfterASuccessfulOneGoesBackToTheStoredName() = runBlocking {
+        // The open's own read of the name is answered with an error, so it cannot race with the name set below.
+        answer = { r -> if (r.method == "GET" && r.url.encodedPath == "/v1/me") 500 to """{"error":{"code":"internal"}}""" else null }
         val (graph, session) = opened()
         session.chatStore.setMyDisplayName("Asha")
         answer = { r -> if (r.method == "PATCH" && r.url.encodedPath == "/v1/me/settings") 500 to """{"error":{"code":"internal"}}""" else null }
