@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,14 +42,15 @@ class ChatListActionsTest {
     }
 
     @Test
-    fun pinningAChatPutsItFirst() {
-        // Riya has the newest message, so she is first until Sam is pinned.
-        assertTrue(top("Riya") < top("Sam"))
-        longPress("Sam")
+    fun pinningAChatPutsItAbovePlainChats() {
+        // Family and Sam are pinned in the sample data. Arjun is plain and sits under Riya until he is pinned.
+        assertTrue(top("Riya") < top("Arjun"))
+        val pinnedBefore = rule.onAllNodesWithContentDescription("Pinned").fetchSemanticsNodes().size
+        longPress("Arjun")
         rule.onNodeWithText("Pin").performClick()
-        rule.onNodeWithContentDescription("Pinned").assertIsDisplayed()
-        rule.waitUntil(5_000) { top("Sam") < top("Riya") }
-        longPress("Sam")
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Pinned").fetchSemanticsNodes().size == pinnedBefore + 1 }
+        rule.waitUntil(5_000) { top("Arjun") < top("Riya") }
+        longPress("Arjun")
         rule.onNodeWithText("Unpin").assertIsDisplayed()
     }
 
