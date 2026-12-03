@@ -114,7 +114,7 @@ class PrivacyScreenTest {
         rule.onNodeWithText("By email").performClick()
         rule.waitForIdle()
         assertEquals(false, settings.settings.value.findByEmail)
-        rule.onNodeWithText("Can't reach the server. Check your connection and try again.").assertIsDisplayed()
+        rule.onNodeWithText("No connection. Try again.").assertIsDisplayed()
     }
 
     @Test

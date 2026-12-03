@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -128,11 +130,12 @@ private fun sampleMessages(landed: String, finally: String, onMyWay: String): Li
 
 /**
  * The picture that shows the product: the chat wallpaper with a short conversation drawn by the app's own message bubbles.
- * Plays once, holds, and repeats about every ten seconds; with animations off it shows the last picture and nothing moves.
+ * Plays once, holds, and repeats about every ten seconds ([loop]; beside a form it plays once and holds). It pauses while the
+ * screen is not visible. With animations off, or under an instrumented test, it shows the last picture and nothing moves.
  * Hidden from screen readers and from touch.
  */
 @Composable
-fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean) {
+fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean, loop: Boolean = true) {
     val colors = appColors()
     val landed = stringResource(R.string.ob_demo_landed)
     val finally = stringResource(R.string.ob_demo_finally)
@@ -146,34 +149,38 @@ fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean) {
     val pill = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
 
-    LaunchedEffect(reduce) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(reduce, loop) {
         if (reduce) {
             enter.forEach { it.snapTo(1f) }
             read = true; heart = true
             return@LaunchedEffect
         }
         val bubbleSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
-        while (true) {
-            enter.forEach { it.snapTo(0f) }
-            read = false; heart = false
-            pill.snapTo(0f); fade.snapTo(1f)
-            delay(300)
-            launch { enter[0].animateTo(1f, bubbleSpring) }
-            delay(1300)
-            launch { enter[1].animateTo(1f, bubbleSpring) }
-            delay(1800)
-            launch { enter[2].animateTo(1f, bubbleSpring) }
-            read = true
-            delay(1800)
-            launch { enter[3].animateTo(1f, bubbleSpring) }
-            delay(1200)
-            heart = true
-            delay(600)
-            pill.animateTo(1f, tween(500))
-            delay(1900)
-            launch { fade.animateTo(0f, tween(400)) }
-            pill.animateTo(0f, tween(400))
-            delay(300)
+        // Runs only while the screen is visible: stopped when the app goes to the background, started again when it returns.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            do {
+                enter.forEach { it.snapTo(0f) }
+                read = false; heart = false
+                pill.snapTo(0f); fade.snapTo(1f)
+                delay(300)
+                launch { enter[0].animateTo(1f, bubbleSpring) }
+                delay(1300)
+                launch { enter[1].animateTo(1f, bubbleSpring) }
+                delay(1800)
+                launch { enter[2].animateTo(1f, bubbleSpring) }
+                read = true
+                delay(1800)
+                launch { enter[3].animateTo(1f, bubbleSpring) }
+                delay(1200)
+                heart = true
+                delay(600)
+                pill.animateTo(1f, tween(500))
+                delay(1900)
+                if (loop) launch { fade.animateTo(0f, tween(400)) }
+                pill.animateTo(0f, tween(400))
+                delay(300)
+            } while (loop)
         }
     }
 

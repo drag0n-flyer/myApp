@@ -127,16 +127,20 @@ fun CodeCells(
     }
 }
 
-/** A line with a link at its end: "Sent to a@b.c. Change". */
+/** A line of help with a button at its end: "Sent to a@b.c." and "Change". The button is a real 48 dp target. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun TextWithLink(text: String, link: String, onClick: () -> Unit, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
-    val color = MaterialTheme.colorScheme.primary
-    val annotated = buildAnnotatedString {
-        append(text)
-        append(" ")
-        withLink(LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = color, fontWeight = FontWeight.SemiBold))) { onClick() }) { append(link) }
+fun TextWithLink(text: String, link: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth().padding(start = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.TextButton(onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
+            Text(link, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
-    Text(annotated, modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
 }
 
 /**

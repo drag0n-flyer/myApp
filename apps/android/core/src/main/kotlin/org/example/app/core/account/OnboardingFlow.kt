@@ -109,9 +109,19 @@ class OnboardingFlow(val platform: DevicePlatform) {
         if (step == OnboardingStep.LostDevice) go(OnboardingStep.Done)
     }
 
+    /**
+     * One step back. From Passkey it goes to Email, not to Code: the code has been used, and asking for it again would strand
+     * the person. Back at Welcome forgets the chosen server and invite, so the next "Get started" or "Other server" starts
+     * from the default server's own policy.
+     */
     fun back() {
         if (step == OnboardingStep.Done) return
+        if (step == OnboardingStep.CreatePasskey) {
+            while (step != OnboardingStep.Email) step = history.removeLastOrNull() ?: return
+            return
+        }
         history.removeLastOrNull()?.let { step = it }
+        if (step == OnboardingStep.Welcome) server = null
     }
 
     /** The bar beside Back on a sign-up step, or null elsewhere. [passkeyAvailable] says whether the last step is on the path. */

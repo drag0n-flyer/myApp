@@ -68,7 +68,7 @@ fun OnboardingHost(vm: OnboardingViewModel, onFinished: () -> Unit, openedInvite
 
     val wide = PaneLayout.forWidth(LocalConfiguration.current.screenWidthDp) == PaneLayout.TwoPane
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
-        if (wide) WelcomeChat(Modifier.width(380.dp).fillMaxHeight(), rounded = false)
+        if (wide) WelcomeChat(Modifier.width(380.dp).fillMaxHeight(), rounded = false, loop = false)
         Box(Modifier.weight(1f).fillMaxHeight()) {
             StepBar(state.step, state.progress, vm::back)
             StepContent(state, vm, showChatInWelcome = !wide)

@@ -165,7 +165,7 @@ class OnboardingViewModel(
      * A bare word such as "myserver" is read as an address here, not as a code.
      */
     fun submitOtherServer(text: String): Boolean {
-        if (_state.value.inviteServer == null && InviteInput.parse(text) is InviteInput.Code) {
+        if (_state.value.inviteServer == null && !text.contains("/invite/")) {
             val address = ServerAddress.parse(text)
             if (address == null) { _state.update { it.copy(error = AccountError.InvalidServerAddress) }; return false }
             connectServer(address)
@@ -256,7 +256,10 @@ class OnboardingViewModel(
             var candidate: String = base
             // Taken: the name with two random digits, up to three times.
             for (attempt in 0..MAX_SUGGESTION_RETRIES) {
+                // Never overwrite what the person typed: look again after every suspension.
+                if (usernameTyped()) return@launch
                 val result = lookUp(candidate)
+                if (usernameTyped() || _state.value.draft.username != candidate) return@launch
                 if (result != UsernameCheck.Taken || attempt == MAX_SUGGESTION_RETRIES) {
                     _state.update { it.copy(usernameCheck = result) }
                     return@launch
@@ -266,6 +269,8 @@ class OnboardingViewModel(
             }
         }
     }
+
+    private fun usernameTyped() = _state.value.draft.usernameEdited
 
     /** The username field was typed in: the check follows after a short pause; an invalid one is flagged at once. */
     fun usernameChanged(text: String) {
@@ -280,6 +285,8 @@ class OnboardingViewModel(
                 usernameJob = viewModelScope.launch {
                     delay(debounceMs)
                     val result = lookUp(username)
+                    // A later edit has already replaced this one: its result is stale.
+                    if (_state.value.draft.username != username) return@launch
                     _state.update { it.copy(usernameCheck = result) }
                 }
             }

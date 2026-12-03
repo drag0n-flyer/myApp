@@ -93,6 +93,13 @@ fun InviteScreen(
     }
 
     val fieldError = notInviteLink || error != null
+    val fieldHint = stringResource(
+        when {
+            server != null -> R.string.ob_invite_code_hint
+            addressMode -> R.string.ob_server_hint
+            else -> R.string.ob_invite_hint
+        },
+    )
     StepPage(
         footer = { PrimaryButton(stringResource(R.string.ob_continue), { onSubmit(text) }, enabled = text.isNotBlank(), busy = busy) },
     ) {
@@ -100,14 +107,8 @@ fun InviteScreen(
         if (server != null) ServerChip(server, onRemoveServer)
         StepField(
             value = text, onValueChange = { text = it; onEdited() },
-            label = stringResource(if (addressMode && server == null) R.string.ob_server_hint else R.string.ob_invite_title),
-            placeholder = stringResource(
-                when {
-                    server != null -> R.string.ob_invite_code_hint
-                    addressMode -> R.string.ob_server_hint
-                    else -> R.string.ob_invite_hint
-                },
-            ),
+            label = fieldHint,
+            placeholder = fieldHint,
             focusRequester = focus, isError = fieldError,
             keyboardOptions = fieldKeyboard(KeyboardType.Uri, ImeAction.Done, autoCorrect = false),
             keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank() && !busy) onSubmit(text) }),
@@ -122,14 +123,10 @@ fun InviteScreen(
             error != null -> AccountErrorText(error, Modifier.padding(top = 10.dp))
             addressMode -> {}
             else -> {
-                val noInvite = stringResource(R.string.ob_no_invite)
-                val link = MaterialTheme.colorScheme.primary
-                val help = buildAnnotatedString {
-                    withLink(LinkAnnotation.Clickable("no-invite", TextLinkStyles(SpanStyle(color = link, fontWeight = FontWeight.SemiBold))) { sheet = true }) {
-                        append(noInvite)
-                    }
-                }
-                Text(help, Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.TextButton(
+                    { sheet = true }, Modifier.padding(top = 2.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+                ) { Text(stringResource(R.string.ob_no_invite), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

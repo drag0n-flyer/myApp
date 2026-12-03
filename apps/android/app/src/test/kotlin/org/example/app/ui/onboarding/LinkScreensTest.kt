@@ -32,7 +32,7 @@ class LinkScreensTest {
         rule.onNodeWithText("New Pixel").assertExists()
         rule.onNodeWithText("Android").assertExists()
         rule.onNodeWithText("Asked").assertExists()
-        rule.onNodeWithText("This device will be able to read all your future messages. Only approve it if it's yours and you started linking it just now.").assertExists()
+        rule.onNodeWithText("This device will read your new messages. Approve only if it's yours.").assertExists()
         rule.onNodeWithText("Approve").performClick()
         rule.onNodeWithText("Don't approve").performClick()
         assertEquals(1, approved); assertEquals(1, cancelled)
@@ -48,27 +48,45 @@ class LinkScreensTest {
     fun linkDeviceShowsQrServerAndNewCodeWhenExpired() {
         var fresh = 0
         rule.setContent {
-            AppTheme { LinkDeviceScreen("home.example.org", LinkCode("https://home.example.org/link/a#b", Instant.now()), true, null, canCreateAccount = true, onNewCode = { fresh++ }, onChangeServer = { _ -> }, onNoOldDevice = {}) }
+            AppTheme { LinkDeviceScreen("home.example.org", true, LinkCode("https://home.example.org/link/a#b", Instant.now()), true, null, canCreateAccount = true, onNewCode = { fresh++ }, onChangeServer = { _ -> }, onNoOldDevice = {}) }
         }
         rule.onNodeWithContentDescription("Linking QR code").assertExists()
         rule.onNodeWithText("Server: home.example.org").assertExists()
         rule.onNodeWithText("Show new code").performClick()
         assertEquals(1, fresh)
-        rule.onNodeWithText("I don't have my old device").assertExists()
+        rule.onNodeWithText("I don't have my other device").assertExists()
     }
 
     @Test
-    fun lostDeviceOffersPasskeyThenEmailCode() {
+    fun linkDeviceShowsThePathAsThreeChipsAndNoServerRowForTheDefaultServer() {
+        rule.setContent {
+            AppTheme { LinkDeviceScreen("home.example.org", false, LinkCode("https://home.example.org/link/a#b", Instant.now().plusSeconds(60)), false, null, true, {}, {}, {}) }
+        }
+        rule.onNodeWithText("On your other device").assertExists()
+        rule.onNodeWithText("Settings").assertExists()
+        rule.onNodeWithText("Linked devices").assertExists()
+        rule.onNodeWithText("Link a device").assertExists()
+        rule.onNodeWithText("Server: home.example.org").assertDoesNotExist()
+        rule.onNodeWithText("Change").assertDoesNotExist()
+    }
+
+    @Test
+    fun lostDeviceOffersPasskeyThenEmailCodeThenSixCells() {
         val sent = mutableListOf<String>(); val signed = mutableListOf<Pair<String, String>>()
         var codeSent by androidx.compose.runtime.mutableStateOf(false)
-        rule.setContent { AppTheme { LostDeviceScreen(codeSent, null, false, {}, { sent += it }, { e, c -> signed += e to c }) } }
-        rule.onNodeWithText("Sign in with passkey").assertExists()
-        rule.onNodeWithText("Email").performTextInput("a@example.com")
-        rule.onNodeWithText("Send code").performClick()
+        var emailEntry by androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent {
+            AppTheme { LostDeviceScreen(codeSent, emailEntry, null, false, {}, { emailEntry = true }, { sent += it }, {}, { e, c -> signed += e to c }) }
+        }
+        rule.onNodeWithText("Use passkey").assertExists()
+        rule.onNodeWithText("Old messages return only from a backup.").assertExists()
+        rule.onNodeWithText("Use email code").performClick()
+        rule.onNodeWithContentDescription("Email").performTextInput("a@example.com")
+        rule.onNodeWithText("Continue").performClick()
         assertEquals(listOf("a@example.com"), sent)
         codeSent = true
-        rule.onNodeWithText("Code").performTextInput("123456")
-        rule.onNodeWithText("Sign in").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Code").performTextInput("123456")
         assertEquals(listOf("a@example.com" to "123456"), signed)
     }
 
@@ -76,7 +94,7 @@ class LinkScreensTest {
     fun changeServerIsAnInlineFieldNotADialog() {
         val hosts = mutableListOf<String>()
         rule.setContent {
-            AppTheme { LinkDeviceScreen("home.example.org", null, false, null, canCreateAccount = true, onNewCode = {}, onChangeServer = { hosts += it }, onNoOldDevice = {}) }
+            AppTheme { LinkDeviceScreen("home.example.org", true, null, false, null, canCreateAccount = true, onNewCode = {}, onChangeServer = { hosts += it }, onNoOldDevice = {}) }
         }
         rule.onNodeWithText("Change").performClick()
         rule.onNode(isDialog()).assertDoesNotExist()
@@ -100,7 +118,7 @@ class LinkScreensTest {
         flow(vm, mutableListOf("https://other.example.net/link/x#y", "https://home.example.org/link/x#y")) {}
         rule.onNodeWithText("scan").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("This code is for a different server.").assertExists()
+        rule.onNodeWithText("This code is for another server.").assertExists()
         rule.onNodeWithText("scan").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Approve").assertExists()

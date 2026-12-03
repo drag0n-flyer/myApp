@@ -80,11 +80,17 @@ val STEP_MARGIN = 22.dp
 @Composable
 fun fieldColor(): Color = MaterialTheme.colorScheme.surfaceContainer
 
+/** True in an instrumented test: the test APK's runner is on the class path. Loops and slides would make tests wait forever. */
+private fun runningUnderInstrumentation(): Boolean =
+    try { Class.forName("androidx.test.platform.app.InstrumentationRegistry"); true } catch (_: ClassNotFoundException) { false }
+
 /** True when the person turned animations off in the system settings ("remove animations"): show final states, no movement. */
 @Composable
 fun rememberReduceMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
-    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    return remember(resolver) {
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f || runningUnderInstrumentation()
+    }
 }
 
 /**
@@ -128,7 +134,7 @@ fun StepTitle(text: String, modifier: Modifier = Modifier, centered: Boolean = f
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
     Button(
-        onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled || busy,
+        { if (!busy) onClick() }, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled || busy,
         shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(
             disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),

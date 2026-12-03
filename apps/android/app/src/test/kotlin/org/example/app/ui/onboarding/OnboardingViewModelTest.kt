@@ -343,7 +343,7 @@ class OnboardingViewModelTest {
         vm.startAgain()
         assertEquals(OnboardingStep.Email, vm.state.value.step)
         assertNull(vm.state.value.error)
-        assertEquals(Triple("Asha Rao", "asharao", "asha@example.com"), vm.state.value.draft.let { Triple(it.name, it.username, it.email) })
+        assertEquals(Triple("Asha Rao", "asha", "asha@example.com"), vm.state.value.draft.let { Triple(it.name, it.username, it.email) })
     }
 
     @Test
@@ -363,6 +363,81 @@ class OnboardingViewModelTest {
         vm.toName(); vm.fillSignUp()
         vm.verifyEmail(SampleAccountService.SAMPLE_EMAIL_CODE)
         assertEquals(OnboardingStep.CreatePasskey, vm.state.value.step)
+    }
+
+    @Test
+    fun aSuggestionNeverOverwritesWhatThePersonTypedWhileItWasBeingChecked() {
+        val inner = SampleAccountService()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : AccountService by inner {
+            override suspend fun checkUsername(name: String): UsernameCheck {
+                if (name == "asha") { gate.await(); return UsernameCheck.Taken }
+                return inner.checkUsername(name)
+            }
+        }
+        val vm = vm(slow)
+        vm.toName()
+        vm.nameChanged("Asha")          // suggestion "asha" is being checked
+        vm.usernameChanged("asha_r")    // the person types their own
+        gate.complete(Unit)             // the suggestion's answer arrives late (taken, which would trigger a retry)
+        assertEquals("asha_r", vm.state.value.draft.username)
+        assertEquals(UsernameCheck.Available, vm.state.value.usernameCheck)
+    }
+
+    @Test
+    fun aLateAnswerForAnEarlierUsernameEditIsIgnored() {
+        val inner = SampleAccountService()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : AccountService by inner {
+            override suspend fun checkUsername(name: String): UsernameCheck {
+                if (name == "ashar") { gate.await(); return UsernameCheck.Taken }
+                return inner.checkUsername(name)
+            }
+        }
+        val vm = vm(slow)
+        vm.toName()
+        vm.usernameChanged("ashar")
+        vm.usernameChanged("asharr")
+        gate.complete(Unit)
+        assertEquals("asharr", vm.state.value.draft.username)
+        assertEquals(UsernameCheck.Available, vm.state.value.usernameCheck)
+    }
+
+    @Test
+    fun returningToWelcomeGivesBackTheDefaultServersOwnPolicy() {
+        val service = Recording()
+        val vm = vm(service)
+        vm.otherServer(); vm.submitOtherServer("chat.example.net")
+        assertEquals("chat.example.net", vm.state.value.inviteServer)
+        vm.back()
+        assertEquals(OnboardingStep.Welcome, vm.state.value.step)
+        assertEquals(null, vm.state.value.inviteServer)
+        vm.getStarted()
+        assertEquals(service.inner.defaultServer.host, service.connected.last())
+        assertEquals(OnboardingStep.Invite, vm.state.value.step)
+    }
+
+    @Test
+    fun anAbandonedInviteLinkIsForgottenOnBackToWelcome() {
+        val vm = vm()   // the default server needs an invite
+        vm.inviteLinkOpened("https://home.example.org/invite/ABCDE-FGH23")
+        vm.getStarted()
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
+        vm.back()
+        assertEquals(OnboardingStep.Welcome, vm.state.value.step)
+        vm.getStarted()
+        assertEquals(OnboardingStep.Invite, vm.state.value.step)
+    }
+
+    @Test
+    fun backFromThePasskeyStepGoesToEmailWithTheAddressKept() {
+        val vm = vm()
+        vm.toName(); vm.fillSignUp()
+        vm.verifyEmail(SampleAccountService.SAMPLE_EMAIL_CODE)
+        assertEquals(OnboardingStep.CreatePasskey, vm.state.value.step)
+        vm.back()
+        assertEquals(OnboardingStep.Email, vm.state.value.step)
+        assertEquals("asha@example.com", vm.state.value.draft.email)
     }
 
     @Test

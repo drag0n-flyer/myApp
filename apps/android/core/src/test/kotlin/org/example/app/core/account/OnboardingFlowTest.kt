@@ -164,13 +164,46 @@ class OnboardingFlowTest {
         flow.inviteAccepted(); flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified()
         val seen = mutableListOf<OnboardingStep>()
         repeat(6) { flow.back(); seen += flow.step }
+        // From Passkey, Back skips the used code and lands on Email.
         assertEquals(
             listOf(
-                OnboardingStep.VerifyEmail, OnboardingStep.Email, OnboardingStep.Name, OnboardingStep.Invite,
-                OnboardingStep.Welcome, OnboardingStep.Welcome,
+                OnboardingStep.Email, OnboardingStep.Name, OnboardingStep.Invite,
+                OnboardingStep.Welcome, OnboardingStep.Welcome, OnboardingStep.Welcome,
             ),
             seen,
         )
+    }
+
+    @Test fun backFromPasskeyGoesToEmailNotToTheUsedCode() {
+        val flow = started()
+        flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified()
+        assertEquals(OnboardingStep.CreatePasskey, flow.step)
+        flow.back()
+        assertEquals(OnboardingStep.Email, flow.step)
+        flow.back()
+        assertEquals(OnboardingStep.Name, flow.step)
+    }
+
+    @Test fun returningToWelcomeForgetsTheInviteLinkAndTheChosenServer() {
+        val withLink = OnboardingFlow(DevicePlatform.Android)
+        withLink.inviteLinkOpened(invite)
+        withLink.getStarted(requiresInvite = false)
+        assertEquals(ServerChoice.Invite(invite), withLink.server)
+        withLink.back()
+        assertEquals(OnboardingStep.Welcome, withLink.step)
+        assertNull(withLink.server)
+        // The next Get started asks the default server again: this one needs an invite.
+        withLink.getStarted(requiresInvite = true)
+        assertEquals(OnboardingStep.Invite, withLink.step)
+
+        val other = OnboardingFlow(DevicePlatform.Android)
+        other.otherServer()
+        other.serverChosen("chat.example.net", requiresInvite = true)
+        other.back()
+        assertEquals(OnboardingStep.Welcome, other.step)
+        assertNull(other.server)
+        other.getStarted(requiresInvite = false)
+        assertEquals(OnboardingStep.Name, other.step)
     }
 
     @Test fun backFromNameWhenInviteWasSkippedGoesToWelcome() {
