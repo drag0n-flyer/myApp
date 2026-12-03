@@ -115,12 +115,15 @@ class SendAttachmentTest {
     }
 
     /** One app session over the fixture's database; a second one models the app started again (with the start-up sweep). */
-    private fun session(f: Fixture, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
+    private fun session(f: Fixture, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session =
+        sessionOver(f, f.d.repo, stage)
+
+    private fun sessionOver(f: Fixture, repo: org.example.app.messaging.ports.Repository, stage: suspend (String, File) -> StageResult = { _, _ -> StageResult.Unreadable }): Session {
         val d = f.d
         val api = UploadApi(d.api)
         val scope = CoroutineScope(Dispatchers.Default + Job())
         val store = LiveChatStore(
-            device = d.me, mls = d.mls, server = api, repo = d.repo, lock = d.lock, clock = d.clock, conversations = d.manager,
+            device = d.me, mls = d.mls, server = api, repo = repo, lock = d.lock, clock = d.clock, conversations = d.manager,
             inbox = d.processor, membership = d.membership, sealer = d.sealer(), escrow = d.escrow,
             readReceiptsEnabled = { true }, maxAttachmentBytes = 10_000_000L, dirs = f.dirs,
             social = object : SocialPort {
@@ -159,6 +162,31 @@ class SendAttachmentTest {
         waitUntil("the message to be sent") { statusOf(f, id) != "sending" }
         f.rig.ana1.processor.sync()
         return ContentCodec.decode(assertNotNull(f.rig.ana1.repo.message(id), "the peer has the message").envelope)
+    }
+
+    private class ThreadSpyRepo(private val inner: org.example.app.messaging.ports.Repository) :
+        org.example.app.messaging.ports.Repository by inner {
+        val readOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        override fun attachmentForMessage(messageId: String): org.example.app.messaging.ports.AttachmentRecord? {
+            readOn += Thread.currentThread()
+            return inner.attachmentForMessage(messageId)
+        }
+    }
+
+    @Test
+    fun downloadReadsTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        s.store.sendAttachment(source(tmp("src")).path, MediaKind.File, "acc-ana")
+        s.store.settle()
+        val id = sentId(f)
+        spy.readOn.clear()
+        val caller = Thread.currentThread()
+        s.store.download(id, "acc-ana")
+        s.store.settle()
+        assertTrue(spy.readOn.isNotEmpty(), "the download looked the attachment up")
+        assertTrue(spy.readOn.none { it === caller }, "the lookup ran on the calling (main) thread")
     }
 
     @Test

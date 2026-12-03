@@ -1147,12 +1147,13 @@ class LiveChatStore(
     }
 
     override fun download(messageId: String, chatId: String) {
-        val record = repo.attachmentForMessage(messageId) ?: return
-        val att = Att(record.id, record.key, record.digest, record.size, record.cipherSize)
         if (closed.get()) return
         inFlight.update { it + 1 }
+        // The lookup is a database read, so it runs in the scope with the rest, never on the caller's (main) thread.
         scope.launch {
             try {
+                val record = repo.attachmentForMessage(messageId) ?: return@launch
+                val att = Att(record.id, record.key, record.digest, record.size, record.cipherSize)
                 repo.setAttachmentState(record.id, AttachmentState.DOWNLOADING, 0, null)
                 reload()
                 try {
