@@ -47,6 +47,9 @@ type Module struct {
 // revokedCode is the close code for a revoked or deleted device (spec section 7.3).
 const revokedCode = 4003
 
+// suspendedCode closes a connection of a suspended account.
+const suspendedCode = 4004
+
 const (
 	pushTimeout     = 10 * time.Second // one push send, as the gateway client's own limit
 	maxPushesActive = 256
@@ -176,6 +179,13 @@ func (m *Module) serveWS(w http.ResponseWriter, r *http.Request) error {
 	// so one more check closes the gap.
 	if _, err := m.d.Directory.AccountOf(ctx, p.DeviceID); errors.Is(err, core.ErrNotFound) {
 		c.close(revokedCode, "revoked")
+	}
+	// The same gap exists for a suspension that ran after the token check.
+	var suspended bool
+	if err := m.d.DB.QueryRow(ctx,
+		`select a.suspended_at is not null from devices d join accounts a on a.id = d.account_id where d.id = $1`,
+		p.DeviceID).Scan(&suspended); err == nil && suspended {
+		c.close(suspendedCode, "suspended")
 	}
 	defer func() {
 		c.once.Do(func() { close(c.done); c.hub.remove(c) })
