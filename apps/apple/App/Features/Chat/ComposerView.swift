@@ -69,11 +69,11 @@ struct ComposerView: View {
     /// Photos and videos on the preview screen; nothing is handed to the engine before Send.
     @State private var draftMedia: [DraftMedia] = []
     @State private var videoTooBig = false
+    /// Counts sends from the button (the haptic itself is iPhone only).
+    @State private var sentTicks = 0
     #if os(iOS)
     @State private var showCamera = false
     @State private var cameraDenied = false
-    /// Counts sends from the button, for the haptic.
-    @State private var sentTicks = 0
     /// One of the app's own pickers or the camera is up (app lock does not count that as leaving).
     private var pickerOpen: Bool { showPhotos || showFiles || showCamera }
     #else

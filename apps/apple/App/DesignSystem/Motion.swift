@@ -52,42 +52,58 @@ struct PressScaleStyle: ButtonStyle {
     }
 }
 
-/// A light touch from the phone when `trigger` becomes true. iPhone only: the Mac has no haptics.
+/// The kinds of touch the app uses. Platform-neutral; only the iPhone turns them into haptics.
+enum Tick {
+    case light, success, error, selection
+}
+
+#if os(iOS)
+private extension Tick {
+    var feedback: SensoryFeedback {
+        switch self {
+        case .light: return .impact(weight: .light)
+        case .success: return .success
+        case .error: return .error
+        case .selection: return .selection
+        }
+    }
+}
+
 private struct TickOnTrue: ViewModifier {
-    let feedback: SensoryFeedback
+    let kind: Tick
     let trigger: Bool
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-        content.sensoryFeedback(feedback, trigger: trigger) { _, now in now }
-        #else
-        content
-        #endif
+        content.sensoryFeedback(kind.feedback, trigger: trigger) { _, now in now }
     }
 }
 
-/// A light touch from the phone whenever `trigger` changes. iPhone only.
 private struct TickOnChange<V: Equatable>: ViewModifier {
-    let feedback: SensoryFeedback
+    let kind: Tick
     let trigger: V
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-        content.sensoryFeedback(feedback, trigger: trigger)
-        #else
-        content
-        #endif
+        content.sensoryFeedback(kind.feedback, trigger: trigger)
     }
 }
+#endif
 
 extension View {
-    /// Haptic when `condition` turns true (iPhone only).
-    func tickWhen(_ condition: Bool, _ feedback: SensoryFeedback = .impact(weight: .light)) -> some View {
-        modifier(TickOnTrue(feedback: feedback, trigger: condition))
+    /// Haptic when `condition` turns true (iPhone only; nothing on the Mac).
+    func tickWhen(_ condition: Bool, _ kind: Tick = .light) -> some View {
+        #if os(iOS)
+        modifier(TickOnTrue(kind: kind, trigger: condition))
+        #else
+        self
+        #endif
     }
 
-    /// Haptic whenever `value` changes (iPhone only).
-    func tickOnChange<V: Equatable>(of value: V, _ feedback: SensoryFeedback = .impact(weight: .light)) -> some View {
-        modifier(TickOnChange(feedback: feedback, trigger: value))
+    /// Haptic whenever `value` changes (iPhone only; nothing on the Mac).
+    func tickOnChange<V: Equatable>(of value: V, _ kind: Tick = .light) -> some View {
+        #if os(iOS)
+        modifier(TickOnChange(kind: kind, trigger: value))
+        #else
+        self
+        #endif
     }
 }
