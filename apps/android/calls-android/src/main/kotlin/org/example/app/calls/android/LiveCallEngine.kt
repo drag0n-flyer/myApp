@@ -103,6 +103,8 @@ class LiveCallEngine(
     private val sessionLock = Any()
     @Volatile private var mediaJob: Job? = null
     @Volatile private var ticker: Job? = null
+    /** The ICE servers fetched before an outgoing call was placed; the next media setup uses them once instead of asking again. */
+    @Volatile private var preflightIce: List<org.example.app.calls.session.IceServer>? = null
     /** Calls whose history (or missed notice) is written: each is written once. */
     private val recorded = LinkedHashSet<String>()
 
@@ -125,9 +127,13 @@ class LiveCallEngine(
         if (live) return@enqueue
         if (org.example.app.core.groups.ChatID.isGroup(contactId)) return@enqueue // a group chat ID is no one to call
         val peer = peers.peer(contactId)
+        // The calling screen is up at once; the server is asked for the ICE servers once and that answer is kept for the media setup.
+        preflightIce = null
+        val net0 = callContext(peer?.isContact == true).network
+        _state.value = CallState(contactId, CallPhase.Connecting, video, false, DataMode.entries.first(), net0)
         // A server with calls off says so on the ICE-server fetch: stop before anything is placed or written.
         try {
-            signaling.iceServers()
+            preflightIce = signaling.iceServers()
         } catch (e: CancellationException) {
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
@@ -361,7 +367,7 @@ class LiveCallEngine(
                 session = s
                 mediaJob = scope.launch { s.events.collect { submit(CallEvent.Media(it)) } }
             }
-            s.configure(signaling.iceServers(), effect.policy, effect.video)
+            s.configure(preflightIce?.also { preflightIce = null } ?: signaling.iceServers(), effect.policy, effect.video)
             null
         } catch (e: CancellationException) {
             throw e

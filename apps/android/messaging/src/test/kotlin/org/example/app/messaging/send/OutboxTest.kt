@@ -136,6 +136,21 @@ class OutboxTest {
     }
 
     @Test
+    fun aSuspendedAccountHoldsMessagesWithoutUsingUpAttemptsAndSendsThemAfterTheLift() = runTest {
+        val (rig, _) = joined()
+        rig.server.suspended = true
+        rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
+        repeat(Outbox.MAX_ATTEMPTS + 5) { rig.ana1.outbox.flush() }
+        val held = rig.ana1.repo.dueOutbox(Long.MAX_VALUE).single { it.messageId == "m-1" }
+        assertEquals(0, held.attempts, "a suspended answer uses no attempt")
+        assertEquals("sending", rig.ana1.repo.message("m-1")?.status, "not failed")
+        rig.server.suspended = false
+        rig.ana1.outbox.flush()
+        assertEquals(1, rig.posted("m-1").size)
+        assertEquals("sent", rig.ana1.repo.message("m-1")?.status)
+    }
+
+    @Test
     fun manualRetryOfAFailedMessageGoesToTheEnd() = runTest {
         val (rig, _) = joined()
         rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")

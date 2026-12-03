@@ -73,6 +73,7 @@ class ServerClientTest {
         val e = assertFailsWith<ServerException> { c.get(Auth.None) }
         assertEquals("network", e.code)
         assertEquals(0, e.status)
+        assertEquals(false, e.suspended)
     }
 
     @Test
@@ -344,8 +345,10 @@ class ServerClientTest {
         c.setOnUnauthorized { signedOut++ }
         server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
         val e = assertFailsWith<ServerException> { c.get(Auth.Session) }
-        assertEquals("account_suspended", e.code)
-        assertEquals(403, e.status)
+        // Suspended is "not now", never "no": callers see the same transient failure as being offline.
+        assertEquals("network", e.code)
+        assertEquals(0, e.status)
+        assertEquals(true, e.suspended)
         assertEquals(0, signedOut)
         assertEquals(session, store.current)
         assertEquals(true, c.suspended.value)
@@ -360,7 +363,9 @@ class ServerClientTest {
         assertEquals(1, server.requestCount)
         nowMs += 59_000
         val e = assertFailsWith<ServerException> { c.get(Auth.Session) }
-        assertEquals("account_suspended", e.code)
+        assertEquals("network", e.code)
+        assertEquals(0, e.status, "the gate must never invent a rejection")
+        assertEquals(true, e.suspended)
         assertEquals(1, server.requestCount, "a second request went out inside the minute")
         // Sign-in calls are not held back: they answer for themselves.
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
@@ -375,5 +380,29 @@ class ServerClientTest {
         server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
         assertFailsWith<ServerException> { c.get(Auth.Session) }
         assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun aSuspendedSignInAnswerStaysAnAccountSuspendedError() = runBlocking {
+        val c = client()
+        server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
+        val e = assertFailsWith<ServerException> { c.get(Auth.None) }
+        assertEquals("account_suspended", e.code)
+        assertEquals(403, e.status)
+    }
+
+    @Test
+    fun aRealUnauthorizedWhileGatedStillSignsOutBecauseTheConfirmCallIsNotPaced() = runBlocking {
+        val c = client()
+        store.save(session)
+        var reason: SignOutReason? = null
+        c.setOnUnauthorized { reason = it }
+        server.enqueue(MockResponse().setResponseCode(403).setBody(suspended))
+        assertFailsWith<ServerException> { c.get(Auth.Session) }
+        // Inside the minute, the device is revoked: the upgrade 401 is confirmed by a call that the gate must not hold back.
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":"unauthorized","message":"x"}}"""))
+        c.handleUpgradeUnauthorized(c.liveEndpoint()!!.generation)
+        assertEquals(SignOutReason.Revoked, reason)
+        assertEquals(null, store.current)
     }
 }

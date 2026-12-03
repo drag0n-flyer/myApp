@@ -1,6 +1,7 @@
 package org.example.app.calls.android
 
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -93,7 +94,9 @@ class LiveCallEngineTest {
         }
         override suspend fun status(callID: String): CallStatus = status()
         var iceError: Exception? = null
-        override suspend fun iceServers(): List<IceServer> { iceError?.let { throw it }; return emptyList() }
+        val iceFetches = java.util.concurrent.atomic.AtomicInteger()
+        @Volatile var iceGate: CompletableDeferred<Unit>? = null
+        override suspend fun iceServers(): List<IceServer> { iceFetches.incrementAndGet(); iceGate?.await(); iceError?.let { throw it }; return emptyList() }
     }
 
     private class FakeMedia : MediaSession {
@@ -178,6 +181,23 @@ class LiveCallEngineTest {
 
     private fun ring(video: Boolean = false) = RingOutcome.Ring("c1", "bob", "Bob", video)
     private val ringPayload = CallSignalPayload(CallSignalPayload.Kind.ring, "c1", video = false)
+
+    @Test
+    fun anOutgoingCallShowsItsScreenAtOnceAndFetchesTheIceServersOnce() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        val gate = CompletableDeferred<Unit>()
+        h.signaling.iceGate = gate
+        h.engine.start("bob", video = false)
+        runCurrent()
+        val shown = h.engine.state.value
+        assertNotNull(shown, "the calling screen is up while the server is still being asked")
+        assertEquals("bob", shown.contactId)
+        assertEquals(emptyList(), h.controller.log, "nothing is placed before the answer")
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(h.controller.log.any { it.startsWith("outgoing:") })
+        assertEquals(1, h.signaling.iceFetches.get(), "the pre-flight result is the one the media session is configured with")
+    }
 
     @Test
     fun aServerWithCallsOffEndsTheCallBeforeAnythingIsPlacedAndWritesNoCallLine() = runTest(UnconfinedTestDispatcher()) {

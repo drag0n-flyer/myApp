@@ -919,6 +919,39 @@ class AppGraphTest {
     }
 
     @Test
+    fun signOutWhileSuspendedSkipsTheServerCallItCannotMakeAndWipesLocally() = runBlocking {
+        val (graph, _) = opened()
+        val ends = graph.sessionEnds.value
+        val deletes = mutableListOf<String>()
+        answer = { r ->
+            if (r.method == "DELETE") synchronized(deletes) { deletes += r.url.encodedPath }
+            403 to """{"error":{"code":"account_suspended","message":"x"}}"""
+        }
+        graph.signOut()
+        assertEquals(emptyList(), synchronized(deletes) { deletes.toList() }, "no revoke call was sent")
+        assertAllGone()
+        assertEquals(AccountState.SignedOut, graph.accountState)
+        assertTrue(graph.sessionEnds.value > ends)
+    }
+
+    @Test
+    fun whenASuspensionLiftsTheSessionStartWorkRunsAgain() = runBlocking {
+        val flow = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val seen = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        val lifts = AtomicInteger(0)
+        val job = kotlinx.coroutines.GlobalScope.launch { flow.collectLifts({ seen += it }) { lifts.incrementAndGet() } }
+        fun settle(n: Int) { val end = System.currentTimeMillis() + 5_000; while (seen.size < n && System.currentTimeMillis() < end) Thread.sleep(5) }
+        settle(1)
+        assertEquals(0, lifts.get(), "not suspended at the start is not a lift")
+        flow.value = true; settle(2)
+        assertEquals(0, lifts.get())
+        flow.value = false; settle(3)
+        Thread.sleep(50)
+        assertEquals(1, lifts.get())
+        job.cancel()
+    }
+
+    @Test
     fun deleteAccountWithNoConnectionSaysSoAndKeepsEverything() = runBlocking {
         val (graph, session) = opened()
         val ends = graph.sessionEnds.value

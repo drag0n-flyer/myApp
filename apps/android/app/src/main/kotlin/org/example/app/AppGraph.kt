@@ -563,16 +563,17 @@ class AppGraph(
     }
 
     private fun start(session: LiveSession) {
-        session.scope.launch {
-            quietly("start") { session.start() }
-            if (seedNameOnOpen) quietly("own name") { seedOwnName(session) }
-            quietly("push") { org.example.app.live.PushWiring.registerAfterSignIn(appContext, session.client) }
-        }
+        session.scope.launch { sessionStartWork(session) }
         session.scope.launch { quietly("read chats") { org.example.app.live.PushWiring.cancelReadChats(appContext, session.chatStore) } }
         val live = session.socket.socket
         sessionGone.value = false
         session.scope.launch { live.states.collect { socketState.value = it } }
-        session.scope.launch { session.client.suspended.collect { accountSuspended.value = it } }
+        session.scope.launch {
+            // The suspension lifted: do what a session start does (queued sends and creates go out, push is registered again), no restart.
+            session.client.suspended.collectLifts(onChange = { accountSuspended.value = it }) {
+                session.scope.launch { sessionStartWork(session) }
+            }
+        }
         // The socket's events have one collector: the watcher. A pushed inbox item is read on the way through.
         // Call frames go on to the session's `LiveCallEngine`.
         val events = live.events.onEach {
@@ -594,6 +595,13 @@ class AppGraph(
             scope = session.scope,
         )
         updateSocket()
+    }
+
+    /** What a session does when it opens, and again when a suspension of the account lifts. */
+    private suspend fun sessionStartWork(session: LiveSession) {
+        quietly("start") { session.start() }
+        if (seedNameOnOpen) quietly("own name") { seedOwnName(session) }
+        quietly("push") { org.example.app.live.PushWiring.registerAfterSignIn(appContext, session.client) }
     }
 
     private suspend fun quietly(what: String, block: suspend () -> Unit) {
@@ -652,9 +660,18 @@ class AppGraph(
         if (sampleData) { org.example.app.profile.ProfilePhotoCache.clear(); _sessionEnds.value += 1; return }
         // In the graph's scope: leaving the screen or a rotation must not stop it between the revoke and the wipe.
         scope.async {
-            val own = accountService.devices().firstOrNull { it.isThisDevice }
-            // A device the server does not list is already gone from the account: nothing to revoke, the wipe is all that is left.
-            own?.let { accountService.removeDevice(it.id) }
+            // A suspended account cannot be asked to revoke this device (the device stays listed on the server); the wipe still runs.
+            fun suspendedNow() = liveSession?.client?.suspended?.value == true
+            if (!suspendedNow()) {
+                try {
+                    val own = accountService.devices().firstOrNull { it.isThisDevice }
+                    // A device the server does not list is already gone from the account: nothing to revoke, the wipe is all that is left.
+                    own?.let { accountService.removeDevice(it.id) }
+                } catch (e: AccountError) {
+                    // The answer that said "suspended" is the first one: it looks like a network failure to the caller.
+                    if (!suspendedNow()) throw e
+                }
+            }
             wipeAfterRevocation()
         }.await()
     }
@@ -877,5 +894,15 @@ class AppGraph(
 
     init {
         watchConnectivity()
+    }
+}
+
+/** Reports every value of this flow to [onChange]; calls [onLift] each time it goes from true back to false. */
+internal suspend fun kotlinx.coroutines.flow.Flow<Boolean>.collectLifts(onChange: (Boolean) -> Unit, onLift: () -> Unit) {
+    var was = false
+    collect {
+        onChange(it)
+        if (was && !it) onLift()
+        was = it
     }
 }

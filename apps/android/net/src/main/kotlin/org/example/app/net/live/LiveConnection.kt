@@ -168,7 +168,7 @@ class LiveConnection internal constructor(
         }
     }
 
-    private class Outcome(val code: Int?, val httpStatus: Int?)
+    private class Outcome(val code: Int?, val httpStatus: Int?, val suspendedBody: Boolean = false)
 
     private suspend fun run(id: Int) {
         while (current(id)) {
@@ -189,7 +189,7 @@ class LiveConnection internal constructor(
                 return
             }
             if (outcome.code == 4001) return finish(id, ConnectionState.Replaced)
-            if (outcome.code == 4004 || outcome.httpStatus == 403) {
+            if (outcome.code == 4004 || (outcome.httpStatus == 403 && outcome.suspendedBody)) {
                 // Suspended on this server: not a sign-out and nothing is wiped. Try again in a minute, by itself.
                 client.noteSuspended()
                 setState(id, ConnectionState.Disconnected)
@@ -267,7 +267,12 @@ class LiveConnection internal constructor(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                done.complete(Outcome(null, response?.code))
+                val suspendedBody = response?.code == 403 && try {
+                    response.peekBody(4096).string().contains("\"account_suspended\"")
+                } catch (_: Exception) {
+                    false
+                }
+                done.complete(Outcome(null, response?.code, suspendedBody))
             }
         }
         val ws = socketHttp.newWebSocket(request, listener)
