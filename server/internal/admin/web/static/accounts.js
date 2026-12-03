@@ -16,8 +16,8 @@ function render() {
   if (rows.length === 0) {
     list.appendChild(
       query === ""
-        ? emptyState("No accounts yet", "Accounts appear here after people sign up with an invite.", "accounts")
-        : emptyState("No matching account", "No username starts with “" + query + "”. Try fewer letters.", "accounts"),
+        ? emptyState("No accounts yet", null, "accounts")
+        : emptyState("No matching account", "No username starts with “" + query + "”.", "accounts"),
     );
   } else {
     const body = rows.map((a) => [

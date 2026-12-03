@@ -2,7 +2,8 @@ import { api, el, clear, ready, showError, definitionList, onOff, panel } from "
 
 const root = document.getElementById("server");
 
-const WORDS = { url: "URL", id: "ID", ip: "IP", dns: "DNS", smtp: "SMTP", turn: "TURN", ios: "iOS" };
+const WORDS = { url: "URL", id: "ID", ip: "IP", dns: "DNS", smtp: "SMTP", turn: "TURN", ios: "iOS", relays: "call servers", relay: "call server" };
+const VALUES = { e2ee: "Private" };
 
 // humanize turns "trustProxy" or "max_devices" into "Trust proxy".
 function humanize(key) {
@@ -30,7 +31,7 @@ function value(v) {
     return el("ul", {}, v.map((x) => el("li", {}, value(x))));
   }
   if (typeof v === "object") return facts(v);
-  return String(v);
+  return VALUES[v] || String(v);
 }
 
 function facts(obj) {
@@ -55,12 +56,12 @@ async function load() {
         el(
           "div",
           { className: "banner", role: "alert" },
-          el("strong", {}, "Warning: lab mode is on. "),
-          "Anyone with shell access to this server can sign in as any account, including existing ones. Never set APP_LAB_MODE on a real server. Turn it off and restart the server.",
+          el("strong", {}, "Lab mode is on. "),
+          "Anyone with shell access can sign in as anyone. Turn it off.",
         ),
       );
     }
-    root.appendChild(el("p", { className: "muted intro" }, "This page is read-only. To change the policy, edit the policy file on the server and restart it."));
+    root.appendChild(el("p", { className: "muted intro" }, "Read-only. Edit the policy file and restart to change it."));
     section("Settings", settings);
     section("Policy", s.policy);
     section("Server information", s.info);

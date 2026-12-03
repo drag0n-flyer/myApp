@@ -54,14 +54,14 @@ async function load() {
   try {
     render(await api("GET", "/admin/api/reports/" + encodeURIComponent(id)));
   } catch (err) {
-    showError(root, err.status === 404 ? Object.assign(err, { message: "That report does not exist." }) : err, load);
+    showError(root, err.status === 404 ? Object.assign(err, { message: "No such report." }) : err, load);
   }
 }
 
 await ready;
 if (!id) {
   clear(root);
-  notice("No report was chosen. Go back to the reports.", true);
+  notice("No report chosen.", true);
 } else {
   await load();
 }

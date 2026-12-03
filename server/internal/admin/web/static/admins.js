@@ -27,7 +27,7 @@ async function toggle(a, button) {
   const disabling = !a.disabled;
   if (disabling) {
     const ok = await confirmDialog(
-      "Disable " + a.username + "? They are signed out now and cannot sign in until you enable them again.",
+      "Disable " + a.username + "? They're signed out until you enable them.",
       null,
       { title: "Disable admin", confirmLabel: "Disable", danger: true },
     );
@@ -50,8 +50,8 @@ async function resetPassword(a, own) {
   const again = field("Confirm new password", "password", "new-password");
   const ok = await confirmDialog(
     own
-      ? "Choose a new password. You will be signed out everywhere and must sign in again."
-      : "Choose a new password for " + a.username + ". They are signed out everywhere.",
+      ? "You'll be signed out everywhere."
+      : a.username + " is signed out everywhere.",
     null,
     {
       title: own ? "Change your password" : "Reset password for " + a.username,
@@ -76,7 +76,7 @@ async function resetPassword(a, own) {
 
 async function remove(a, button) {
   const ok = await confirmDialog(
-    "Remove " + a.username + "? They are signed out now and cannot sign in again. This cannot be undone.",
+    "Remove " + a.username + "? This can't be undone.",
     null,
     { title: "Remove admin", confirmLabel: "Remove", danger: true },
   );
@@ -99,7 +99,7 @@ async function remove(a, button) {
 async function turnOnTwoStep() {
   const pw = field("Your password", "password", "current-password");
   let start = null;
-  const askPassword = await confirmDialog("Enter your password to start setting up two-step sign-in.", null, {
+  const askPassword = await confirmDialog(null, null, {
     title: "Turn on two-step sign-in",
     confirmLabel: "Continue",
     username: me,
@@ -123,13 +123,13 @@ async function turnOnTwoStep() {
     "div",
     {},
     qr,
-    el("p", { className: "muted" }, "Or type this key into the app by hand:"),
+    el("p", { className: "muted" }, "Or enter this key:"),
     el("p", { className: "key" }, el("code", {}, start.secret)),
     code.node,
   );
   const clean = () => code.input.value.replace(/\s+/g, "");
   const ok = await confirmDialog(
-    "Scan the picture with an authenticator app, then enter the 6-digit code it shows. If you lose the app, another person with command-line access can turn this off for you.",
+    "Scan with an authenticator app, then enter its code. Lost the app? Someone with shell access can turn this off.",
     null,
     {
       title: "Turn on two-step sign-in",
@@ -152,7 +152,7 @@ async function turnOnTwoStep() {
 async function turnOffTwoStep() {
   const pw = field("Your password", "password", "current-password");
   const code = field("Current code from the app", "text", "one-time-code", { inputMode: "numeric", pattern: "[0-9 ]*" });
-  const ok = await confirmDialog("Enter your password and a current code to turn two-step sign-in off.", null, {
+  const ok = await confirmDialog(null, null, {
     title: "Turn off two-step sign-in",
     confirmLabel: "Turn off",
     danger: true,
@@ -201,7 +201,7 @@ function render() {
   clear(list);
   list.removeAttribute("aria-busy");
   if (rows.length === 0) {
-    list.appendChild(emptyState("No admins", "Add an admin to give someone access to this dashboard.", "admins"));
+    list.appendChild(emptyState("No admins", null, "admins"));
     return;
   }
   const body = rows.map((a) => [
@@ -236,7 +236,7 @@ form.addEventListener("submit", async (event) => {
   const password = document.getElementById("new-password").value;
   const confirm = document.getElementById("new-confirm").value;
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
-    formError(form, "The username must be 3 to 32 characters: letters, digits, dot, underscore or hyphen.");
+    formError(form, "Username: 3–32 letters, digits, . _ or -");
     return;
   }
   const problem = checkPassword(password, confirm);
