@@ -1,5 +1,10 @@
 package org.example.app
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import org.example.app.ui.theme.Motion
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.NotificationManager
 import android.content.Context
@@ -365,7 +370,13 @@ fun AppRoot(
             org.example.app.profile.LocalProfilePhotos provides graph.chatStore.profiles,
         ) {
         Box {
-        NavHost(nav, startDestination = MAIN) {
+        // A screen opened from another slides in from the end edge over the one beneath (which shifts and fades a little); back reverses it.
+        val reduce = org.example.app.ui.theme.rememberReduceMotion()
+        NavHost(
+            nav, startDestination = MAIN,
+            enterTransition = { pushIn(reduce) }, exitTransition = { pushUnder(reduce) },
+            popEnterTransition = { popUnder(reduce) }, popExitTransition = { popOut(reduce) },
+        ) {
             composable(LINK_SCAN) {
                 val vm = viewModel<LinkApprovalViewModel>(factory = factory { LinkApprovalViewModel(graph.accountService) })
                 LinkApprovalFlow(vm, onDone = { nav.popBackStack() })
@@ -664,3 +675,12 @@ private fun defaultDeviceAuth(graph: AppGraph): DeviceAuth {
         if (graph.sampleData) SampleDeviceAuth(results = listOf(AuthResult.Cancelled)) else PlatformDeviceAuth(context)
     }
 }
+
+private fun pushIn(reduce: Boolean) =
+    if (reduce) fadeIn(Motion.crossFade()) else slideInHorizontally(Motion.standard()) { it } + fadeIn(Motion.standard())
+private fun pushUnder(reduce: Boolean) =
+    if (reduce) fadeOut(Motion.crossFade()) else slideOutHorizontally(Motion.standard()) { -it / 4 } + fadeOut(Motion.standard())
+private fun popUnder(reduce: Boolean) =
+    if (reduce) fadeIn(Motion.crossFade()) else slideInHorizontally(Motion.standard()) { -it / 4 } + fadeIn(Motion.standard())
+private fun popOut(reduce: Boolean) =
+    if (reduce) fadeOut(Motion.crossFade()) else slideOutHorizontally(Motion.exit()) { it } + fadeOut(Motion.exit())

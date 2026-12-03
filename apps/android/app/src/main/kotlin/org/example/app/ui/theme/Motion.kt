@@ -7,7 +7,11 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -66,6 +70,9 @@ object Motion {
     fun flashFade(entering: Boolean, reduce: Boolean = false): FiniteAnimationSpec<androidx.compose.ui.graphics.Color> =
         if (reduce) snap() else if (entering) tween(QUICK_MS, easing = LinearOutSlowInEasing) else tween(FLASH_FADE_MS, easing = LinearOutSlowInEasing)
 
+    /** What stays of a movement when motion is reduced: a plain fade of [STANDARD_MS]. */
+    fun <T> crossFade(): FiniteAnimationSpec<T> = tween(STANDARD_MS, easing = LinearOutSlowInEasing)
+
     /** A fade of [QUICK_MS]: what stays of every movement when motion is reduced. */
     private fun <T> fade(ms: Int): FiniteAnimationSpec<T> = tween(ms, easing = LinearOutSlowInEasing)
 
@@ -120,6 +127,22 @@ fun Modifier.pressScale(interactionSource: InteractionSource, scale: Float = 0.9
         scaleX = value
         scaleY = value
     }
+}
+
+/**
+ * The field shakes once, sideways, within [Motion.QUICK_MS], each time [trigger] goes up (an error count; 0 is "no error yet").
+ * Nothing moves when motion is reduced.
+ */
+@Composable
+fun Modifier.shakeOnError(trigger: Int): Modifier {
+    val reduce = rememberReduceMotion()
+    val x = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        if (trigger > 0 && !reduce) {
+            for (target in listOf(-8f, 8f, -4f, 0f)) x.animateTo(target, tween(Motion.QUICK_MS / 4, easing = LinearEasing))
+        }
+    }
+    return this.graphicsLayer { translationX = x.value.dp.toPx() }
 }
 
 /** The light taps of the app. Only these are used, so haptics stay rare and alike. */
