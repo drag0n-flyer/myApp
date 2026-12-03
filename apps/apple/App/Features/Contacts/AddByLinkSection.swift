@@ -40,7 +40,7 @@ struct AddByLinkSection: View {
                 Text("That isn't a link for a person.").foregroundStyle(AppColor.danger)
             } else if let linkFailure {
                 Text(linkFailure == .tooMany
-                     ? "You have too many unused links. Wait for one to expire."
+                     ? "Too many unused links. Wait for one to expire."
                      : "Couldn't make a link. Try again.")
                     .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("addcontact.invitelink.error")

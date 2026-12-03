@@ -2919,28 +2919,6 @@
         }
       }
     },
-    "Remove a device you no longer use. It stops receiving new messages straight away." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove a device you no longer use. It stops receiving new messages straight away."
-          }
-        }
-      }
-    },
-    "Remove a device you no longer use. To add one, open %@ on the new device, choose \"I already have an account\" and scan its code with your iPhone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove a device you no longer use. To add one, open %@ on the new device, choose \"I already have an account\" and scan its code with your iPhone."
-          }
-        }
-      }
-    },
     "Remove option" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4603,13 +4581,13 @@
         }
       }
     },
-    "You have too many unused links. Wait for one to expire." : {
+    "Too many unused links. Wait for one to expire." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You have too many unused links. Wait for one to expire."
+            "value" : "Too many unused links. Wait for one to expire."
           }
         }
       }
