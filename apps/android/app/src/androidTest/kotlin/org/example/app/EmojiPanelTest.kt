@@ -3,6 +3,7 @@ package org.example.app
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -39,6 +40,7 @@ class EmojiPanelTest {
     fun anEmojiFromThePanelLandsInTheFieldAndIsSent() {
         rule.onNodeWithContentDescription("Emoji").performClick()
         rule.onNodeWithContentDescription("Keyboard").assertIsDisplayed()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Smileys")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Smileys").assertIsDisplayed()
         rule.onNodeWithText("😂").performClick()
         rule.onNode(hasSetTextAction()).assertTextContains("😂")
