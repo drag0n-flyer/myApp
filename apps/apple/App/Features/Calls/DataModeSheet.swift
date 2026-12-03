@@ -26,7 +26,7 @@ struct DataModeSheet: View {
                         .accessibilityIdentifier("datasheet.option.\(index)")
                     }
                 } footer: {
-                    Text("This call only · audio, both directions, estimated")
+                    Text("This call only. Sizes are estimates.")
                 }
             }
             .navigationTitle("Data for this call")
@@ -47,7 +47,7 @@ private struct OptionRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(option.title).foregroundStyle(.primary)
-                if let subtitle = option.subtitle ?? (option.preference == .auto ? String(localized: "Best your network allows") : nil) {
+                if let subtitle = option.subtitle {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
                 }
                 if let note = option.note {

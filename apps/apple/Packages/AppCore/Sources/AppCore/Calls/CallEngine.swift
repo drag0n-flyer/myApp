@@ -28,7 +28,7 @@ public enum CallBanner: Equatable, Sendable {
 
     public var text: String {
         switch self {
-        case .videoLowered: "Weak network: video lowered to save your voice quality"
+        case .videoLowered: "Weak network. Video lowered."
         case .audioOnly: "Switched to audio only"
         case .reconnecting: "Reconnecting…"
         case .connectionLost: "Call ended: connection lost"

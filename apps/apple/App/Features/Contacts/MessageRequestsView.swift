@@ -17,7 +17,7 @@ struct MessageRequestsView: View {
                     .accessibilityIdentifier("requests.row.\(chat.id)")
                 }
             } footer: {
-                Text("People not in your contacts land here. They can't ring you until you accept.")
+                Text("Their calls won't ring until you accept.")
             }
         }
         .overlay {

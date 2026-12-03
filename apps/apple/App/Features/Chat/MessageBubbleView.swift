@@ -461,7 +461,7 @@ struct SystemEventText: View {
         case .deviceRemoved(let name?): Text("\(name) removed a device")
         case .deviceRemoved(nil): Text("You removed a device")
         case .safetyNumberChanged: Text("Safety number changed")
-        case .messagesPaused: Text("Messages in this chat are paused. Open chat info for details.")
+        case .messagesPaused: Text("Messages paused. See chat info.")
         case .timer: TimerLineText(event: event)
         case .addedYou(let name?): Text("\(name) added you")
         case .addedYou(nil): Text("You were added")

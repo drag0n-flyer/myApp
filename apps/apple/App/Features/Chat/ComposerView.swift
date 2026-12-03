@@ -226,7 +226,7 @@ struct ComposerView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Turn it on in Settings to take photos.")
+                Text("Turn it on in Settings.")
             }
             #endif
             .onChange(of: photoItems) { _, items in
@@ -372,7 +372,7 @@ struct ComposerView: View {
         .alert("Microphone access is off", isPresented: Binding(get: { session?.denied ?? false }, set: { _ in session?.dismissDenied() })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Turn it on in Settings to record voice messages.")
+            Text("Turn it on in Settings.")
         }
     }
 

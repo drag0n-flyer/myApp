@@ -797,7 +797,7 @@ struct RequestActionsBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text("This person isn't in your contacts. Their calls won't ring until you accept.")
+            Text("Not in your contacts. Calls won't ring until you accept.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -824,7 +824,7 @@ struct RequestActionsBar: View {
             Button("Report", role: .destructive) { model.report(chatID: chat.id) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The last 10 messages will be sent to the server admin.")
+            Text("The last 10 messages go to the server admin.")
         }
         .padding()
         .glassBackground(in: RoundedRectangle(cornerRadius: 24))

@@ -119,7 +119,7 @@ private struct InviteLinkSheet: View {
         NavigationStack {
             VStack(spacing: 16) {
                 Image(systemName: "link.circle.fill").font(.system(size: 64)).foregroundStyle(.tint).accessibilityHidden(true)
-                Text("Your link is ready. It works once and lasts 7 days.")
+                Text("Link ready. Works once, for 7 days.")
                     .multilineTextAlignment(.center)
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                     .buttonStyle(.borderedProminent)

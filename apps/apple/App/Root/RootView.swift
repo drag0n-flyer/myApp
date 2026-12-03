@@ -16,9 +16,9 @@ struct RootView: View {
             } else if model.hasBrokenSetup {
                 // Blocking: a build without its shared groups can neither sign in nor show sample chats.
                 ContentUnavailableView {
-                    Label("This copy of the app is set up incorrectly", systemImage: "exclamationmark.triangle")
+                    Label("App isn't set up right", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text("It can't sign in or show chats. Install the app again to fix it.")
+                    Text("Reinstall the app.")
                 }
                 .accessibilityIdentifier("setup.broken")
             } else if model.onboarding.step == .done {
@@ -42,7 +42,7 @@ struct RootView: View {
         .alert("Calls aren't available on this server.", isPresented: $model.callsOffAlert) {
             Button("OK", role: .cancel) {}
         }
-        .alert("This account is suspended on this server. Contact the person who runs it.", isPresented: $model.callsSuspendedAlert) {
+        .alert("Account suspended. Contact the server owner.", isPresented: $model.callsSuspendedAlert) {
             Button("OK", role: .cancel) {}
         }
         .alert("Your chats couldn't be opened", isPresented: $model.liveStoreUnavailable) {

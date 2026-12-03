@@ -43,7 +43,7 @@ struct MyQRCodeView: View {
                     .padding(24)
                     .frame(maxWidth: .infinity)
                     .background(RoundedRectangle(cornerRadius: 24).fill(AppColor.surfaceRaised))
-                    Text("Anyone who scans this code can add you.")
+                    Text("Anyone who scans this can add you.")
                         .font(.footnote)
                         .foregroundStyle(AppColor.textSecondary)
                     ShareLink(item: url) {

@@ -90,7 +90,7 @@ struct LinkConfirmView: View {
                     .foregroundStyle(person.displayName == nil ? .primary : .secondary)
                     .accessibilityIdentifier("link.confirm.username")
                 if notFound {
-                    Text("No one with that username on this server.").font(.footnote).foregroundStyle(AppColor.danger)
+                    Text("No one with that username.").font(.footnote).foregroundStyle(AppColor.danger)
                 }
                 Button("Add", action: add)
                     .buttonStyle(.borderedProminent)

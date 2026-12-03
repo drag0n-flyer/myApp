@@ -77,9 +77,9 @@ public enum GroupChangeOutcome: Equatable, Sendable {
             case .full: "This group is full."
             case .invalidName: "Choose a different name."
             case .invalidPhoto: "Choose a different photo."
-            case .notFound: "This group or person could not be found."
-            case .suspended: "This account is suspended on this server. Contact the person who runs it."
-            case .rateLimited, .offline, .other: "Couldn't change the group. Check your connection and try again."
+            case .notFound: "Person or group not found."
+            case .suspended: "Account suspended. Contact the server owner."
+            case .rateLimited, .offline, .other: "Couldn't change the group. Try again."
             }
         }
     }

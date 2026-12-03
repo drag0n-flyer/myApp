@@ -19,7 +19,7 @@ func msg(_ c: MessageContent) -> Message {
 
 @MainActor @Test func encryptionInfo() {
     #expect(ChatEncryption.endToEnd.infoText == "End-to-end encrypted")
-    #expect(ChatEncryption.serverReadable.infoText == "Not end-to-end encrypted: the server admin can read this chat")
+    #expect(ChatEncryption.serverReadable.infoText == "The server admin can read this chat")
 }
 
 @MainActor @Test func foldersAndRequests() {
@@ -166,7 +166,7 @@ func msg(_ c: MessageContent) -> Message {
     #expect(msg(.system(.deviceRemoved(name: "Ana"))).previewText == "Ana removed a device")
     #expect(msg(.system(.deviceRemoved(name: nil))).previewText == "You removed a device")
     #expect(msg(.system(.safetyNumberChanged)).previewText == "Safety number changed")
-    #expect(msg(.system(.messagesPaused)).previewText == "Messages in this chat are paused. Open chat info for details.")
+    #expect(msg(.system(.messagesPaused)).previewText == "Messages paused. See chat info.")
 }
 
 @MainActor @Test func modelDefaults() {

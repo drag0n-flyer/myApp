@@ -15,9 +15,8 @@ public enum DataMode: Int, CaseIterable, Comparable, Codable, Sendable {
 
     public var subtitle: String? {
         switch self {
-        case .ultraLow: "Voice only, smallest data"
-        case .dataSaver: "Clear voice, low data"
-        case .balanced, .high: nil
+        case .ultraLow: "Voice only"
+        case .dataSaver, .balanced, .high: nil
         }
     }
 
