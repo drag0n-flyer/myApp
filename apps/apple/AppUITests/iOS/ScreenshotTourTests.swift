@@ -133,16 +133,15 @@ final class ScreenshotTourTests: XCTestCase {
         tour.finish()
     }
 
-    /// Arabic: right-to-left layout of the list and a chat.
+    /// Right-to-left layout of the list and a chat.
     func testTourArabic() {
         let tour = TourRecorder(self, first: 60)
         func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
         XCUIDevice.shared.appearance = .light
-        let app = XCUIApplication.launched(extra: ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA",
-                                                   "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"])
-        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("arabic-chat-list") }
-        if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("arabic-chat") }
-        if tourTap(app.element("chat.header")), app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("arabic-chat-info") }
+        let app = XCUIApplication.launched(extra: ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"])
+        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("rtl-chat-list") }
+        if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("rtl-chat") }
+        if tourTap(app.element("chat.header")), app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("rtl-chat-info") }
         tour.finish()
     }
 

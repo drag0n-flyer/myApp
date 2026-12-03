@@ -192,6 +192,7 @@ struct MessageBubbleView: View {
         let settled = message.status != .failed && message.status != .sending
         switch message.content {
         case .text: return message.linkPreview == nil && settled
+        case .deleted: return true
         case .photo, .file: return isVisualMedia || (hasCaption && settled)
         default: return false
         }
@@ -348,6 +349,14 @@ struct MessageBubbleView: View {
             }
     }
 
+    /// "This message was deleted", italic and grey, so the bubble is as wide as the words and the time sits on the same line.
+    private static var deletedText: AttributedString {
+        var text = AttributedString(String(localized: "This message was deleted"))
+        text.swiftUI.font = .body.italic()
+        text.swiftUI.foregroundColor = AppColor.textSecondary
+        return text
+    }
+
     /// The caption of a photo or file, formatted like a text, with the meta when this bubble draws it inline.
     @ViewBuilder
     private var captionText: some View {
@@ -431,9 +440,7 @@ struct MessageBubbleView: View {
         case .call:
             Label(message.previewText, systemImage: "phone")
         case .deleted:
-            Text("This message was deleted")
-                .font(.body.italic())
-                .foregroundStyle(AppColor.textSecondary)
+            textWithMeta(Self.deletedText)
         case .unsupported:
             Text("Update \(AppBrand.name) to see this message").font(.body)
         case .system:

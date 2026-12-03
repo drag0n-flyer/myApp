@@ -102,11 +102,14 @@ struct SettingsRootList: View {
     @ViewBuilder private var rows: some View {
         Section {
             link(.profile) {
-                HStack(spacing: 14) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 14))
+                layout {
                     Avatar(name: model.me.displayName, colorKey: model.me.id, size: min(60, tile * 2))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.me.displayName).font(.title3.weight(.semibold)).lineLimit(2)
-                        Text("@\(model.me.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(1)
+                        Text(model.me.displayName).font(.title3.weight(.semibold)).lineLimit(3)
+                        Text("@\(model.me.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(2)
                         Text("Tap to edit your profile").font(.caption).foregroundStyle(AppColor.textSecondary)
                     }
                 }
@@ -124,8 +127,7 @@ struct SettingsRootList: View {
                 row("Server", "server.rack", .indigo) {
                     HStack(spacing: 6) {
                         Circle().fill(model.connectionStatus.dotColor).frame(width: 7, height: 7).accessibilityHidden(true)
-                        // At the accessibility sizes the title needs the whole row; the address is on the Server page.
-                        if !typeSize.isAccessibilitySize { Text(model.server.host).lineLimit(1) }
+                        Text(model.server.host).lineLimit(2)
                     }
                     .font(.subheadline).foregroundStyle(AppColor.textSecondary)
                 }
@@ -165,15 +167,19 @@ struct SettingsRootList: View {
 
     private func row<Trailing: View>(_ title: LocalizedStringKey, _ symbol: String, _ color: Color,
                                      @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.subheadline)
-                .foregroundStyle(.white)
-                .frame(width: tile, height: tile)
-                .background(RoundedRectangle(cornerRadius: tile / 4).fill(color))
-                .accessibilityHidden(true)
-            Text(title).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: tile * 0.5))
+                    .foregroundStyle(.white)
+                    .frame(width: tile, height: tile)
+                    .background(RoundedRectangle(cornerRadius: tile / 4).fill(color))
+                    .accessibilityHidden(true)
+                Text(title).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            }
+            if !stacked { Spacer(minLength: 8) }
             trailing()
         }
         .accessibilityElement(children: .combine)
@@ -249,7 +255,7 @@ struct MacSettingsView: View {
             .id(selection)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 840, height: 580)
+        .frame(width: 840, height: 640)
         .task { await model.refreshDevices() }
     }
 }
@@ -278,7 +284,7 @@ struct ProfileView: View {
                     }
                 }
                 .foregroundStyle(.primary)
-                .formRowButton()
+                .formRowButton(accent: false)
                 .disabled(model.accountAction != nil)
                 .accessibilityHint("Edit name")
                 .accessibilityIdentifier("profile.name")

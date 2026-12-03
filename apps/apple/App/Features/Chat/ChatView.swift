@@ -152,6 +152,8 @@ struct ChatView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .toolbarBackground(.bar, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         #endif
         .onAppear {
             // Also for a chat that has no row yet: its pending text is in the store.

@@ -18,6 +18,9 @@ struct ChatRowView: View {
     private static let avatarSize: CGFloat = 52
     #endif
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var scaledAvatar: CGFloat = 52
+    /// The photo grows a little with the text size (at most 72) so it keeps pace with the rows.
+    private var avatarSize: CGFloat { min(max(Self.avatarSize, scaledAvatar * Self.avatarSize / 52), 72) }
     @Environment(\.colorScheme) private var colorScheme
 
     private var time: String { chat.lastMessage.map { TimeLabel.format($0.sentAt) } ?? "" }
@@ -30,8 +33,8 @@ struct ChatRowView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Avatar(name: name, colorKey: chat.contactID ?? chat.id, size: Self.avatarSize)
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
+            Avatar(name: name, colorKey: chat.contactID ?? chat.id, size: avatarSize)
             VStack(alignment: .leading, spacing: 3) {
                 let nameLayout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
@@ -46,44 +49,13 @@ struct ChatRowView: View {
                         .foregroundStyle(unreadAccent ? AppColor.accent : AppColor.textSecondary)
                         .fixedSize()
                 }
-                HStack(alignment: .center, spacing: 4) {
-                    if isTyping {
-                        Group {
-                            if let typingText { Text(verbatim: typingText) } else { Text("typing…") }
-                        }
-                        .font(.subheadline).foregroundStyle(AppColor.accent)
-                        .lineLimit(1)
-                    } else if let draftLine {
-                        HStack(spacing: 4) {
-                            Text("Draft:").foregroundStyle(AppColor.danger)
-                            Text(draftLine).foregroundStyle(AppColor.textSecondary)
-                        }
-                        .font(.subheadline)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    } else {
-                        if let ownStatus { DeliveryTick(status: ownStatus) }
-                        PreviewText(message: chat.lastMessage, sender: previewSender)
-                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    }
-                    Spacer(minLength: 6)
-                    HStack(spacing: 6) {
-                        if chat.muted {
-                            Image(systemName: "bell.slash.fill").font(.caption)
-                        }
-                        if chat.pinnedAt != nil {
-                            Image(systemName: "pin.fill").font(.caption)
-                        }
-                        if chat.unreadCount > 0 {
-                            Text("\(chat.unreadCount)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(colorScheme == .dark ? Color(hex: 0x06231A) : Color.white)
-                                .padding(.horizontal, 7)
-                                .frame(minWidth: 22, minHeight: 22)
-                                .background(Capsule().fill(chat.muted ? AppColor.textSecondary : AppColor.accent))
-                                .fixedSize()
-                        }
-                    }
-                    .foregroundStyle(AppColor.textSecondary)
+                let bottom = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
+                bottom {
+                    previewLine
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
+                    indicators
                 }
             }
         }
@@ -92,6 +64,50 @@ struct ChatRowView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    @ViewBuilder private var previewLine: some View {
+        HStack(alignment: .center, spacing: 4) {
+            if isTyping {
+                Group {
+                    if let typingText { Text(verbatim: typingText) } else { Text("typing…") }
+                }
+                .font(.subheadline).foregroundStyle(AppColor.accent)
+                .lineLimit(1)
+            } else if let draftLine {
+                HStack(spacing: 4) {
+                    Text("Draft:").foregroundStyle(AppColor.danger)
+                    Text(draftLine).foregroundStyle(AppColor.textSecondary)
+                }
+                .font(.subheadline)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            } else {
+                if let ownStatus { DeliveryTick(status: ownStatus) }
+                PreviewText(message: chat.lastMessage, sender: previewSender)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            }
+        }
+    }
+
+    private var indicators: some View {
+        HStack(spacing: 6) {
+            if chat.muted {
+                Image(systemName: "bell.slash.fill").font(.caption)
+            }
+            if chat.pinnedAt != nil {
+                Image(systemName: "pin.fill").font(.caption)
+            }
+            if chat.unreadCount > 0 {
+                Text("\(chat.unreadCount)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(colorScheme == .dark ? Color(hex: 0x06231A) : Color.white)
+                    .padding(.horizontal, 7)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(Capsule().fill(chat.muted ? AppColor.textSecondary : AppColor.accent))
+                    .fixedSize()
+            }
+        }
+        .foregroundStyle(AppColor.textSecondary)
     }
 
     private var accessibilityText: Text {

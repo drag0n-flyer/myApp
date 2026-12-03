@@ -86,6 +86,7 @@ struct ContactsContent: View {
                         ShareLink(item: inviteURL, message: Text("Join me on \(AppBrand.name)")) {
                             topLabel("Invite people", "square.and.arrow.up")
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("contacts.invite")
                     }
                 }
