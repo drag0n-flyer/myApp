@@ -12,17 +12,17 @@
 <main id="main">
 <div id="notice"></div>
 <div class="toolbar">
-<div class="checkbox"><input type="checkbox" id="show-all"> <label for="show-all">Show used, expired and revoked invites</label></div>
+<div class="checkbox"><input type="checkbox" id="show-all"> <label for="show-all">Show inactive invites</label></div>
 </div>
 <div id="invite-list" aria-live="off" aria-busy="true"><div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading…</p></div></div>
 <p class="list-foot"><span id="count" class="muted"></span><button type="button" id="more" class="secondary" hidden>Load more</button></p>
 <dialog id="invite-dialog" aria-labelledby="invite-title">
 <form id="invite-form" class="dialog-form" method="dialog" novalidate>
 <h2 id="invite-title">New invite</h2>
-<p class="dialog-text">An invite lets someone sign up on this server. The link is shown once.</p>
+<p class="dialog-text">The link is shown once.</p>
 <div id="invite-fields">
 <div class="field">
-<label for="uses">How many people can use it</label>
+<label for="uses">Uses</label>
 <input type="number" id="uses" name="uses" min="1" max="100" value="1" required>
 <p class="hint">1 to 100.</p>
 </div>
@@ -33,7 +33,7 @@
 </div>
 </div>
 <div id="created" class="created" hidden>
-<p>Invite created. Copy it now, it is not shown again.</p>
+<p>Copy it now. It isn't shown again.</p>
 <div class="copy-row">
 <label for="invite-link" class="visually-hidden">Invite link</label>
 <input type="text" id="invite-link" readonly>

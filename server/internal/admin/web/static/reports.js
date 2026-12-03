@@ -17,7 +17,7 @@ function render() {
   if (rows.length === 0) {
     const open = select.value === "open";
     list.appendChild(
-      emptyState(open ? "No open reports" : "No reports to show", open ? "When someone reports an account, it shows up here." : "Try another filter.", "reports"),
+      emptyState(open ? "No open reports" : "No reports to show", null, "reports"),
     );
   } else {
     const body = rows.map((r) => [

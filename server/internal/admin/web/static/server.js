@@ -55,12 +55,12 @@ async function load() {
         el(
           "div",
           { className: "banner", role: "alert" },
-          el("strong", {}, "Warning: lab mode is on. "),
-          "Anyone with shell access to this server can sign in as any account, including existing ones. Never set APP_LAB_MODE on a real server. Turn it off and restart the server.",
+          el("strong", {}, "Lab mode is on. "),
+          "Anyone with shell access can sign in as anyone. Turn it off.",
         ),
       );
     }
-    root.appendChild(el("p", { className: "muted intro" }, "This page is read-only. To change the policy, edit the policy file on the server and restart it."));
+    root.appendChild(el("p", { className: "muted intro" }, "Read-only. Edit the policy file and restart to change it."));
     section("Settings", settings);
     section("Policy", s.policy);
     section("Server information", s.info);

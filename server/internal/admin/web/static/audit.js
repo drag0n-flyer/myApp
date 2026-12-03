@@ -53,7 +53,7 @@ function render() {
   clear(list);
   list.removeAttribute("aria-busy");
   if (entries.length === 0) {
-    list.appendChild(emptyState("No entries", select.value ? "Nothing has been recorded for this action yet." : "Admin actions are recorded here.", "audit"));
+    list.appendChild(emptyState("No entries", select.value ? "Nothing yet" : null, "audit"));
   } else {
     const rows = entries.map((e) => [
       formatTime(e.at),
