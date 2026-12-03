@@ -8,7 +8,12 @@ extension MainCommandShortcut {
         if modifiers.contains(.command) { flags.insert(.command) }
         if modifiers.contains(.control) { flags.insert(.control) }
         if modifiers.contains(.shift) { flags.insert(.shift) }
-        let equivalent: KeyEquivalent = key == "\t" ? .tab : KeyEquivalent(key)
+        let equivalent: KeyEquivalent
+        switch key {
+        case "\t": equivalent = .tab
+        case "\u{7F}": equivalent = .delete
+        default: equivalent = KeyEquivalent(key)
+        }
         return KeyboardShortcut(equivalent, modifiers: flags)
     }
 }
@@ -21,6 +26,7 @@ struct MainCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             item(.newChat, title: "New Chat", symbol: "square.and.pencil")
+            item(.newGroup, title: "New Group", symbol: "person.3")
         }
         // Replaces the system Find items: their ⌘F would come first and swallow the key.
         CommandGroup(replacing: .textEditing) {
@@ -47,13 +53,15 @@ struct MainCommands: Commands {
                 item(.toggleMute, title: "Mute", symbol: "bell.slash")
             }
             item(.archive, title: "Archive", symbol: "archivebox")
+            item(.markUnread, title: "Mark as Unread", symbol: "message.badge")
+            item(.deleteChat, title: "Delete Chat", symbol: "trash", extraEnabled: model.deleteChatCommandApplies)
         }
     }
 
-    private func item(_ command: MainCommand, title: LocalizedStringKey, symbol: String) -> some View {
+    private func item(_ command: MainCommand, title: LocalizedStringKey, symbol: String, extraEnabled: Bool = true) -> some View {
         Button { model.perform(command) } label: { Label(title, systemImage: symbol) }
             .keyboardShortcut(command.shortcut.keyboardShortcut)
-            .disabled(!model.isEnabled(command))
+            .disabled(!model.isEnabled(command) || !extraEnabled)
             .accessibilityIdentifier("menu.\(String(describing: command))")
     }
 }

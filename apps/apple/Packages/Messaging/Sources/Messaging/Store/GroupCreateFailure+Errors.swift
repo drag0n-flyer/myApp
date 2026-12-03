@@ -13,6 +13,7 @@ extension GroupCreateFailure {
         case SyncError.noKeyPackages: self = .noKeyPackages
         case let server as ServerError:
             switch server.code {
+            case ServerError.suspended.code: self = .suspended
             case "not_found": self = .notFound
             case "group_full": self = .full
             case "rate_limited": self = .rateLimited

@@ -159,6 +159,13 @@ class OutgoingCallTest {
         assertTrue(CallEffect.RecordHistory(CallSummary.Audio(0.0), outgoing = true) in fx)
     }
 
+    @Test fun anUnansweredOutgoingVideoCallIsRecordedAsVideo() {
+        val s = started(video = true)
+        val fx = s.m.handle(CallEvent.Hangup)
+        assertTrue(CallEffect.RecordHistory(CallSummary.Video(0.0), outgoing = true) in fx)
+        assertTrue(CallEffect.RecordHistory(CallSummary.Audio(0.0), outgoing = true) !in fx)
+    }
+
     @Test fun declinedEnds() {
         val s = started()
         s.m.handle(CallEvent.Server(CallServerEvent.Ended("c1", "declined")))

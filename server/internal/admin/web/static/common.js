@@ -63,6 +63,11 @@ export function icon(name) {
   return svg;
 }
 
+// sentence makes a server message start with a capital letter.
+function sentence(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -102,7 +107,8 @@ export async function api(method, path, body, opts) {
     throw new ApiError(0, "network", "The server did not answer. Check the tunnel and try again.");
   }
   if (res.status === 401 && !(opts && opts.stay)) {
-    window.location.href = "login.html";
+    // A session that was there and is gone: say so on the sign-in page.
+    window.location.href = csrf !== null ? "login.html?expired=1" : "login.html";
     return new Promise(() => {});
   }
   if (res.status === 204) return null;
@@ -114,7 +120,7 @@ export async function api(method, path, body, opts) {
   }
   if (!res.ok) {
     const err = (data && data.error) || {};
-    throw new ApiError(res.status, err.code || "error", err.message || "Something went wrong.");
+    throw new ApiError(res.status, err.code || "error", sentence(err.message) || "Something went wrong.");
   }
   return data;
 }
@@ -167,8 +173,10 @@ let toasts = null;
 // toast shows a short success message that goes away by itself.
 export function toast(text) {
   if (!toasts) {
-    toasts = el("div", { className: "toasts", role: "status", "aria-live": "polite" });
+    toasts = el("div", { className: "toasts", role: "status", "aria-live": "polite", popover: "manual" });
     document.body.appendChild(toasts);
+    // In the top layer a toast stays readable above an open dialog.
+    if (toasts.showPopover) toasts.showPopover();
   }
   const item = el("div", { className: "toast" }, icon("check"), el("span", {}, text));
   toasts.appendChild(item);
@@ -195,6 +203,8 @@ export function notice(text, isError) {
   const close = el("button", { type: "button", className: "icon-button", "aria-label": "Dismiss this message" }, icon("close"));
   close.addEventListener("click", () => notice(""));
   box.append(icon("alert"), el("span", { className: "notice-text" }, text), close);
+  // The page may be scrolled far from the top where this banner is.
+  box.scrollIntoView({ block: "center" });
 }
 
 // fail shows an error from the API in the notice box.
@@ -230,6 +240,14 @@ export function showError(node, err, retry) {
 // badge is a small coloured label. The words carry the meaning, not just the colour.
 export function badge(text, kind) {
   return el("span", { className: "badge " + (kind || "neutral") }, text);
+}
+
+// focusOn moves keyboard focus to a node after the page redrew the control that
+// had it. A node that cannot take focus by itself gets a tabindex first.
+export function focusOn(node) {
+  if (!node) return;
+  if (!node.matches("a[href], button, input, select, textarea, [tabindex]")) node.setAttribute("tabindex", "-1");
+  node.focus();
 }
 
 // withBusy disables a button and shows a spinner while fn runs.
@@ -293,8 +311,9 @@ export function onOff(v) {
 // field builds a labelled input row for a dialog or form: { node, input }.
 export function field(label, type, autocomplete, extra) {
   const id = "f" + Math.random().toString(36).slice(2, 8);
-  const input = el("input", Object.assign({ type, id, autocomplete }, extra || {}));
-  const hint = extra && extra.hint ? el("p", { className: "hint" }, extra.hint) : null;
+  const { hint: hintText, ...attrs } = extra || {};
+  const input = el("input", Object.assign({ type, id, autocomplete, "aria-describedby": hintText ? id + "-hint" : false }, attrs));
+  const hint = hintText ? el("p", { className: "hint", id: id + "-hint" }, hintText) : null;
   return { input, node: el("div", { className: "field" }, el("label", { for: id }, label), input, hint) };
 }
 
@@ -302,7 +321,10 @@ export function field(label, type, autocomplete, extra) {
 // With `typed`, the confirm button stays off until that exact text is typed.
 // opts: title, confirmLabel, extra (nodes shown above the typed field),
 // danger (red confirm button), validate (returns an error text to keep the
-// dialog open, or null), focus (element to focus first).
+// dialog open, or null), run (async: does the work and returns an error text
+// to keep the dialog open, or null; the dialog is busy meanwhile and cannot be
+// closed or submitted twice), username (adds a hidden username field so a
+// password manager knows whose password this is), focus (element to focus first).
 export function confirmDialog(text, typed, opts) {
   const o = opts || {};
   return new Promise((resolve) => {
@@ -311,36 +333,76 @@ export function confirmDialog(text, typed, opts) {
     const confirm = el("button", { type: "submit", className: o.danger ? "danger" : "primary" }, o.confirmLabel || "Confirm");
     const cancel = el("button", { type: "button", className: "secondary" }, "Cancel");
     const error = el("p", { className: "form-error", role: "alert", hidden: true });
-    const parts = [el("h2", { id: id + "-title" }, o.title || "Are you sure?"), el("p", { className: "dialog-text" }, text), o.extra || null];
+    const parts = [el("h2", { id: id + "-title" }, o.title || "Are you sure?"), el("p", { className: "dialog-text" }, text)];
+    if (o.username) {
+      parts.push(el("input", { type: "text", className: "visually-hidden", value: o.username, readonly: true, tabindex: "-1", autocomplete: "username", "aria-hidden": "true" }));
+    }
+    parts.push(o.extra || null);
     let input = null;
+    const armed = () => !typed || input.value === typed;
     if (typed) {
       input = el("input", { type: "text", id: id + "-typed", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
       parts.push(el("div", { className: "field" }, el("label", { for: id + "-typed" }, "Type " + typed + " to continue"), input));
       confirm.disabled = true;
       input.addEventListener("input", () => {
-        confirm.disabled = input.value !== typed;
+        confirm.disabled = !armed();
       });
     }
     parts.push(error, el("div", { className: "actions" }, cancel, confirm));
-    const form = el("form", { method: "dialog", className: "dialog-form" }, parts);
+    const form = el("form", { method: "dialog", className: "dialog-form", novalidate: true }, parts);
     const dialog = el("dialog", { "aria-labelledby": id + "-title" }, form);
     let result = false;
+    let busy = false;
     dialog.addEventListener("close", () => {
       dialog.remove();
       if (opener && opener.focus) opener.focus();
       resolve(result);
     });
-    dialog.addEventListener("click", (e) => {
-      if (e.target === dialog) dialog.close();
+    // Esc and a click on the backdrop do nothing while the work runs.
+    dialog.addEventListener("cancel", (e) => {
+      if (busy) e.preventDefault();
     });
-    cancel.addEventListener("click", () => dialog.close());
-    form.addEventListener("submit", (e) => {
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog && !busy) dialog.close();
+    });
+    cancel.addEventListener("click", () => {
+      if (!busy) dialog.close();
+    });
+    const show = (problem) => {
+      error.textContent = problem || "";
+      error.hidden = !problem;
+    };
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (busy || !armed()) return;
       if (o.validate) {
         const problem = o.validate();
         if (problem) {
-          error.textContent = problem;
-          error.hidden = false;
+          show(problem);
+          return;
+        }
+      }
+      show("");
+      if (o.run) {
+        busy = true;
+        confirm.disabled = true;
+        cancel.disabled = true;
+        confirm.classList.add("busy");
+        confirm.setAttribute("aria-busy", "true");
+        let problem = null;
+        try {
+          problem = await o.run();
+        } catch (err) {
+          problem = err instanceof ApiError ? err.message : "Something went wrong.";
+        }
+        busy = false;
+        confirm.classList.remove("busy");
+        confirm.removeAttribute("aria-busy");
+        cancel.disabled = false;
+        confirm.disabled = false;
+        if (problem) {
+          show(problem);
+          (o.focus || input || confirm).focus();
           return;
         }
       }

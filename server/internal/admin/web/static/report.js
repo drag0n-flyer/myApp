@@ -1,4 +1,4 @@
-import { api, el, clear, ready, fail, notice, showError, formatTime, definitionList, panel, badge, withBusy } from "./common.js";
+import { api, el, clear, ready, fail, notice, showError, formatTime, definitionList, panel, badge, withBusy, focusOn } from "./common.js";
 
 const root = document.getElementById("report");
 const id = new URLSearchParams(window.location.search).get("id");
@@ -6,12 +6,19 @@ const id = new URLSearchParams(window.location.search).get("id");
 const name = (v, fallback) => (v === null || v === undefined ? fallback : v);
 const REASONS = { spam: "Spam", abuse: "Abuse", other: "Other" };
 
+// accountLink opens the account page, unless the account is gone.
+function accountLink(id, username, gone) {
+  if (!id || username === null || username === undefined) return gone;
+  return el("a", { href: "account.html?id=" + encodeURIComponent(id) }, username);
+}
+
 async function markHandled(button) {
   await withBusy(button, async () => {
     try {
       await api("POST", "/admin/api/reports/" + encodeURIComponent(id) + "/handle");
       notice("Report marked as handled.");
       await load();
+      focusOn(root.querySelector("h2"));
     } catch (err) {
       fail(err);
     }
@@ -31,8 +38,8 @@ function render(r) {
         ["State", handled ? badge("Handled " + formatTime(r.handledAt), "ok") : badge("Open", "warn")],
         ["Reported", formatTime(r.createdAt)],
         ["Reason", REASONS[r.reason] || r.reason],
-        ["Reported account", name(r.reportedUsername, "deleted account")],
-        ["Reporter", name(r.reporterUsername, "deleted")],
+        ["Reported account", accountLink(r.reportedAccountID, r.reportedUsername, "deleted account")],
+        ["Reporter", accountLink(r.reporterAccountID, r.reporterUsername, "deleted")],
         ["Conversation ID", r.conversationID ? el("code", {}, r.conversationID) : null],
         ["Shared messages", String(r.messageCount)],
         ["Note", r.hasNote ? "Yes" : "No"],

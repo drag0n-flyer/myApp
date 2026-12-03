@@ -767,7 +767,7 @@ class CallMachine(context: CallContext, private val sealer: CallSignalSealer, pr
         }
         val summary: CallSummary = when {
             wasActive -> if (s.isVideoCall) CallSummary.Video(duration) else CallSummary.Audio(duration)
-            outgoing -> CallSummary.Audio(0.0)
+            outgoing -> if (s.isVideoCall) CallSummary.Video(0.0) else CallSummary.Audio(0.0)
             else -> if (s.isVideoCall) CallSummary.MissedVideo else CallSummary.MissedAudio
         }
         pendingLocalCandidates.clear()

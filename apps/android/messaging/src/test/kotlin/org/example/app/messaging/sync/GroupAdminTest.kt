@@ -65,6 +65,9 @@ class GroupAdminTest {
     @Test
     fun theServersRefusalsAreNamedAndAPlainMemberDoesNotEvenAsk() = runTest {
         val (w, f, chat) = group()
+        w.server.onCall = { _, call -> if (call == "addAccounts") throw org.example.app.contracts.ServerException(0, "network", null, null, suspended = true) }
+        assertEquals(Reason.Suspended, failure { f.admin(w.device("ana1")).addMembers(chat, listOf("acc-eve")) })
+        w.server.onCall = null
         assertEquals(Reason.NotFound, failure { f.admin(w.device("ana1")).addMembers(chat, listOf("acc-nobody")) })
         assertEquals(Reason.Forbidden, failure { f.admin(w.device("bob1")).addMembers(chat, listOf("acc-eve")) })
         assertTrue(w.server.calls.none { it == "acc-bob/bob1 addAccounts" })

@@ -1,4 +1,4 @@
-import { api, el, clear, ready, fail, notice, showError, formatTime, table, confirmDialog, emptyState, badge, withBusy, formError, setActions, field } from "./common.js";
+import { api, el, clear, ready, fail, notice, showError, formatTime, table, confirmDialog, emptyState, badge, withBusy, formError, setActions, field, focusOn } from "./common.js";
 
 const list = document.getElementById("admin-list");
 const form = document.getElementById("add-form");
@@ -6,6 +6,12 @@ const dialog = document.getElementById("add-dialog");
 
 let me = null;
 let rows = [];
+
+// landOnTable puts keyboard focus on the redrawn table, since the button that
+// was used is gone.
+function landOnTable() {
+  focusOn(list.querySelector(".table-wrap"));
+}
 
 function path(a, suffix) {
   return "/admin/api/admins/" + encodeURIComponent(a.id) + (suffix || "");
@@ -32,6 +38,7 @@ async function toggle(a, button) {
       await api("POST", path(a, disabling ? "/disable" : "/enable"));
       notice(a.username + (disabling ? " is disabled." : " is enabled."));
       await reload();
+      landOnTable();
     } catch (err) {
       fail(err);
     }
@@ -49,22 +56,22 @@ async function resetPassword(a, own) {
     {
       title: own ? "Change your password" : "Reset password for " + a.username,
       confirmLabel: "Change password",
+      username: a.username,
       extra: el("div", {}, pw.node, again.node),
       validate: () => checkPassword(pw.input.value, again.input.value),
+      run: async () => {
+        await api("POST", path(a, "/password"), { password: pw.input.value });
+        return null;
+      },
       focus: pw.input,
     },
   );
   if (!ok) return;
-  try {
-    await api("POST", path(a, "/password"), { password: pw.input.value });
-    if (own) {
-      window.location.href = "login.html?changed=1";
-      return;
-    }
-    notice("Password changed for " + a.username + ".");
-  } catch (err) {
-    fail(err);
+  if (own) {
+    window.location.href = "login.html?changed=1";
+    return;
   }
+  notice("Password changed for " + a.username + ".");
 }
 
 async function remove(a, button) {
@@ -79,30 +86,32 @@ async function remove(a, button) {
       await api("DELETE", path(a));
       notice(a.username + " is removed.");
       await reload();
+      landOnTable();
     } catch (err) {
       fail(err);
     }
   });
 }
 
-// turnOnTwoStep walks through the setup: secret and QR code, then a code.
+// turnOnTwoStep walks through the setup: secret and QR code, then a code. A
+// wrong password or code is told inside the dialog, so the secret the operator
+// already scanned stays valid and they can type the code again.
 async function turnOnTwoStep() {
   const pw = field("Your password", "password", "current-password");
+  let start = null;
   const askPassword = await confirmDialog("Enter your password to start setting up two-step sign-in.", null, {
     title: "Turn on two-step sign-in",
     confirmLabel: "Continue",
+    username: me,
     extra: pw.node,
     validate: () => (pw.input.value === "" ? "Enter your password." : null),
+    run: async () => {
+      start = await api("POST", "/admin/api/me/totp/start", { password: pw.input.value });
+      return null;
+    },
     focus: pw.input,
   });
-  if (!askPassword) return;
-  let start;
-  try {
-    start = await api("POST", "/admin/api/me/totp/start", { password: pw.input.value });
-  } catch (err) {
-    fail(err);
-    return;
-  }
+  if (!askPassword || !start) return;
   const code = field("Code from the app", "text", "one-time-code", { inputMode: "numeric", pattern: "[0-9 ]*" });
   const qr = el("img", {
     src: "/admin/api/me/totp/qr?t=" + Date.now(),
@@ -115,9 +124,10 @@ async function turnOnTwoStep() {
     {},
     qr,
     el("p", { className: "muted" }, "Or type this key into the app by hand:"),
-    el("p", {}, el("code", {}, start.secret)),
+    el("p", { className: "key" }, el("code", {}, start.secret)),
     code.node,
   );
+  const clean = () => code.input.value.replace(/\s+/g, "");
   const ok = await confirmDialog(
     "Scan the picture with an authenticator app, then enter the 6-digit code it shows. If you lose the app, another person with command-line access can turn this off for you.",
     null,
@@ -125,18 +135,18 @@ async function turnOnTwoStep() {
       title: "Turn on two-step sign-in",
       confirmLabel: "Turn on",
       extra,
-      validate: () => (/^[0-9]{6}$/.test(code.input.value.replace(/\s+/g, "")) ? null : "Enter the 6-digit code."),
+      validate: () => (/^[0-9]{6}$/.test(clean()) ? null : "Enter the 6-digit code."),
+      run: async () => {
+        await api("POST", "/admin/api/me/totp/enable", { code: clean() });
+        return null;
+      },
       focus: code.input,
     },
   );
   if (!ok) return;
-  try {
-    await api("POST", "/admin/api/me/totp/enable", { code: code.input.value.replace(/\s+/g, "") });
-    notice("Two-step sign-in is on.");
-    await reload();
-  } catch (err) {
-    fail(err);
-  }
+  notice("Two-step sign-in is on.");
+  await reload();
+  landOnTable();
 }
 
 async function turnOffTwoStep() {
@@ -146,18 +156,19 @@ async function turnOffTwoStep() {
     title: "Turn off two-step sign-in",
     confirmLabel: "Turn off",
     danger: true,
+    username: me,
     extra: el("div", {}, pw.node, code.node),
     validate: () => (pw.input.value === "" || code.input.value.trim() === "" ? "Enter your password and the current code." : null),
+    run: async () => {
+      await api("POST", "/admin/api/me/totp/disable", { password: pw.input.value, code: code.input.value.replace(/\s+/g, "") });
+      return null;
+    },
     focus: pw.input,
   });
   if (!ok) return;
-  try {
-    await api("POST", "/admin/api/me/totp/disable", { password: pw.input.value, code: code.input.value.replace(/\s+/g, "") });
-    notice("Two-step sign-in is off.");
-    await reload();
-  } catch (err) {
-    fail(err);
-  }
+  notice("Two-step sign-in is off.");
+  await reload();
+  landOnTable();
 }
 
 function button(label, aria, onClick, className) {

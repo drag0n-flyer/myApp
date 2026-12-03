@@ -15,7 +15,7 @@ final class TourRecorder {
 
     /// True only on a round that harvests pictures: CI keeps the result bundle of a failed run, so the tour then ends with
     /// one deliberate failure (`finish`). The commit that stays on main sets this to false.
-    static let keepPictures = true
+    static let keepPictures = false
 
     /// Call at the end of a tour.
     func finish() {

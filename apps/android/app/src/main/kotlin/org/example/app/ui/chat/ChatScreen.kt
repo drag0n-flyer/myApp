@@ -132,6 +132,11 @@ fun ChatScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val peer by viewModel.peer.collectAsStateWithLifecycle()
     androidx.compose.runtime.DisposableEffect(viewModel) { onDispose { viewModel.leftChat() } }
+    // On screen and in the foreground: messages that arrive now are read. Paused (another screen, the home button): they are not.
+    androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
+        viewModel.setVisible(true)
+        onPauseOrDispose { viewModel.setVisible(false) }
+    }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current

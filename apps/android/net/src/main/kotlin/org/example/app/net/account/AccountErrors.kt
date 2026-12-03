@@ -6,7 +6,8 @@ import org.example.app.core.account.AccountError
 
 /** Server error codes (server design section 7) as [AccountError]. */
 internal object AccountErrors {
-    fun map(e: ServerException, link: Boolean = false, signup: Boolean = false): AccountError = when (e.code) {
+    fun map(e: ServerException, link: Boolean = false, signup: Boolean = false): AccountError = if (e.suspended) AccountError.Suspended else when (e.code) {
+        "account_suspended" -> AccountError.Suspended
         "invite_required" -> AccountError.InviteRequired
         "invite_invalid" -> AccountError.InviteInvalid
         "username_taken" -> AccountError.UsernameTaken

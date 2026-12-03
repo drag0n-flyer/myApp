@@ -62,7 +62,7 @@ class AppConnection(private val context: Context, val call: CallInfo) : Connecti
         CallEndReason.Declined -> DisconnectCause.REJECTED
         CallEndReason.Missed -> DisconnectCause.MISSED
         CallEndReason.AnsweredElsewhere -> DisconnectCause.ANSWERED_ELSEWHERE
-        CallEndReason.ConnectionLost, CallEndReason.Failed -> DisconnectCause.ERROR
+        CallEndReason.ConnectionLost, CallEndReason.Failed, CallEndReason.Unavailable, CallEndReason.AccountSuspended -> DisconnectCause.ERROR
     }
 }
 

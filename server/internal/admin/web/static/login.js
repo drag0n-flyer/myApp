@@ -37,6 +37,8 @@ loginForm.addEventListener("submit", async (event) => {
     if (res && res.needsCode) {
       // Two-step sign-in: the password was right; ask for the code.
       document.getElementById("password").value = "";
+      button.disabled = false;
+      button.classList.remove("busy");
       loginForm.hidden = true;
       codeForm.hidden = false;
       clear(box);
@@ -51,6 +53,7 @@ loginForm.addEventListener("submit", async (event) => {
     failure(err, ["That username and password did not work."]);
     button.disabled = false;
     button.classList.remove("busy");
+    document.getElementById("password").focus();
   }
 });
 
@@ -76,7 +79,18 @@ codeForm.addEventListener("submit", async (event) => {
     }
     button.disabled = false;
     button.classList.remove("busy");
+    document.getElementById("code").focus();
   }
+});
+
+document.getElementById("code-back").addEventListener("click", () => {
+  codeForm.hidden = true;
+  loginForm.hidden = false;
+  document.getElementById("code").value = "";
+  clear(box);
+  box.className = "";
+  box.removeAttribute("role");
+  document.getElementById("username").focus();
 });
 
 setupForm.addEventListener("submit", async (event) => {
@@ -106,11 +120,13 @@ setupForm.addEventListener("submit", async (event) => {
     document.getElementById("setup-password").value = "";
     document.getElementById("setup-confirm").value = "";
     failure(err);
+    document.getElementById("setup-password").focus();
     if (err instanceof ApiError && err.status === 409) {
       // Someone else finished the setup first: show the sign-in form.
       setupForm.hidden = true;
       loginForm.hidden = false;
       title.textContent = "Sign in";
+      document.getElementById("username").focus();
     }
     button.disabled = false;
     button.classList.remove("busy");
@@ -133,11 +149,14 @@ async function start() {
     document.getElementById("setup-username").focus();
   } else {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("changed") === "1") {
+    const note = params.get("changed") === "1" ? "Password changed. Sign in again." : params.get("expired") === "1" ? "Your session ended. Sign in again." : "";
+    if (note) {
       clear(box);
       box.className = "notice";
-      box.appendChild(document.createTextNode("Password changed. Sign in again."));
+      box.setAttribute("role", "status");
+      box.appendChild(document.createTextNode(note));
     }
+    document.getElementById("username").focus();
   }
 }
 start();

@@ -593,6 +593,15 @@ class AppGraphTest {
     }
 
     @Test
+    fun aSuspendedAccountShowsTheNoticeNotOfflineAndNeverSignedOut() {
+        assertEquals(ConnectionStatus.Suspended, statusOf(ConnectionState.Disconnected, sessionGone = false, networkUp = true, suspended = true))
+        assertEquals(ConnectionStatus.Suspended, statusOf(ConnectionState.Connected, sessionGone = false, networkUp = true, suspended = true))
+        assertEquals(ConnectionStatus.Connected, statusOf(ConnectionState.Connected, sessionGone = false, networkUp = true, suspended = false))
+        // No network is still no network; a session that ended is still ended.
+        assertEquals(ConnectionStatus.Offline, statusOf(null, sessionGone = true, networkUp = true, suspended = true))
+    }
+
+    @Test
     fun aReplacedOrEndedSessionIsOfflineNotConnectingForever() {
         assertEquals(ConnectionStatus.Offline, statusOf(ConnectionState.Replaced, sessionGone = false, networkUp = true))
         assertEquals(ConnectionStatus.Offline, statusOf(ConnectionState.Revoked, sessionGone = false, networkUp = true))
@@ -744,6 +753,8 @@ class AppGraphTest {
 
     @Test
     fun aFailedSaveAfterASuccessfulOneGoesBackToTheStoredName() = runBlocking {
+        // The open's own read of the name is answered with an error, so it cannot race with the name set below.
+        answer = { r -> if (r.method == "GET" && r.url.encodedPath == "/v1/me") 500 to """{"error":{"code":"internal"}}""" else null }
         val (graph, session) = opened()
         session.chatStore.setMyDisplayName("Asha")
         answer = { r -> if (r.method == "PATCH" && r.url.encodedPath == "/v1/me/settings") 500 to """{"error":{"code":"internal"}}""" else null }
@@ -907,6 +918,76 @@ class AppGraphTest {
         assertSame(session, graph.liveSession)
         assertEquals(AccountState.SignedIn, graph.accountState)
         assertEquals(ends, graph.sessionEnds.value, "no return to onboarding")
+    }
+
+    @Test
+    fun signOutWhileSuspendedSkipsTheServerCallItCannotMakeAndWipesLocally() = runBlocking {
+        val (graph, _) = opened()
+        val ends = graph.sessionEnds.value
+        val deletes = mutableListOf<String>()
+        answer = { r ->
+            if (r.method == "DELETE") synchronized(deletes) { deletes += r.url.encodedPath }
+            403 to """{"error":{"code":"account_suspended","message":"x"}}"""
+        }
+        graph.signOut()
+        assertEquals(emptyList(), synchronized(deletes) { deletes.toList() }, "no revoke call was sent")
+        assertAllGone()
+        assertEquals(AccountState.SignedOut, graph.accountState)
+        assertTrue(graph.sessionEnds.value > ends)
+    }
+
+    @Test
+    fun whenASuspensionLiftsTheSessionStartWorkRunsAgainButNeverTheStartupSweep() = runBlocking {
+        val flow = MutableStateFlow(false)
+        saveSession()
+        val graph = AppGraph(context, sampleData = false, scope = scope, platform = platform())
+        graph.suspensionOf = { flow }
+        val session = assertNotNull(graph.openSession())
+        session.chatStore.settle()
+        // The session's own first start-up must be over before the partial download is made.
+        run {
+            var last = -1
+            var steady = 0
+            val end = System.currentTimeMillis() + 10_000
+            while (steady < 5 && System.currentTimeMillis() < end) {
+                Thread.sleep(100)
+                val now = requests.get()
+                if (now == last) steady++ else { steady = 0; last = now }
+            }
+        }
+        val part = File(root, "media/blobs").apply { mkdirs() }.resolve("x.enc.part").apply { writeText("partial") }
+        val before = requests.get()
+        flow.value = true
+        Thread.sleep(200)
+        flow.value = false
+        val end = System.currentTimeMillis() + 10_000
+        while (requests.get() == before && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertTrue(requests.get() > before, "the session start work ran again")
+        Thread.sleep(300)
+        assertTrue(part.exists(), "a download in progress keeps its partial file: the startup sweep does not run on a lift")
+    }
+
+    @Test
+    fun signOutWithNoOpenSessionWhileSuspendedWipesLocally() = runBlocking {
+        saveSession()
+        val graph = AppGraph(context, sampleData = false, scope = scope, platform = platform())
+        val deletes = mutableListOf<String>()
+        answer = { r ->
+            if (r.method == "DELETE") synchronized(deletes) { deletes += r.url.encodedPath }
+            403 to """{"error":{"code":"account_suspended","message":"x"}}"""
+        }
+        graph.signOut()
+        assertEquals(emptyList(), synchronized(deletes) { deletes.toList() })
+        assertEquals(AccountState.SignedOut, graph.accountState)
+        assertTrue(File(root, "secrets").listFiles().isNullOrEmpty(), "the session is gone")
+    }
+
+    @Test
+    fun savingTheNameWhileSuspendedSaysSuspendedNotOffline() = runBlocking {
+        val (graph, _) = opened()
+        answer = { _ -> 403 to """{"error":{"code":"account_suspended","message":"x"}}""" }
+        assertFailsWith<AccountError.Suspended> { graph.saveDisplayName("New Name") }
+        Unit
     }
 
     @Test

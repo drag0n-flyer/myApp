@@ -27,6 +27,7 @@ final class ProbeTransport: HTTPTransport, @unchecked Sendable {
     private var _lieMode: String?
     private var _rejectAllWith: String?
     private var _suspended = false
+    private var _suspendedPrefix: String?
 
     init(_ inner: HTTPTransport) { self.inner = inner }
 
@@ -37,11 +38,13 @@ final class ProbeTransport: HTTPTransport, @unchecked Sendable {
 
     /// While on, every request answers 403 `account_suspended` (the server's answer for a suspended account).
     func suspend(_ on: Bool) { lock.withLock { _suspended = on } }
+    /// While set, only requests whose path starts with `prefix` answer 403 `account_suspended`; nil clears it.
+    func suspend(onlyPathPrefix prefix: String?) { lock.withLock { _suspendedPrefix = prefix } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
         let method = request.httpMethod ?? "GET"
-        if lock.withLock({ _suspended }) {
+        if lock.withLock({ _suspended || (_suspendedPrefix.map { path.hasPrefix($0) } ?? false) }) {
             return Self.reply(403, #"{"error":{"code":"account_suspended","message":"x"}}"#, for: request)
         }
         let isPost = method == "POST" && path.hasSuffix("/messages")
@@ -84,12 +87,20 @@ final class RepoConversations: ConversationManaging, @unchecked Sendable {
     private let lock = NSLock()
     private var _staleCalls = 0
     var staleCalls: Int { lock.withLock { _staleCalls } }
+    private var _preferredError: Error?
+    private var _staleError: Error?
+    /// Errors the next calls throw (the real manager asks the server first: claiming keys, announcing the mode, syncing).
+    func fail(preferred: Error? = nil, stale: Error? = nil) { lock.withLock { _preferredError = preferred; _staleError = stale } }
     init(repo: Repository) { self.repo = repo }
     func preferredConversation(with peer: String) async throws -> ConversationRecord {
+        if let e = lock.withLock({ _preferredError }) { throw e }
         guard let c = try repo.preferredConversation(chatID: peer) else { throw MLSError.unknownGroup }
         return c
     }
-    func handleStaleEpoch(_ conversation: ConversationRecord) async throws { lock.withLock { _staleCalls += 1 } }
+    func handleStaleEpoch(_ conversation: ConversationRecord) async throws {
+        lock.withLock { _staleCalls += 1 }
+        if let e = lock.withLock({ _staleError }) { throw e }
+    }
 }
 
 struct Pair {
@@ -271,6 +282,70 @@ func makePair(serverMode: String, inner: String?, clock: TestClock = TestClock()
         try await p.outbox.flush()
         #expect(p.messagePosts().count == 1)   // an attempt went out first
         #expect(try p.repo.message(id: env.id)?.status == "failed")
+    }
+
+    @Test func aRowRetriedOnceOfflineThenHeldThroughALongSuspensionIsNotFailedByAge() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("offline then suspended")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.probe.failNext(1)
+        try await p.outbox.flush()                       // attempt 1 fails offline: one retry is on record
+        #expect(try p.outboxRow(env.id)?.attempts == 1)
+        p.clock.advance(5)
+        p.probe.suspend(true)
+        for _ in 0..<3 {                                 // the process stays alive for more than a day
+            try await p.outbox.flush()
+            p.clock.advance(9 * 3600)
+        }
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        #expect(try p.outboxRow(env.id)?.attempts == 1)
+        p.probe.suspend(false)                           // lifted: the next flush asks the server before any age check
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sent")
+        #expect(try await p.bobTexts() == ["offline then suspended"])
+    }
+
+    @Test func suspendedWhileResolvingTheConversationKeepsTheRowQueued() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("no conversation yet")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.conversations.fail(preferred: ServerError.suspended)
+        for _ in 0..<(Outbox.maxAttempts + 2) { try await p.outbox.flush(); p.clock.advance(61) }
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        #expect(try p.outboxRow(env.id)?.attempts == 0)
+        p.clock.advance(25 * 3600)
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sending")   // age is not checked before an answer
+        p.conversations.fail()
+        try await p.outbox.flush()
+        #expect(try p.repo.message(id: env.id)?.status == "sent")
+        // A control message sent at once reports it as suspended, not as a network failure.
+        p.conversations.fail(preferred: ServerError.suspended)
+        await #expect(throws: OutboxError.suspended) {
+            try await p.outbox.sendControl(.receipt(.read, ids: ["m1"]), chatID: p.chatID)
+        }
+    }
+
+    @Test func suspendedWhileRecoveringFromAStaleEpochKeepsTheRowQueued() async throws {
+        let p = try await makePair(serverMode: "e2ee", inner: "e2ee")
+        let env = p.envelope("stale epoch")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.probe.lie(mode: "e2ee", rejectingWith: "stale_epoch")   // every post answers stale_epoch
+        p.conversations.fail(stale: ServerError.suspended)         // the inbox read that follows is suspended
+        for _ in 0..<(Outbox.maxAttempts + 2) { try await p.outbox.flush(); p.clock.advance(61) }
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        #expect(try p.outboxRow(env.id)?.attempts == 0)
+    }
+
+    @Test func suspendedWhileRefetchingTheConversationModeKeepsTheRowQueued() async throws {
+        let p = try await makePair(serverMode: "server_readable", inner: "server_readable")
+        let env = p.envelope("mode refetch")
+        try await p.outbox.enqueue(env, chatID: p.chatID)
+        p.probe.lie(mode: "server_readable", rejectingWith: "escrow_required")   // the post asks for a mode refresh
+        p.probe.suspend(onlyPathPrefix: "/v1/conversations/")                      // and the refresh is suspended
+        for _ in 0..<(Outbox.maxAttempts + 2) { try await p.outbox.flush(); p.clock.advance(61) }
+        #expect(try p.repo.message(id: env.id)?.status == "sending")
+        #expect(try p.outboxRow(env.id)?.attempts == 0)
     }
 
     @Test func suspendedControlMessageStaysQueuedWithoutAttempts() async throws {

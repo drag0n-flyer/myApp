@@ -2,7 +2,7 @@ import { api, el, clear, ready, showError, definitionList, onOff, panel } from "
 
 const root = document.getElementById("server");
 
-const WORDS = { url: "URL", id: "ID", ip: "IP", dns: "DNS" };
+const WORDS = { url: "URL", id: "ID", ip: "IP", dns: "DNS", smtp: "SMTP", turn: "TURN", ios: "iOS" };
 
 // humanize turns "trustProxy" or "max_devices" into "Trust proxy".
 function humanize(key) {

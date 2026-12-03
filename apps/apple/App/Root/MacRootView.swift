@@ -15,6 +15,10 @@ struct MacRootView: View {
     @State private var missedOnly = false
     @State private var showingNewChat = false
     @State private var showingNewCall = false
+    @State private var showingNewGroup = false
+    /// The chat a Delete Chat command asked about, while the confirmation is up.
+    @State private var chatToDelete: String?
+    @Environment(\.controlActiveState) private var controlActiveState
     @State private var linkFromNewChat: URL?
     @State private var showingAddContact = false
     @State private var linkFromAddContact: URL?
@@ -46,6 +50,15 @@ struct MacRootView: View {
         // Menu commands (MainCommands): the model counts up, this view acts. The lock cover removes this view, so
         // nothing here runs while locked, and the model checks the rule again before it counts.
         .onChange(of: selectedChatID) { _, id in model.onScreenChatID = id }
+        // The chat commands act on the key window's chat: this window sets it when it becomes key and clears it when it
+        // stops (another window, or Settings, takes over), so the items are off whenever no chat window is key.
+        .onChange(of: controlActiveState) { old, new in
+            if new == .key {
+                model.onScreenChatID = selectedChatID
+            } else if old == .key, model.onScreenChatID == selectedChatID {
+                model.onScreenChatID = nil
+            }
+        }
         .onChange(of: section) { _, now in if now != .chats { detailPath = [] } }
         .onChange(of: model.requestedSection) { _, requested in
             guard let requested else { return }
@@ -53,6 +66,17 @@ struct MacRootView: View {
             model.requestedSection = nil
         }
         .onChange(of: model.newChatRequests) { _, _ in showingNewChat = true }
+        .onChange(of: model.newGroupRequests) { _, _ in
+            if controlActiveState == .key { showingNewGroup = true }
+        }
+        .onChange(of: model.deleteChatRequest) { _, request in
+            guard let request, request.isFor(selectedChatID: selectedChatID, isKeyWindow: controlActiveState == .key) else { return }
+            chatToDelete = request.chatID
+        }
+        .onChange(of: model.markUnreadRequest) { _, request in
+            guard let request, request.isFor(selectedChatID: selectedChatID, isKeyWindow: controlActiveState == .key) else { return }
+            model.markUnread(chatID: request.chatID)
+        }
         .onChange(of: model.listSearchRequests) { _, _ in
             searchRequested = true
             section = .chats
@@ -94,6 +118,26 @@ struct MacRootView: View {
         }
         .animation(.default, value: model.incomingCaller)
         .sheet(isPresented: $showingNewCall) { NewCallView(model: model) }
+        .sheet(isPresented: $showingNewGroup) {
+            NewGroupView(model: model) { chatID in
+                showingNewGroup = false
+                section = .chats
+                open(.chat(id: model.openChat(with: chatID)))
+            }
+        }
+        .confirmationDialog("Delete this chat?", isPresented: Binding(get: { chatToDelete != nil }, set: { if !$0 { chatToDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete chat", role: .destructive) {
+                if let id = chatToDelete, id == selectedChatID {
+                    model.deleteChat(chatID: id)
+                    model.closeChatRequests += 1
+                }
+                chatToDelete = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its messages and files are removed from this device.")
+        }
         .sheet(isPresented: $showingAddContact, onDismiss: {
             if let url = linkFromAddContact { linkFromAddContact = nil; model.handle(url: url) }
         }) {

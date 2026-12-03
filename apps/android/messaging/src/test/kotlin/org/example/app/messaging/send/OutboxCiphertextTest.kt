@@ -160,7 +160,7 @@ class OutboxCiphertextTest {
     @Test
     fun expiredMessageLeavesNoStoredCiphertext() = runTest {
         val (rig, _) = joined()
-        rig.server.failNextMessages = 1
+        rig.server.failNextMessages = 2 // the age limit applies to an attempt that answered with a retryable error
         rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
         rig.ana1.outbox.flush()
         assertNotNull(rig.ana1.repo.dueOutbox(Long.MAX_VALUE).single().ciphertext)
