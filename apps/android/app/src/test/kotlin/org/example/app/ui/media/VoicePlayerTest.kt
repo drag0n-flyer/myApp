@@ -27,6 +27,8 @@ private class FakeEngine : VoiceEngine {
     override fun start() { started = true; paused = false }
     override fun pause() { paused = true }
     override fun release() { released = true }
+    var rate = 1f
+    override fun setSpeed(speed: Float) { rate = speed }
 }
 
 /** Counts how often playback took and gave back the phone's audio focus. */
@@ -92,6 +94,23 @@ class VoicePlayerTest {
         engines.single().listener!!.onPrepared(8_000)
         assertEquals(VoiceState(messageId = "a", playing = true, durationMs = 8_000), p.state.value)
         assertTrue(engines.single().started)
+    }
+
+    @Test fun theSpeedButtonCyclesOneAndAHalfTwoAndBackAndSticksToTheNextMessage() = runTest {
+        val p = player()
+        val engine = playing(p, "a")
+        assertEquals(1f, engine.rate)
+        p.cycleSpeed()
+        assertEquals(1.5f, p.state.value.speed)
+        assertEquals(1.5f, engine.rate)
+        p.cycleSpeed()
+        assertEquals(2f, engine.rate)
+        p.cycleSpeed()
+        assertEquals(1f, p.state.value.speed)
+        p.cycleSpeed()
+        val next = playing(p, "b")
+        // The chosen speed is applied before the next message starts.
+        assertEquals(1.5f, next.rate)
     }
 
     @Test fun aSecondTapPausesAndAThirdResumes() = runTest {

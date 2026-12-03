@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -100,7 +101,7 @@ class DisappearingMessagesFlowTest {
         scenario = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_SAMPLE_DATA, true))
         rule.waitForIdle()
         rule.onNodeWithText("Riya").performClick()
-        rule.onNodeWithText("Riya").performClick() // the chat header opens chat info
+        rule.onNodeWithTag("chat-header").performClick() // the chat header opens chat info
         rule.onNodeWithText("Disappearing messages").performClick()
         rule.onNodeWithText("1 day").performClick()
         rule.waitForIdle()

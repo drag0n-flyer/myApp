@@ -8,6 +8,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import org.example.app.ui.theme.appColors
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -360,8 +370,13 @@ fun ChatScreen(
         else -> null
     }
 
+    var overflow by remember { mutableStateOf(false) }
+    val groupMembersLine = if (isGroup) {
+        state.chat?.group?.members?.joinToString(", ") { if (it.accountId == myId) youLabel else nameOfMember(it.accountId) }
+    } else null
     Scaffold(
         modifier = modifier,
+        containerColor = appColors().chatWallpaper,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (searching) {
@@ -378,24 +393,45 @@ fun ChatScreen(
                 )
             } else {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                     navigationIcon = {
                         IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back)) }
                     },
                     title = {
-                        Row(Modifier.clickable(role = Role.Button, onClick = onOpenInfo), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Avatar(state.contactName, size = 36.dp, colorKey = state.chat?.contactId)
-                            Column {
-                                Text(state.contactName, maxLines = 1)
-                                peerLineText(peer, nameOf = viewModel::senderName)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                        Row(
+                            Modifier.fillMaxWidth().testTag("chat-header").clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpenInfo).padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Avatar(state.contactName, size = 40.dp, colorKey = state.chat?.contactId ?: state.chat?.id)
+                            Column(Modifier.weight(1f)) {
+                                Text(state.contactName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val subtitle = peerLineText(peer, nameOf = viewModel::senderName) ?: groupMembersLine
+                                if (subtitle != null) {
+                                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     },
                     actions = {
-                        IconButton(onClick = ::openSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.chat_search)) }
                         // No calls in a group chat.
                         val callable = onCall != null && state.chat?.isGroup != true
-                        if (callable) IconButton(onClick = { onCall!!(false) }) { Icon(painterResource(R.drawable.ic_call), contentDescription = stringResource(R.string.call_audio)) }
                         if (callable) IconButton(onClick = { onCall!!(true) }) { Icon(painterResource(R.drawable.ic_videocam), contentDescription = stringResource(R.string.call_video)) }
+                        if (callable) IconButton(onClick = { onCall!!(false) }) { Icon(painterResource(R.drawable.ic_call), contentDescription = stringResource(R.string.call_audio)) }
+                        Box {
+                            IconButton(onClick = { overflow = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more_options)) }
+                            DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.chat_search)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                                    onClick = { overflow = false; openSearch() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.chat_menu_info)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
+                                    onClick = { overflow = false; onOpenInfo() },
+                                )
+                            }
+                        }
                     },
                 )
             }
@@ -458,7 +494,7 @@ fun ChatScreen(
         },
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            LazyColumn(Modifier, state = list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true) {
                 items(rowsNewestFirst, key = { it.key }, contentType = { it::class }) { row ->
                     when (row) {
                         is ChatRow.DateRow -> DateChip(row.day)
@@ -508,6 +544,8 @@ fun ChatScreen(
                                 media = mediaHost,
                                 runFirst = runs[message.id]?.first ?: true,
                                 runLast = runs[message.id]?.last ?: true,
+                                groupSlot = isGroup && !own,
+                                avatarName = if (isGroup && !own && (runs[message.id]?.last ?: true)) nameOfMember(message.senderId) else null,
                                 onSwipeReply = if (MessageAction.Reply in actions) ({ perform(MessageAction.Reply, message.id) }) else null,
                                 onVote = { optionId -> viewModel.vote(message.id, optionId) },
                                 voterName = { id -> if (id == myId) youLabel else if (isGroup) nameOfMember(id) else state.contactName.ifEmpty { someone } },
@@ -517,15 +555,16 @@ fun ChatScreen(
                 }
             }
             if (messages.isEmpty()) {
-                Text(stringResource(R.string.chat_empty), Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SystemLine(stringResource(R.string.chat_empty), Modifier.align(Alignment.Center))
             }
             if (!atBottom) {
                 val label = if (unseen > 0) stringResource(R.string.chat_scroll_to_newest_count, unseen) else stringResource(R.string.chat_scroll_to_newest)
                 SmallFloatingActionButton(
                     onClick = { scope.launch { list.animateScrollToItem(0) } },
+                    containerColor = appColors().bubbleIn, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = label },
                 ) {
-                    BadgedBox(badge = { if (unseen > 0) Badge { Text(unseen.toString()) } }) {
+                    BadgedBox(badge = { if (unseen > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(unseen.toString()) } }) {
                         Icon(painterResource(R.drawable.ic_arrow_down), contentDescription = null)
                     }
                 }
@@ -542,7 +581,15 @@ fun ChatScreen(
             // Every photo and video of the chat that is on this device, in order, starting at the tapped one.
             val items by produceState<List<ViewerItem>?>(null, id) { value = viewModel.viewerItems().let { all -> if (all.any { it.id == id }) all else all + ViewerItem(id, false) } }
             items?.let {
-                MediaViewerScreen(it, id, opener, onDismiss = { viewingPhoto = null }, onShare = mediaActions::sharePhoto, onSave = { mediaActions.save(it.id, it.videoName) })
+                MediaViewerScreen(
+                    it, id, opener, onDismiss = { viewingPhoto = null }, onShare = mediaActions::sharePhoto, onSave = { mediaActions.save(it.id, it.videoName) },
+                    titleOf = { mid ->
+                        byIdRef[mid]?.let { m ->
+                            val who = if (m.senderId == myId) youLabel else if (isGroup) nameOfMember(m.senderId) else state.contactName
+                            who to java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date.from(m.sentAt))
+                        }
+                    },
+                )
             }
         }
         if (previewItems.isNotEmpty()) {
@@ -599,7 +646,7 @@ private fun MessageMenu(
             Row(Modifier.padding(horizontal = 8.dp)) {
                 for (emoji in MessageActions.reactionEmoji) {
                     val label = stringResource(R.string.chat_react_with, emoji)
-                    TextButton(onClick = { onReact(emoji) }, modifier = Modifier.semantics { contentDescription = label }) { Text(emoji) }
+                    TextButton(onClick = { onReact(emoji) }, modifier = Modifier.semantics { contentDescription = label }) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
                 }
             }
         }
@@ -612,9 +659,27 @@ private fun MessageMenu(
                 MessageAction.Delete -> R.string.chat_action_delete
                 MessageAction.React -> null
             } ?: continue
-            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onAction(action) })
+            val icon = when (action) {
+                MessageAction.Reply -> R.drawable.ic_reply
+                MessageAction.Copy -> R.drawable.ic_copy
+                MessageAction.Forward -> R.drawable.ic_forward
+                MessageAction.Edit -> R.drawable.ic_edit
+                MessageAction.Delete -> R.drawable.ic_delete
+                MessageAction.React -> null
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                leadingIcon = icon?.let { { Icon(painterResource(it), contentDescription = null) } },
+                onClick = { onAction(action) },
+            )
         }
-        if (onInfo != null) DropdownMenuItem(text = { Text(stringResource(R.string.message_info)) }, onClick = onInfo)
+        if (onInfo != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.message_info)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
+                onClick = onInfo,
+            )
+        }
     }
 }
 

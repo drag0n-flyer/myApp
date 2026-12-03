@@ -119,7 +119,7 @@ class GalleryAndUploadTest {
         val store = storeWith(listOf(msg("1", "riya", MessageContent.File("a.mov", 2_000_000, "video/quicktime"))))
         val vm = ChatViewModel(store, "chat-riya", NetworkType.Mobile) { AutoDownloadSettings() }
         rule.setContent { AppTheme { ChatScreen(vm, myId = "me", onBack = {}, onOpenInfo = {}, onCall = null) } }
-        rule.onNode(hasText("Video", substring = true)).assertIsDisplayed()
+        rule.onNode(hasContentDescription("Video", substring = true)).assertIsDisplayed()
     }
 
     @Test fun thePreviewAndViewerDialogsAreGoneWhenTheirParentLeavesTheComposition() {

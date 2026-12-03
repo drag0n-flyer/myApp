@@ -1,7 +1,22 @@
 package org.example.app.ui.media
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import org.example.app.ui.theme.appColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,7 +115,7 @@ fun UploadRing(fraction: Double, onCancel: () -> Unit, modifier: Modifier = Modi
 private fun UploadBox(message: Message, host: MediaHost?) {
     val fractions by (host?.uploads ?: NO_UPLOADS).collectAsState()
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 120.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
+        Modifier.width(BUBBLE_PHOTO_WIDTH).height(PLACEHOLDER_HEIGHT).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         UploadRing(fractions[message.id] ?: 0.0, onCancel = { host?.onCancelUpload?.invoke(message.id) })
@@ -125,6 +140,7 @@ fun rememberBubbleState(media: MediaState?, host: MediaHost?): MediaBubbleState 
 
 private val BUBBLE_PHOTO_WIDTH = 276.dp
 private val BUBBLE_PHOTO_HEIGHT = 320.dp
+private val PLACEHOLDER_HEIGHT = 190.dp
 
 @Composable
 fun PhotoBubble(
@@ -135,9 +151,12 @@ fun PhotoBubble(
     onDownload: () -> Unit,
     /** A video (file content): shown as a frame with a play mark; a photo whose bytes are not an image shows the broken-photo state. */
     video: Boolean = false,
+    /** Drawn over the picture (the time on its dark gradient). */
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val state = rememberBubbleState(message.media, host)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // The picture fills the bubble edge to edge; the bubble's rounded corners cut it. [title] is the screen reader's description.
+    Box(Modifier.semantics { contentDescription = title }) {
         if (message.isUploading()) {
             UploadBox(message, host)
         } else if (state is MediaBubbleState.Ready) {
@@ -145,18 +164,48 @@ fun PhotoBubble(
         } else {
             MediaPlaceholder(state, wait = wait, blurred = true, onDownload = onDownload)
         }
-        Text(title, style = MaterialTheme.typography.labelMedium)
+        overlay()
     }
 }
 
 private val NO_VOICE = MutableStateFlow(VoiceState())
 
+private const val WAVE_BARS = 32
+
+/** Bar heights (0.2 to 1.0) that are the same for the same message every time: there is no waveform in the file to draw. */
+private fun waveShape(seed: String): List<Float> {
+    var h = seed.hashCode().toLong() and 0xFFFFFFFFL
+    return List(WAVE_BARS) {
+        h = (h * 1103515245L + 12345L) and 0x7FFFFFFFL
+        0.2f + 0.8f * ((h shr 8) % 100) / 100f
+    }
+}
+
+/** Bars of a voice message: the played part in [played], the rest in [rest]. */
+@Composable
+private fun Waveform(seed: String, progress: Float, played: Color, rest: Color, modifier: Modifier = Modifier) {
+    val shape = androidx.compose.runtime.remember(seed) { waveShape(seed) }
+    Canvas(modifier) {
+        val gap = 2.dp.toPx()
+        val bar = (size.width - gap * (WAVE_BARS - 1)) / WAVE_BARS
+        for (i in 0 until WAVE_BARS) {
+            val height = size.height * shape[i]
+            val x = i * (bar + gap)
+            drawRoundRect(
+                if ((i + 0.5f) / WAVE_BARS <= progress) played else rest,
+                topLeft = Offset(x, (size.height - height) / 2f), size = Size(bar, height), cornerRadius = CornerRadius(bar / 2f),
+            )
+        }
+    }
+}
+
 /**
- * A voice message: play or pause, a progress bar, and the elapsed time while it plays (its length otherwise). Not yet
- * downloaded, the play button downloads it. A message that cannot be played says "Couldn't download" and offers to try again.
+ * A voice message: a round play button, a waveform that fills as it plays, the elapsed time while it plays (its length
+ * otherwise) and a speed button while it plays. Not yet downloaded, the play button downloads it. A message that cannot be
+ * played says "Couldn't download" and offers to try again. [trailing] is the time line, at the end of the lower row.
  */
 @Composable
-fun VoiceBubble(message: Message, seconds: Double, host: MediaHost?, onDownload: () -> Unit) {
+fun VoiceBubble(message: Message, seconds: Double, host: MediaHost?, onDownload: () -> Unit, trailing: @Composable () -> Unit = {}) {
     val state = rememberBubbleState(message.media, host)
     val voice = host?.voice
     val ui by (voice?.state ?: NO_VOICE).collectAsState()
@@ -166,19 +215,26 @@ fun VoiceBubble(message: Message, seconds: Double, host: MediaHost?, onDownload:
     val totalMs = if (mine && ui.durationMs > 0) ui.durationMs else seconds.roundToInt() * 1000
     val positionMs = if (mine) ui.positionMs else 0
     val downloadingLabel = stringResource(R.string.downloading)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val colors = appColors()
+    Row(Modifier.width(236.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
-            state is MediaBubbleState.Downloading -> CircularProgressIndicator(
-                progress = { state.fraction.toFloat() },
-                modifier = Modifier.semantics { contentDescription = downloadingLabel }.size(32.dp),
-            )
+            state is MediaBubbleState.Downloading -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { state.fraction.toFloat() },
+                    modifier = Modifier.semantics { contentDescription = downloadingLabel }.size(32.dp),
+                )
+            }
             state is MediaBubbleState.Failed || failedHere -> Column {
                 Text(stringResource(R.string.media_couldnt_download), style = MaterialTheme.typography.bodyMedium)
                 // A message that downloaded but would not play is tried again; one that did not download is fetched again.
                 TextButton(onClick = { if (failedHere) voice?.toggle(message.id) else onDownload() }) { Text(stringResource(R.string.chat_try_again)) }
             }
-            else -> IconButton(
+            else -> FilledIconButton(
                 onClick = { if (state is MediaBubbleState.Ready) voice?.toggle(message.id) else onDownload() },
+                modifier = Modifier.size(40.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
                 Icon(
                     painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
@@ -187,18 +243,37 @@ fun VoiceBubble(message: Message, seconds: Double, host: MediaHost?, onDownload:
             }
         }
         if (state !is MediaBubbleState.Failed && !failedHere && state !is MediaBubbleState.Downloading) {
-            Column(Modifier.widthIn(min = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LinearProgressIndicator(
-                    progress = { if (totalMs > 0) (positionMs.toFloat() / totalMs).coerceIn(0f, 1f) else 0f },
-                    modifier = Modifier.fillMaxWidth(),
+            Column(Modifier.weight(1f)) {
+                Waveform(
+                    message.id, if (totalMs > 0) (positionMs.toFloat() / totalMs).coerceIn(0f, 1f) else 0f,
+                    played = MaterialTheme.colorScheme.primary, rest = colors.bubbleMeta.copy(alpha = 0.4f),
+                    modifier = Modifier.fillMaxWidth().height(26.dp),
                 )
-                Text(voiceClock(if (mine) positionMs else totalMs), style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(voiceClock(if (mine) positionMs else totalMs), style = MaterialTheme.typography.labelMedium, color = colors.bubbleMeta)
+                    if (mine && voice != null) {
+                        val speedText = if (ui.speed == 1f) "1x" else if (ui.speed == 1.5f) "1.5x" else "2x"
+                        val speedLabel = stringResource(R.string.chat_voice_speed, speedText)
+                        Surface(
+                            onClick = { voice.cycleSpeed() }, shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            modifier = Modifier.padding(start = 6.dp).semantics { contentDescription = speedLabel },
+                        ) {
+                            Text(speedText, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    trailing()
+                }
             }
         }
     }
 }
 
-/** A file: its name and size, and what can be done with it. Opens with another app when downloaded; shares. */
+/**
+ * A file: a tile with its icon, the name and size, and what can be done with it. Opens with another app when downloaded;
+ * shares. [size] is the size as text ("1.2 MB").
+ */
 @Composable
 fun FileBubble(
     message: Message,
@@ -207,24 +282,36 @@ fun FileBubble(
     wait: Boolean,
     host: MediaHost?,
     onDownload: () -> Unit,
+    size: String? = null,
 ) {
     val state = rememberBubbleState(message.media, host)
     val ready = state is MediaBubbleState.Ready
     val downloadingLabel = stringResource(R.string.downloading)
     val fractions by (host?.uploads ?: NO_UPLOADS).collectAsState()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.width(236.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier
-                .weight(1f, fill = false)
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
                 .then(if (ready) Modifier.clickable(role = Role.Button) { host?.onOpenFile?.invoke(message.id, name) } else Modifier),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column {
-                Text(title, style = MaterialTheme.typography.bodyMedium)
+            Box(
+                Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Column(Modifier.weight(1f)) {
+                if (size != null) {
+                    Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(size, style = MaterialTheme.typography.labelMedium, color = appColors().bubbleMeta)
+                } else {
+                    Text(title, style = MaterialTheme.typography.bodyMedium)
+                }
                 if (state is MediaBubbleState.Failed) {
-                    Text(stringResource(R.string.media_couldnt_download), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.media_couldnt_download), style = MaterialTheme.typography.labelMedium, color = appColors().danger)
                 }
             }
         }
@@ -251,7 +338,7 @@ fun MediaPlaceholder(state: MediaBubbleState, wait: Boolean, blurred: Boolean, o
     val downloadingLabel = stringResource(R.string.downloading)
     val needsTap = state is MediaBubbleState.NotDownloaded && wait
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 120.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
+        Modifier.width(BUBBLE_PHOTO_WIDTH).height(PLACEHOLDER_HEIGHT).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         // Stand-in for the blurred preview; the real image is loaded only after the download.
@@ -322,7 +409,6 @@ private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
                     .widthIn(max = BUBBLE_PHOTO_WIDTH)
                     .heightIn(max = BUBBLE_PHOTO_HEIGHT)
                     .aspectRatio(l.bitmap.width.toFloat() / l.bitmap.height.toFloat())
-                    .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button) { host?.onOpenPhoto?.invoke(message.id) },
             ) {
                 Image(
@@ -337,13 +423,13 @@ private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
                     )
                     Text(
                         videoClock(l.videoMs), color = Color.White, style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
                     )
                 }
             }
         }
         PhotoLoad.Loading, PhotoLoad.Unreadable -> Box(
-            Modifier.fillMaxWidth().heightIn(min = 120.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
+            Modifier.width(BUBBLE_PHOTO_WIDTH).height(PLACEHOLDER_HEIGHT).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(R.drawable.ic_image), contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)

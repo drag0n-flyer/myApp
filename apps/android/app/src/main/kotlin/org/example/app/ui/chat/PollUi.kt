@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
@@ -55,7 +57,7 @@ fun PollBody(poll: MessageContent.Poll, enabled: Boolean, nameOf: (String) -> St
     var showVotes by rememberSaveable { mutableStateOf(false) }
     val total = poll.tally.voterCount
     Column(Modifier.widthIn(min = 240.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(poll.question, style = MaterialTheme.typography.titleSmall)
+        Text(poll.question, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Text(
             stringResource(if (poll.multi) R.string.poll_hint_multiple else R.string.poll_hint_single),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -78,7 +80,11 @@ fun PollBody(poll: MessageContent.Poll, enabled: Boolean, nameOf: (String) -> St
                     Text(option.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Text(count.toString(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
                 }
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                )
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -98,7 +104,7 @@ fun PollBody(poll: MessageContent.Poll, enabled: Boolean, nameOf: (String) -> St
 fun PollVotesSheet(poll: MessageContent.Poll, nameOf: (String) -> String, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.poll_votes_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -137,7 +143,7 @@ fun NewPollSheet(onDismiss: () -> Unit, onSend: (question: String, options: List
     val ready = PollRules.build(question, options) != null
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.poll_new_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })

@@ -181,6 +181,25 @@ class SampleChatStore(
         if (emoji in it.reactions) it.copy(reactions = it.reactions - emoji) else it.copy(reactions = it.reactions + emoji)
     }
 
+    override fun sendPoll(question: String, options: List<PollOption>, multi: Boolean, chatId: String) {
+        send(MessageContent.Poll(question, options, multi), chatId, null)
+    }
+
+    override fun vote(pollId: String, chatId: String, optionIds: List<String>) = updateMessage(pollId, chatId) {
+        val poll = it.content as? MessageContent.Poll ?: return@updateMessage it
+        val voters = poll.options.associate { o ->
+            val others = poll.tally.voters[o.id].orEmpty().filter { id -> id != me.id }
+            o.id to if (o.id in optionIds) others + me.id else others
+        }
+        val tally = PollTally(
+            counts = voters.mapValues { (_, v) -> v.size }.filterValues { n -> n > 0 },
+            voters = voters.filterValues { v -> v.isNotEmpty() },
+            mine = optionIds.filter { id -> poll.options.any { o -> o.id == id } }.toSet(),
+            voterCount = voters.values.flatten().toSet().size,
+        )
+        it.copy(content = poll.copy(tally = tally))
+    }
+
     override fun edit(messageId: String, chatId: String, text: String) = updateMessage(messageId, chatId) {
         val c = it.content
         if (it.senderId != me.id) it

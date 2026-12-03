@@ -7,18 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,36 +27,58 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import java.text.DateFormat
-import java.time.Instant
-import java.util.Date
+import androidx.compose.ui.unit.sp
 import org.example.app.R
 import org.example.app.core.calls.DataFormat
 import org.example.app.core.chats.DeliveryStatus
 import org.example.app.core.chats.Message
-import org.example.app.core.chats.SafeFileName
 import org.example.app.core.chats.MessageContent
+import org.example.app.core.chats.SafeFileName
 import org.example.app.core.chats.isVideo
-import org.example.app.core.chats.MessagePreview
+import org.example.app.core.profile.AvatarColor
 import org.example.app.core.settings.MediaKind
+import org.example.app.ui.Avatar
 import org.example.app.ui.dataSizeText
 import org.example.app.ui.media.FileBubble
 import org.example.app.ui.media.MediaHost
 import org.example.app.ui.media.PhotoBubble
 import org.example.app.ui.media.VoiceBubble
 import org.example.app.ui.previewText
+import org.example.app.ui.theme.appColors
+import org.example.app.ui.theme.isDarkTheme
+
+private val BUBBLE_RADIUS = 16.dp
+private val TAIL_SIZE = 8.dp
+private const val MAX_WIDTH_FRACTION = 0.8f
+private val MAX_BUBBLE_WIDTH = 460.dp
+private val BODY_STYLE = TextStyle(fontSize = 16.sp, lineHeight = 21.sp)
 
 /** What a message in the chat needs from outside: who is "you", who it replies to, and the download rule. */
 @Composable
@@ -80,12 +102,12 @@ fun MessageBubble(
     highlighted: Boolean = false,
     /** What photo, file and voice bubbles need from the screen; null shows them without opening anything. */
     media: MediaHost? = null,
-    /** In a group, the sender's name when this message starts a run of theirs: shown with their tile above the bubble. */
+    /** In a group, the sender's name when this message starts a run of theirs: shown in their colour at the top of the bubble. */
     senderName: String? = null,
     /** A group message from a person I blocked: shown as one line with "Show" until the person asks to see it. */
     collapsed: Boolean = false,
     onShowCollapsed: () -> Unit = {},
-    /** First and last bubble of a run by one sender: only the last has the tail corner, the first has more space above. */
+    /** First and last bubble of a run by one sender: only the first has the tail and more space above. */
     runFirst: Boolean = true,
     runLast: Boolean = true,
     /** Reply to this message (swipe toward the trailing side, or the "Reply" accessibility action); null where Reply does not apply. */
@@ -94,88 +116,145 @@ fun MessageBubble(
     onVote: (String) -> Unit = {},
     /** A voter's name for the "View votes" sheet, from the account ID. */
     voterName: (String) -> String = { it },
+    /** In a group, true on incoming bubbles: a 28dp column at the start holds the sender's avatar beside the last bubble of a run. */
+    groupSlot: Boolean = false,
+    /** The sender's name, for the avatar beside the last bubble of their run; null leaves the slot empty. */
+    avatarName: String? = null,
 ) {
     val content = message.content
     if (content is MessageContent.System) {
-        Box(modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-            Text(previewText(message.preview), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        SystemLine(previewText(message.preview), modifier)
         return
     }
     if (collapsed && !isOwn) {
         BlockedLine(modifier, onShowCollapsed)
         return
     }
-    val own = MaterialTheme.colorScheme.primaryContainer
-    val other = MaterialTheme.colorScheme.surfaceContainerHigh
-    val base = if (isOwn) own else other
+    val colors = appColors()
+    val base = if (isOwn) colors.bubbleOut else colors.bubbleIn
     val fill by animateColorAsState(if (highlighted) MaterialTheme.colorScheme.tertiaryContainer else base, label = "highlight")
-    val tail = if (runLast) 4.dp else 18.dp
-    val shape = RoundedCornerShape(18.dp, 18.dp, if (isOwn) tail else 18.dp, if (isOwn) 18.dp else tail)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // The tail is the square top corner of the first bubble of a run; the little triangle beside it is drawn behind.
+    val squareCorner = if (runFirst) 0.dp else BUBBLE_RADIUS
+    val shape = RoundedCornerShape(
+        topStart = if (isOwn) BUBBLE_RADIUS else squareCorner,
+        topEnd = if (isOwn) squareCorner else BUBBLE_RADIUS,
+        bottomEnd = BUBBLE_RADIUS, bottomStart = BUBBLE_RADIUS,
+    )
     val optionsLabel = stringResource(R.string.chat_message_options)
     val press = if (onLongPress == null) Modifier else Modifier
         .pointerInput(onLongPress) { detectTapGestures(onLongPress = { onLongPress() }) }
         .semantics { onLongClick(optionsLabel) { onLongPress(); true } }
     val replyLabel = stringResource(R.string.chat_action_reply)
     val replyAction = if (onSwipeReply == null) Modifier else Modifier.semantics { customActions = listOf(CustomAccessibilityAction(replyLabel) { onSwipeReply(); true }) }
+    val reactionCounts = remember(message.reactions) { message.reactions.groupingBy { it }.eachCount().entries.toList() }
+    val attachment = content.isAttachment()
+    val parts = rememberMetaParts(message, isOwn, attachment)
     SwipeToReply(onSwipeReply, modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().then(replyAction).padding(start = 12.dp, end = 12.dp, top = if (runFirst) 4.dp else 0.dp, bottom = if (message.reactions.isNotEmpty()) 12.dp else 0.dp), horizontalArrangement = if (isOwn) Arrangement.End else Arrangement.Start) {
-        Column {
-        if (senderName != null && !isOwn) SenderLine(senderName, message.senderId)
-        Box {
-            // The flash after a jump is a fill and an outline, so it shows on both the own and the other bubble colour.
-            val outline = if (highlighted) BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary) else null
-            Surface(shape = shape, color = fill, border = outline, modifier = Modifier.widthIn(max = 300.dp).then(press)) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (message.replyToId != null) ReplyQuote(replyTo, replyAuthor, onQuoteClick)
-                    Body(message, autoDownloads, onDownload, media, onVote, voterName)
-                    Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (message.editedAt != null) Text(stringResource(R.string.edited), style = MaterialTheme.typography.labelSmall)
-                        // A photo, file or voice message that is still on its way says so in words, with the clock mark after it.
-                        if (isOwn && message.status == DeliveryStatus.Sending && content.isAttachment()) {
-                            Text(stringResource(R.string.media_sending), style = MaterialTheme.typography.labelSmall)
+        Row(
+            Modifier.fillMaxWidth().then(replyAction)
+                .padding(start = 8.dp, end = 8.dp, top = if (runFirst) 8.dp else 2.dp, bottom = if (reactionCounts.isNotEmpty()) 14.dp else 0.dp),
+            horizontalArrangement = if (isOwn) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            if (groupSlot && !isOwn) {
+                Box(Modifier.size(28.dp)) { if (avatarName != null) Avatar(avatarName, size = 28.dp, colorKey = message.senderId) }
+                Spacer(Modifier.width(4.dp))
+            }
+            Box(
+                Modifier
+                    .capWidth(MAX_WIDTH_FRACTION, MAX_BUBBLE_WIDTH)
+                    .drawBehind { if (runFirst) drawTail(fill, isOwn != rtl, TAIL_SIZE.toPx()) },
+            ) {
+                // The flash after a jump is a fill and an outline, so it shows on both the own and the other bubble colour.
+                val outline = if (highlighted) BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary) else null
+                Surface(shape = shape, color = fill, contentColor = colors.onBubble, border = outline, modifier = Modifier.then(press)) {
+                    Column {
+                        if (senderName != null && !isOwn) SenderLine(senderName, message.senderId)
+                        if (message.replyToId != null) {
+                            ReplyQuote(replyTo, replyAuthor ?: stringResource(R.string.you), onQuoteClick, isOwn, Modifier.padding(6.dp))
                         }
-                        if (message.expiresAt != null) {
-                            Icon(painterResource(R.drawable.ic_timer), contentDescription = stringResource(R.string.timer_glyph), modifier = Modifier.size(12.dp))
-                        }
-                        Text(clockTime(message.sentAt), style = MaterialTheme.typography.labelSmall)
-                        if (isOwn) Ticks(message.status)
-                    }
-                    if (isOwn && message.status == DeliveryStatus.Failed) {
-                        Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
-                            Text(stringResource(R.string.chat_not_sent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = onRetry) { Text(stringResource(R.string.chat_try_again)) }
+                        Body(message, parts, isOwn, autoDownloads, onDownload, media, onVote, voterName)
+                        if (isOwn && message.status == DeliveryStatus.Failed) {
+                            Row(
+                                Modifier.align(Alignment.End).padding(end = 4.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colors.danger, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.chat_not_sent), style = MaterialTheme.typography.labelMedium, color = colors.danger)
+                                TextButton(onClick = onRetry) { Text(stringResource(R.string.chat_try_again)) }
+                            }
                         }
                     }
                 }
-            }
-            // Reactions sit on the lower edge of the bubble as a small chip, like a sticker.
-            if (message.reactions.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 2.dp,
-                    modifier = Modifier.align(if (isOwn) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (isOwn) (-8).dp else 8.dp, y = 12.dp),
-                ) {
-                    Text(message.reactions.joinToString(" "), Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelLarge)
+                // Reactions hang under the bubble's lower edge as small pills.
+                if (reactionCounts.isNotEmpty()) {
+                    ReactionPills(
+                        reactionCounts,
+                        Modifier.align(if (isOwn) Alignment.BottomEnd else Alignment.BottomStart).offset(y = 12.dp).padding(horizontal = 8.dp),
+                    )
                 }
+                menu()
             }
-            menu()
         }
-        }
-    }
     }
 }
 
-/** The name and tile of a group member above the first bubble of their run. One element for a screen reader. */
+/** Limits the width the content may take to [fraction] of what the parent offers, and to [max]. */
+private fun Modifier.capWidth(fraction: Float, max: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val limit = minOf((constraints.maxWidth * fraction).toInt(), max.roundToPx()).coerceAtLeast(constraints.minWidth)
+    val placeable = measurable.measure(constraints.copy(maxWidth = limit))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** The small triangle at the top corner of the first bubble of a run, on the sender's side. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTail(color: Color, atRight: Boolean, size: Float) {
+    val path = Path().apply {
+        if (atRight) {
+            moveTo(this@drawTail.size.width, 0f)
+            lineTo(this@drawTail.size.width + size, 0f)
+            lineTo(this@drawTail.size.width, size * 1.25f)
+        } else {
+            moveTo(0f, 0f)
+            lineTo(-size, 0f)
+            lineTo(0f, size * 1.25f)
+        }
+        close()
+    }
+    drawPath(path, color)
+}
+
+/** Light and dark sets of eight name colours for a group; the same person always gets the same one. */
+private val NAME_LIGHT = listOf(
+    Color(0xFFB3261E), Color(0xFFA14A00), Color(0xFF6B7A00), Color(0xFF1B6E3A),
+    Color(0xFF00696B), Color(0xFF1A5FB4), Color(0xFF5B4BB8), Color(0xFFA8327A),
+)
+private val NAME_DARK = listOf(
+    Color(0xFFFF8A80), Color(0xFFFFB74D), Color(0xFFD4E157), Color(0xFF81C784),
+    Color(0xFF4DB6AC), Color(0xFF64B5F6), Color(0xFFB39DDB), Color(0xFFF48FB1),
+)
+
+/** The sender's name in their colour at the top of the first incoming bubble of a run. One element for a screen reader. */
 @Composable
 private fun SenderLine(name: String, accountId: String) {
     val label = stringResource(R.string.message_info_sender_label, name)
-    Row(
-        Modifier.padding(start = 4.dp, bottom = 2.dp).semantics(mergeDescendants = true) { contentDescription = label },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        org.example.app.ui.Avatar(name, size = 20.dp, colorKey = accountId)
-        Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    val color = (if (isDarkTheme()) NAME_DARK else NAME_LIGHT)[AvatarColor.index(accountId)]
+    Text(
+        name, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp).semantics(mergeDescendants = true) { contentDescription = label },
+    )
+}
+
+/** A centred pill for a system line ("Riya joined the group"). */
+@Composable
+internal fun SystemLine(text: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(12.dp), color = appColors().bubbleIn.copy(alpha = 0.85f)) {
+            Text(
+                text, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -184,7 +263,7 @@ private fun SenderLine(name: String, accountId: String) {
 private fun BlockedLine(modifier: Modifier, onShow: () -> Unit) {
     val showLabel = stringResource(R.string.group_blocked_show_label)
     Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.Start) {
-        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(shape = RoundedCornerShape(BUBBLE_RADIUS), color = appColors().bubbleIn) {
             Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.group_blocked_message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onShow, modifier = Modifier.semantics { contentDescription = showLabel }) { Text(stringResource(R.string.group_blocked_show)) }
@@ -195,90 +274,153 @@ private fun BlockedLine(modifier: Modifier, onShow: () -> Unit) {
 
 private fun MessageContent.isAttachment() = this is MessageContent.Photo || this is MessageContent.File || this is MessageContent.Voice
 
-private fun clockTime(at: Instant): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date.from(at))
+/** Reaction pills under the bubble: the emoji with a count when more than one person used it. */
+@Composable
+private fun ReactionPills(counts: List<Map.Entry<String, Int>>, modifier: Modifier = Modifier) {
+    val all = counts.joinToString(", ") { if (it.value > 1) "${it.key} ${it.value}" else it.key }
+    val label = stringResource(R.string.chat_reactions_label, all)
+    Surface(
+        shape = RoundedCornerShape(12.dp), color = appColors().bubbleIn, shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
+    ) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            for ((emoji, n) in counts) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(emoji, style = TextStyle(fontSize = 13.sp))
+                    if (n > 1) Text(n.toString(), style = MaterialTheme.typography.labelSmall, color = appColors().bubbleMeta)
+                }
+            }
+        }
+    }
+}
 
 /** The quote of a replied-to message. [reply] is null while the original is older than the loaded history: a tap loads it. */
 @Composable
-private fun ReplyQuote(reply: Message?, author: String?, onClick: () -> Unit) {
+private fun ReplyQuote(reply: Message?, author: String, onClick: () -> Unit, own: Boolean, modifier: Modifier = Modifier) {
     val text = if (reply != null) previewText(reply.preview) else stringResource(R.string.chat_original_message)
-    val description = if (reply != null) stringResource(R.string.reply_to, author ?: stringResource(R.string.you)) + ": " + text else text
+    val description = if (reply != null) stringResource(R.string.reply_to, author) + ": " + text else text
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = if (own) 0.07f else 0.05f))
             .height(IntrinsicSize.Min).clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-        Text(text, Modifier.padding(end = 8.dp, top = 4.dp, bottom = 4.dp), maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            if (reply != null) Text(author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = appColors().bubbleMeta)
+        }
     }
 }
 
+/** The caption under a photo, video or file: formatted like message text, with the time line on its last line. */
 @Composable
-private fun Ticks(status: DeliveryStatus) {
-    // A failed message says "Not sent" in words below; it has no tick.
-    if (status == DeliveryStatus.Failed) return
-    val label = stringResource(
-        when (status) {
-            DeliveryStatus.Sending -> R.string.delivery_sending
-            DeliveryStatus.Sent -> R.string.delivery_sent
-            DeliveryStatus.Delivered -> R.string.delivery_delivered
-            DeliveryStatus.Read -> R.string.delivery_read
-            DeliveryStatus.Failed -> R.string.chat_not_sent
-        },
-    )
-    // The clock while it is on its way, one tick when sent, two when delivered or read.
-    val icon = when (status) {
-        DeliveryStatus.Sending -> R.drawable.ic_schedule
-        DeliveryStatus.Sent -> R.drawable.ic_check
-        else -> R.drawable.ic_done_all
-    }
-    val tint = if (status == DeliveryStatus.Read) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(14.dp))
+private fun Caption(caption: String?, parts: MetaParts) {
+    if (caption.isNullOrEmpty()) return
+    TextWithMeta(rememberFormattedText(caption), parts, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), BODY_STYLE)
 }
 
-/** The caption under a photo, video or file: formatted like message text. */
+/** The time line on its own line at the end, for bubbles whose body is not text. */
 @Composable
-private fun Caption(caption: String?) {
-    if (!caption.isNullOrEmpty()) FormattedText(caption)
+private fun ColumnMeta(parts: MetaParts) {
+    Box(Modifier.fillMaxWidth().padding(end = 10.dp, bottom = 5.dp), contentAlignment = Alignment.CenterEnd) { BubbleMeta(parts) }
+}
+
+/** The time line on a dark gradient over the lower edge of a photo or video. */
+@Composable
+private fun BoxScope.MediaMeta(parts: MetaParts) {
+    // matchParentSize: the overlay never makes the picture wider than it is.
+    Box(Modifier.matchParentSize()) {
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))),
+            contentAlignment = Alignment.BottomEnd,
+        ) {
+            BubbleMeta(parts, Modifier.padding(start = 24.dp, end = 8.dp, top = 16.dp, bottom = 5.dp), Color.White)
+        }
+    }
 }
 
 @Composable
 private fun Body(
-    message: Message, autoDownloads: (MediaKind) -> Boolean, onDownload: () -> Unit, media: MediaHost?,
+    message: Message, parts: MetaParts, isOwn: Boolean, autoDownloads: (MediaKind) -> Boolean, onDownload: () -> Unit, media: MediaHost?,
     onVote: (String) -> Unit, voterName: (String) -> String,
 ) {
     // A message of mine that has not uploaded has nothing to download; it shows as sending or failed with its own retry.
     val unsent = message.media == null && (message.status == DeliveryStatus.Sending || message.status == DeliveryStatus.Failed)
     when (val c = message.content) {
-        is MessageContent.Text -> { FormattedText(c.text); c.preview?.let { LinkPreviewCardView(it) } }
-        is MessageContent.Voice -> VoiceBubble(message, c.duration, media, onDownload)
-        is MessageContent.Poll -> PollBody(c, enabled = message.status != DeliveryStatus.Failed && message.status != DeliveryStatus.Sending, nameOf = voterName, onVote = onVote)
-        is MessageContent.Photo -> { PhotoBubble(
-            message = message,
-            title = stringResource(R.string.photo_with_size, dataSizeText(DataFormat.size(c.bytes))),
-            wait = !autoDownloads(MediaKind.Photo) && !unsent,
-            host = media,
-            onDownload = onDownload,
-        ); Caption(c.caption) }
+        is MessageContent.Text -> {
+            val text = rememberFormattedText(c.text)
+            if (c.preview == null) {
+                TextWithMeta(text, parts, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), BODY_STYLE)
+            } else {
+                Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(text, Modifier.padding(horizontal = 4.dp), style = BODY_STYLE)
+                    LinkPreviewCardView(c.preview!!)
+                    Box(Modifier.align(Alignment.End).padding(end = 4.dp)) { BubbleMeta(parts) }
+                }
+            }
+        }
+        is MessageContent.Voice -> Box(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            VoiceBubble(message, c.duration, media, onDownload, trailing = { BubbleMeta(parts) })
+        }
+        is MessageContent.Poll -> {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                PollBody(c, enabled = message.status != DeliveryStatus.Failed && message.status != DeliveryStatus.Sending, nameOf = voterName, onVote = onVote)
+            }
+            ColumnMeta(parts)
+        }
+        is MessageContent.Photo -> {
+            val noCaption = c.caption.isNullOrEmpty()
+            PhotoBubble(
+                message = message,
+                title = stringResource(R.string.photo_with_size, dataSizeText(DataFormat.size(c.bytes))),
+                wait = !autoDownloads(MediaKind.Photo) && !unsent,
+                host = media,
+                onDownload = onDownload,
+                overlay = { if (noCaption) MediaMeta(parts) },
+            )
+            Caption(c.caption, parts)
+        }
         // The sender's name is never shown raw: what is shown is what open and share use.
-        is MessageContent.File -> { if (c.isVideo) PhotoBubble(
-            message = message,
-            title = stringResource(R.string.video_with_length, dataSizeText(DataFormat.size(c.bytes))),
-            wait = !autoDownloads(MediaKind.Video) && !unsent,
-            host = media,
-            onDownload = onDownload,
-            video = true,
-        ) else FileBubble(
-            message = message,
-            name = SafeFileName.of(c.name, "file"),
-            title = stringResource(R.string.file_with_size, SafeFileName.of(c.name, "file"), dataSizeText(DataFormat.size(c.bytes))),
-            wait = !autoDownloads(MediaKind.File) && !unsent,
-            host = media,
-            onDownload = onDownload,
-        ); Caption(c.caption) }
-        is MessageContent.Call, MessageContent.Deleted, MessageContent.Unsupported ->
-            Text(previewText(message.preview), style = MaterialTheme.typography.bodyMedium)
+        is MessageContent.File -> {
+            if (c.isVideo) {
+                val noCaption = c.caption.isNullOrEmpty()
+                PhotoBubble(
+                    message = message,
+                    title = stringResource(R.string.video_with_length, dataSizeText(DataFormat.size(c.bytes))),
+                    wait = !autoDownloads(MediaKind.Video) && !unsent,
+                    host = media,
+                    onDownload = onDownload,
+                    video = true,
+                    overlay = { if (noCaption) MediaMeta(parts) },
+                )
+                Caption(c.caption, parts)
+            } else {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    FileBubble(
+                        message = message,
+                        name = SafeFileName.of(c.name, "file"),
+                        title = stringResource(R.string.file_with_size, SafeFileName.of(c.name, "file"), dataSizeText(DataFormat.size(c.bytes))),
+                        size = dataSizeText(DataFormat.size(c.bytes)),
+                        wait = !autoDownloads(MediaKind.File) && !unsent,
+                        host = media,
+                        onDownload = onDownload,
+                    )
+                }
+                if (c.caption.isNullOrEmpty()) ColumnMeta(parts) else Caption(c.caption, parts)
+            }
+        }
+        MessageContent.Deleted -> TextWithMeta(
+            AnnotatedString(previewText(message.preview)), parts, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            BODY_STYLE.copy(fontStyle = FontStyle.Italic), appColors().bubbleMeta,
+        )
+        is MessageContent.Call, MessageContent.Unsupported -> TextWithMeta(
+            AnnotatedString(previewText(message.preview)), parts, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), BODY_STYLE,
+        )
         is MessageContent.System -> Unit
     }
-    if (message.undecryptable) Text(stringResource(R.string.cannot_open_message), style = MaterialTheme.typography.labelSmall)
+    if (message.undecryptable) {
+        Text(stringResource(R.string.cannot_open_message), Modifier.padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+    }
 }

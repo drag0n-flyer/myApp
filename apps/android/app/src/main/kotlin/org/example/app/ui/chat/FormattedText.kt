@@ -51,8 +51,13 @@ fun formattedText(text: String, linkColor: Color, codeBackground: Color = Color.
 /** Message text with its formatting and its web links; a tap on a link opens the system browser. */
 @Composable
 fun FormattedText(text: String) {
+    Text(rememberFormattedText(text))
+}
+
+/** [formattedText] with the theme's link and code colours, remembered. */
+@Composable
+fun rememberFormattedText(text: String): AnnotatedString {
     val linkColor = MaterialTheme.colorScheme.primary
     val codeBackground = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    val annotated = remember(text, linkColor, codeBackground) { formattedText(text, linkColor, codeBackground) }
-    Text(annotated)
+    return remember(text, linkColor, codeBackground) { formattedText(text, linkColor, codeBackground) }
 }
