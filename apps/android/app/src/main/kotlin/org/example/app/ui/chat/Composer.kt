@@ -137,7 +137,8 @@ fun Composer(
     var toKeyboard by remember { mutableStateOf(false) }
     val imePx = WindowInsets.ime.getBottom(density)
     val navPx = WindowInsets.navigationBars.getBottom(density)
-    LaunchedEffect(Unit) { snapshotFlow { imePx }.debounce(120).collect { if (it > 0) KeyboardMemory.px = it } }
+    val imeInsets = WindowInsets.ime
+    LaunchedEffect(Unit) { snapshotFlow { imeInsets.getBottom(density) }.debounce(120).collect { if (it > 0) KeyboardMemory.px = it } }
     val screenPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
     val totalPx = minOf(if (KeyboardMemory.px > 0) KeyboardMemory.px else with(density) { 280.dp.roundToPx() } + navPx, (screenPx * 0.45f).toInt())
     val panelPx = (totalPx - maxOf(imePx, navPx)).coerceAtLeast(0)
