@@ -342,7 +342,10 @@ struct ChatView: View {
             .onChange(of: typingNow) { _, typing in
                 // The bubble adds a row under the newest message: stay at the end when the person is there.
                 guard typing, tracker.atBottom else { return }
-                Task { @MainActor in proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(320))
+                    proxy.scrollTo(Self.bottomID, anchor: .bottom)
+                }
             }
             .onChange(of: newestID) { _, new in
                 if tracker.messagesChanged(newestID: new) {

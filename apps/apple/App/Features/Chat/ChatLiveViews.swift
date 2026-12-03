@@ -48,6 +48,7 @@ private struct TypingBubble: View {
         .padding(.vertical, 13)
         .background(AppColor.bubbleIn, in: BubbleShape(tail: true, tailOnRight: layoutDirection == .rightToLeft))
         .onAppear { if animates { up = true } }
+        .onDisappear { up = false }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("typing…"))
         .accessibilityIdentifier("chat.typingBubble")

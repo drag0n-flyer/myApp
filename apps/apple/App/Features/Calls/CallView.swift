@@ -90,12 +90,12 @@ struct CallView: View {
             if phase == .active { voiceIsolationOn = Self.isVoiceIsolationOn }
         }
         .task(id: model.activeCall?.isEnded) {
-            if model.activeCall?.isEnded != true { fadingOut = false }
+            if model.activeCall?.isEnded == false { fadingOut = false }
             // UI tests keep the ended call on screen so they can read the final banner.
             guard model.activeCall?.isEnded == true, !model.isUITesting else { return }
-            try? await Task.sleep(for: .milliseconds(1750))
+            do { try await Task.sleep(for: .milliseconds(1750)) } catch { return }
             if reduceMotion { fadingOut = true } else { withAnimation(Motion.standard) { fadingOut = true } }
-            try? await Task.sleep(for: .milliseconds(250))
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             model.dismissEndedCall()
         }
         .sheet(item: $sheet) { which in
