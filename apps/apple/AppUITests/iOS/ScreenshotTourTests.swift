@@ -170,4 +170,13 @@ final class ScreenshotTourTests: XCTestCase {
         if app.element("chatlist.empty").waitForExistence(timeout: 10) { tour.attach(XCUIScreen.main.screenshot(), as: "empty-chat-list") }
         tour.finish()
     }
+
+    /// The notice shown when the server has suspended the account.
+    func testTourSuspended() {
+        let tour = TourRecorder(self, first: 90)
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication.launched(extra: ["-sampleSuspended"])
+        if app.element("chatlist.suspended").waitForExistence(timeout: 10) { tour.attach(XCUIScreen.main.screenshot(), as: "suspended-chat-list") }
+        tour.finish()
+    }
 }

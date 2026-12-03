@@ -82,6 +82,8 @@ final class AppModel {
     /// The server says this account is suspended (`ServerClient.setOnSuspendedChange`). Nothing is signed out or
     /// wiped; requests are paced to one a minute and everything queued waits.
     private(set) var isSuspended = false
+    /// `-sampleSuspended`: sample mode shows the suspended notice on the chat list.
+    let sampleSuspended: Bool
     /// False when the device has no network path (`NetworkReachability`); true until the first report.
     private var hasNetwork = true
     private var reachability: NetworkReachability?
@@ -137,7 +139,7 @@ final class AppModel {
     }
     /// What the chat list strip and Settings > Server show. Sample mode is always connected.
     var connectionStatus: ConnectionStatus {
-        if isSampleData { return .connected }
+        if isSampleData { return sampleSuspended ? .suspended : .connected }
         // No retry will follow in these states: say so instead of "Connecting…" forever.
         if connectionState == .replaced || liveStoreUnavailable || wipeFailed { return .offline }
         return ConnectionStatus.from(socketConnected: connectionState == .connected, hasNetwork: hasNetwork,
@@ -244,6 +246,7 @@ final class AppModel {
         self.settings = settings
         self.network = launch.network
         self.isUITesting = launch.isUITesting
+        self.sampleSuspended = launch.sampleSuspended && sampleData
         // A recording the app was killed in the middle of is not kept.
         VoiceSession.removeOrphans()
         self.lock = lock
@@ -1118,6 +1121,8 @@ struct LaunchOptions {
     var memberGroup = false
     /// `-sampleEmptyChats`: sample mode with no chats (the empty chat list).
     var emptyChats = false
+    /// `-sampleSuspended`: sample mode with the suspended-account notice.
+    var sampleSuspended = false
 
     static var current: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
@@ -1128,6 +1133,7 @@ struct LaunchOptions {
         options.scriptedTyping = args.contains("-scriptedTyping")
         options.memberGroup = args.contains("-sampleMemberGroup")
         options.emptyChats = args.contains("-sampleEmptyChats")
+        options.sampleSuspended = args.contains("-sampleSuspended")
         if let i = args.firstIndex(of: "-network"), i + 1 < args.count {
             options.network = args[i + 1] == "wifi" ? .wifi : .mobile
         }

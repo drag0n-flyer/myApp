@@ -61,4 +61,12 @@ final class MacScreenshotTourTests: XCTestCase {
         if settings.waitForExistence(timeout: 8) { tour.attach(settings.screenshot(), as: "dark-settings-window") }
         tour.finish()
     }
+
+    /// The notice shown when the server has suspended the account.
+    func testSuspendedTour() {
+        let tour = TourRecorder(self, first: 90)
+        let app = XCUIApplication.launched(extra: ["-sampleSuspended"])
+        if app.element("chatlist.suspended").waitForExistence(timeout: 10) { tour.attach(app.windows.firstMatch.screenshot(), as: "suspended-chat-list") }
+        tour.finish()
+    }
 }
