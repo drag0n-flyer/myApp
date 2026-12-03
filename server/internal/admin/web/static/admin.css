@@ -389,6 +389,9 @@ dialog .key code { font-size: 0.95em; letter-spacing: 0.04em; user-select: all; 
   .table-wrap tbody tr:hover td { background: transparent; }
   .table-wrap td .actions-cell { justify-content: flex-start; }
   .table-wrap td > .badge { justify-self: start; }
-  .table-wrap td code, .table-wrap td:first-child code { white-space: normal; overflow-wrap: anywhere; }
+  .table-wrap td, .table-wrap td code, .table-wrap td:first-child code { white-space: normal; overflow-wrap: anywhere; }
 }
 .login-card button.secondary { width: 100%; margin-top: 0.5rem; }
+
+/* Dates stay on one line while the table has room. */
+@media (min-width: 1240px) { .table-wrap td[data-label="Created"], .table-wrap td[data-label="Added"], .table-wrap td[data-label="Time"], .table-wrap td[data-label="Expires"], .table-wrap td[data-label="Last seen"], .table-wrap td[data-label="Last signed in"] { white-space: nowrap; } }

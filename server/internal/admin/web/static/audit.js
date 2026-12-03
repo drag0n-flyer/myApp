@@ -16,6 +16,8 @@ const ACTIONS = [
   ["account.view", "Account viewed"],
   ["device.revoke", "Device signed out"],
   ["account.delete", "Account deleted"],
+  ["account.suspend", "Account suspended"],
+  ["account.unsuspend", "Account suspension lifted"],
   ["report.view", "Report viewed"],
   ["report.handle", "Report marked handled"],
   ["admin.setup", "First admin created"],
@@ -29,13 +31,7 @@ const ACTIONS = [
   ["admin.totp.reset", "Two-step sign-in reset (command line)"],
   ["login.code_failed", "Two-step code wrong"],
 ];
-// Recorded by the server but not accepted by its action filter, so they get a
-// name in the list and no entry in the filter.
-const SHOWN_ONLY = [
-  ["account.suspend", "Account suspended"],
-  ["account.unsuspend", "Account suspension lifted"],
-];
-const LABELS = new Map(ACTIONS.concat(SHOWN_ONLY));
+const LABELS = new Map(ACTIONS);
 
 for (const [value, label] of ACTIONS) {
   select.appendChild(el("option", { value }, label));
