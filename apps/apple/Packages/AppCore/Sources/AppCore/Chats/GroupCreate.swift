@@ -25,6 +25,8 @@ public enum GroupCreateFailure: Equatable, Sendable {
     case rateLimited
     /// A network or server problem: trying again later may work.
     case offline
+    /// The server says this account is suspended (a pause, not a refusal).
+    case suspended
     case other
 }
 

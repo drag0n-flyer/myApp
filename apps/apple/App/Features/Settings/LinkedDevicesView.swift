@@ -5,6 +5,7 @@ struct LinkedDevicesView: View {
     @Bindable var model: AppModel
     @State private var showingScanner = false
     @State private var deviceToRemove: DeviceInfo?
+    @State private var removeError: AccountError?
 
     var body: some View {
         List {
@@ -75,10 +76,13 @@ struct LinkedDevicesView: View {
             titleVisibility: .visible,
             presenting: deviceToRemove
         ) { device in
-            Button("Remove", role: .destructive) { Task { await model.removeDevice(id: device.id) } }
+            Button("Remove", role: .destructive) { Task { removeError = await model.removeDevice(id: device.id) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("This device will sign out and stop receiving your messages.")
+        }
+        .alert(removeError?.message ?? "", isPresented: Binding(get: { removeError == .suspended }, set: { if !$0 { removeError = nil } })) {
+            Button("OK", role: .cancel) {}
         }
     }
 }

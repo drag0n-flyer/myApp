@@ -15,6 +15,7 @@ extension GroupChangeFailure {
         case GroupAdminError.notGroup, GroupAdminError.unknownMember: self = .notFound
         case let server as ServerError:
             switch server.code {
+            case ServerError.suspended.code: self = .suspended
             case "forbidden": self = .forbidden
             case "owner_must_transfer": self = .ownerMustTransfer
             case "group_full": self = .full

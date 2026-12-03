@@ -276,6 +276,20 @@ private struct Rig {
         #expect(peer.content == .file(name: "report.pdf", bytes: 100_000))
     }
 
+    @Test func aClosedStoreStartsNothingWhenASuspensionLifts() async throws {
+        let rig = try await Rig.make()
+        rig.gate.suspend(true)
+        try await rig.send()
+        await rig.ana.store.settle()                 // the upload answered "suspended" and waits (nothing is running)
+        let before = rig.gate.uploads
+        await rig.ana.store.shutdown()               // sign-out, wipe or account switch: returns, nothing to wait for
+        rig.gate.suspend(false)
+        rig.clock.advance(61)
+        await rig.ana.store.resumeSuspendedUploads()
+        await rig.ana.store.settle()
+        #expect(rig.gate.uploads == before, "no upload or download starts on a closed store")
+    }
+
     @Test func twoRetriesUploadOnce() async throws {
         let rig = try await Rig.make()
         rig.gate.failNext()
