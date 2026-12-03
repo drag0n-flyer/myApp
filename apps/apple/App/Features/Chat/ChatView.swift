@@ -110,8 +110,7 @@ struct ChatView: View {
     private var typingNow: Bool { model.isTyping(chatID: chatID) || model.groupTypingText(chatID: chatID) != nil }
     private var contact: Contact? { chat.flatMap { model.contact(id: $0.contactID) } }
 
-    var body: some View {
-        let searchRequest = model.chatSearchRequest
+    private var content: some View {
         Group {
             if let chat {
                 messages(chat)
@@ -180,6 +179,18 @@ struct ChatView: View {
         .toolbarBackground(.bar, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         #endif
+    }
+
+    var body: some View {
+        sheetsAndDialogs(draftHandlers(handlers(lifecycle(content))))
+    }
+
+    private var deleteDialogShown: Binding<Bool> {
+        Binding<Bool>(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } })
+    }
+
+    private func lifecycle(_ view: some View) -> some View {
+        view
         .onAppear {
             // Also for a chat that has no row yet: its pending text is in the store.
             if !capturedUnread { setDraftFromCode(model.draft(for: chatID)) }
@@ -210,10 +221,18 @@ struct ChatView: View {
         .mediaPreview(preview)
         .mediaViewer($viewer, zoom: mediaZoom)
         .environment(\.mediaZoomNamespace, mediaZoom)
+    }
+
+    private func handlers(_ view: some View) -> some View {
+        view
         .tickOnChange(of: reactTick, .light)
         .tickOnChange(of: failTick, .error)
         .onChange(of: failedCount) { old, new in if new > old { failTick += 1 } }
-        .onChange(of: searchRequest) { _, _ in openSearchIfRequested() }
+        .onChange(of: model.chatSearchRequest) { _, _ in openSearchIfRequested() }
+    }
+
+    private func draftHandlers(_ view: some View) -> some View {
+        view
         .onChange(of: draft) { _, text in
             previews.draftChanged(text, enabled: model.settings.linkPreviews && editing == nil && !model.lock.coversContent, fetcher: model.linkPreviewFetcher)
         }
@@ -234,8 +253,12 @@ struct ChatView: View {
         }
         .onChange(of: model.revision) { _, _ in syncHistory() }
         .task { await model.refreshAttachmentLimit() }
+    }
+
+    private func sheetsAndDialogs(_ view: some View) -> some View {
+        view
         .confirmationDialog("Delete this message for everyone?",
-                            isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+                            isPresented: deleteDialogShown,
                             titleVisibility: .visible) {
             Button("Delete", role: .destructive) { confirmDelete() }
             Button("Cancel", role: .cancel) { deleteTarget = nil }
