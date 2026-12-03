@@ -275,21 +275,21 @@
     <string name="qr_scanner_description">Camera view for scanning a QR code</string>
 
     <string name="err_invite_required">This server needs an invite code.</string>
-    <string name="err_invite_invalid">That invite doesn\'t work.</string>
+    <string name="err_invite_invalid">That invite doesn\'t work. Check it.</string>
     <string name="err_username_taken">Taken</string>
     <string name="err_invalid_username">3–32 letters, numbers or _</string>
     <string name="err_invalid_email">Enter a valid email address.</string>
     <string name="err_code_invalid">Wrong code</string>
-    <string name="err_code_expired">Code expired. Start again.</string>
+    <string name="err_code_expired">Code expired. Ask for a new one.</string>
     <string name="err_too_many_minutes">Too many tries. Try in %1$d min.</string>
     <string name="err_too_many">Too many tries. Try later.</string>
     <string name="err_signup_expired">Sign-up expired. Start again.</string>
     <string name="err_link_expired">Code expired. Start again on the new device.</string>
-    <string name="err_invalid_address">That isn\'t a valid server address.</string>
+    <string name="err_invalid_address">Not a server address. Try chat.example.org.</string>
     <string name="err_wrong_server">This code is for another server.</string>
-    <string name="err_passkey_unavailable">Passkeys aren\'t available. Use an email code.</string>
-    <string name="err_passkey_temporary">Passkey failed. Try again.</string>
-    <string name="err_biometrics">Couldn\'t confirm it\'s you. Check your fingerprint or face and try again.</string>
+    <string name="err_passkey_unavailable">Passkeys don\'t work here. Use an email code.</string>
+    <string name="err_passkey_temporary">Passkey didn\'t work. Try again.</string>
+    <string name="err_biometrics">Couldn\'t confirm it\'s you. Try again.</string>
     <string name="err_network">No connection. Try again.</string>
     <string name="err_server">Server problem. Try again later.</string>
 
@@ -320,6 +320,9 @@
     <string name="call_decline">Decline</string>
     <string name="call_remote_video">Video from the other person</string>
     <string name="call_self_video">Your video</string>
+    <string name="call_mic_denied_title">Microphone access is off</string>
+    <string name="call_camera_denied_title">Camera access is off</string>
+    <string name="call_open_settings">Settings</string>
     <string name="call_camera_off">Camera access is off. Turn it on in Settings.</string>
     <string name="call_camera_unavailable">Can\'t use the camera. Audio only for now.</string>
     <string name="call_data_sheet_title">Data for this call</string>

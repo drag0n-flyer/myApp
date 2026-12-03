@@ -11,7 +11,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,8 +31,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +75,7 @@ import org.example.app.ui.chat.MessageBubble
 import org.example.app.ui.theme.appColors
 
 /** The text and the two buttons under the picture (or beside it, in two panes). [showChat] is false when the host draws the chat itself. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeScreen(
     canCreateAccount: Boolean,
@@ -73,10 +87,10 @@ fun WelcomeScreen(
     showChat: Boolean = true,
 ) {
     val brand = stringResource(R.string.app_name)
-    val title: @Composable (Modifier) -> Unit = { m ->
-        Column(m.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val title: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                brand, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp,
+                brand, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp,
                 color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
             )
             Text(
@@ -89,27 +103,64 @@ fun WelcomeScreen(
         if (error != null && error != AccountError.Cancelled) ErrorLine(accountErrorText(error), Modifier.padding(bottom = 8.dp))
         if (canCreateAccount) {
             PrimaryButton(stringResource(R.string.ob_get_started), onGetStarted, busy = busy)
-            Row(Modifier.fillMaxWidth()) {
-                TextAction(stringResource(R.string.ob_have_account), onHaveAccount, Modifier.weight(1f), enabled = !busy)
-                TextAction(stringResource(R.string.ob_other_server), onOtherServer, Modifier.weight(1f), enabled = !busy)
+            // Side by side when both labels fit on one line, otherwise stacked and centred. A label never wraps.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+            ) {
+                WelcomeLink(stringResource(R.string.ob_have_account), onHaveAccount, enabled = !busy)
+                WelcomeLink(stringResource(R.string.ob_other_server), onOtherServer, enabled = !busy)
             }
         } else {
             PrimaryButton(stringResource(R.string.ob_have_account), onHaveAccount)
         }
     }
     if (showChat) {
-        Column(Modifier.fillMaxSize()) {
-            WelcomeChat(Modifier.weight(1f).fillMaxWidth().heightIn(min = 140.dp), rounded = true)
-            title(Modifier.padding(start = STEP_MARGIN, end = STEP_MARGIN, top = 22.dp))
-            Column(Modifier.padding(start = STEP_MARGIN, end = STEP_MARGIN, top = 14.dp, bottom = 20.dp).navigationBarsPadding()) { buttons() }
-        }
+        WelcomeLayout(
+            hero = { WelcomeChat(Modifier.fillMaxSize(), rounded = true) },
+            bottom = {
+                Column(Modifier.padding(horizontal = STEP_MARGIN).padding(top = 12.dp, bottom = 12.dp).navigationBarsPadding()) {
+                    title()
+                    Spacer(Modifier.height(28.dp))
+                    buttons()
+                }
+            },
+        )
     } else {
-        // Two panes: the name, the line and the buttons, stacked and centred in the step's pane.
+        // Two panes: the name, the line and the buttons, stacked and centred in the step's 360 dp column.
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 340.dp).padding(horizontal = STEP_MARGIN), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-                title(Modifier)
-                Column { buttons() }
+            Column(Modifier.width(360.dp)) {
+                title()
+                Spacer(Modifier.height(28.dp))
+                buttons()
             }
+        }
+    }
+}
+
+/** A text button that never wraps its label. */
+@Composable
+private fun WelcomeLink(text: String, onClick: () -> Unit, enabled: Boolean) {
+    TextButton(onClick, Modifier.heightIn(min = 48.dp), enabled = enabled) {
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * The picture takes 58% of the height; when the text and buttons need more room than the rest, the picture shrinks first.
+ * The text block is centred in the space under the picture.
+ */
+@Composable
+private fun WelcomeLayout(hero: @Composable () -> Unit, bottom: @Composable () -> Unit) {
+    Layout(content = { Box { hero() }; Box { bottom() } }, modifier = Modifier.fillMaxSize()) { measurables, c ->
+        val w = c.maxWidth
+        val h = c.maxHeight
+        val below = measurables[1].measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = h))
+        val heroH = minOf((h * 0.58f).roundToInt(), h - below.height).coerceAtLeast(0)
+        val above = measurables[0].measure(Constraints.fixed(w, heroH))
+        layout(w, h) {
+            above.place(0, 0)
+            below.place(0, heroH + ((h - heroH - below.height) / 2).coerceAtLeast(0))
         }
     }
 }
@@ -193,25 +244,35 @@ fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean, loop: Boolean =
             else -> m
         }
     }
+    val density = LocalDensity.current
+    val demoScale = 1.12f
     Box(modifier.clip(shape).background(colors.chatWallpaper).clearAndSetSemantics {}) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().padding(top = 44.dp, bottom = 18.dp).graphicsLayer { alpha = fade.value },
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
+        // The conversation: 16 dp from the sides, drawn 12% larger, a little below the middle; if it does not fit, the top is cut.
+        Box(
+            Modifier.fillMaxSize().statusBarsPadding()
+                .then(if (rounded) Modifier else Modifier.navigationBarsPadding().padding(bottom = 34.dp))
+                .padding(horizontal = 16.dp).clipToBounds().graphicsLayer { alpha = fade.value },
         ) {
-            messages.forEachIndexed { i, m ->
-                val p = enter[i].value
-                Box(
-                    Modifier.graphicsLayer {
-                        alpha = p.coerceIn(0f, 1f)
-                        translationY = (1f - p) * 14.dp.toPx()
-                        val s = 0.96f + 0.04f * p
-                        scaleX = s; scaleY = s
-                    }.animateContentSize(),
-                ) {
-                    MessageBubble(
-                        message = m, isOwn = m.senderId == "me", replyTo = null, replyAuthor = null,
-                        autoDownloads = { false }, onDownload = {},
-                    )
+            CompositionLocalProvider(LocalDensity provides Density(density.density * demoScale, density.fontScale)) {
+                BiasedColumn {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy((10f / demoScale).dp)) {
+                        messages.forEachIndexed { i, m ->
+                            val p = enter[i].value
+                            Box(
+                                Modifier.graphicsLayer {
+                                    alpha = p.coerceIn(0f, 1f)
+                                    translationY = (1f - p) * 14.dp.toPx()
+                                    val sc = 0.96f + 0.04f * p
+                                    scaleX = sc; scaleY = sc
+                                }.animateContentSize(),
+                            ) {
+                                MessageBubble(
+                                    message = m, isOwn = m.senderId == "me", replyTo = null, replyAuthor = null,
+                                    autoDownloads = { false }, onDownload = {},
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -225,6 +286,18 @@ fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean, loop: Boolean =
                 }
             },
         )
+    }
+}
+
+/** Places its one child 65% of the way down the free space; when the child is taller than the space, its top is cut instead. */
+@Composable
+private fun BiasedColumn(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxSize()) { measurables, c ->
+        val p = measurables.first().measure(Constraints(minWidth = c.maxWidth, maxWidth = c.maxWidth, minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(c.maxWidth, c.maxHeight) {
+            val free = c.maxHeight - p.height
+            p.place(0, if (free < 0) free else (free * 0.65f).roundToInt())
+        }
     }
 }
 

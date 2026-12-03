@@ -365,6 +365,10 @@ fun AppRoot(
             },
         )
         val call by callVm.call.collectAsStateWithLifecycle()
+        // The first call asks for the microphone (and the camera for video) before anything starts.
+        val callAccess = org.example.app.ui.call.rememberCallAccess()
+        val startCall: (String, Boolean) -> Unit = { id, video -> callAccess.access.run(video) { callVm.start(id, video) } }
+        org.example.app.ui.call.CallAccessDialog(callAccess)
         // A server with calls off: no call screen, only this message over the screen the call was started from.
         // A suspended account says so in the same place, with the sentence the chat list shows.
         val noCallReason = (call?.phase as? CallPhase.Ended)?.reason?.takeIf {
@@ -415,7 +419,7 @@ fun AppRoot(
                                     ChatInfoScreen(
                                         graph.chatStore, id,
                                         onBack = { paneInfo = false },
-                                        onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                                        onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                                         // Search goes back to the chat through ChatSearchRequests, which the chat takes.
                                         onSearch = {},
                                         onBlocked = { paneInfo = false; paneChat = null },
@@ -433,7 +437,7 @@ fun AppRoot(
                                         vm, myId = graph.chatStore.me.id,
                                         onBack = { paneChat = null },
                                         onOpenInfo = { paneInfo = true },
-                                        onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                                        onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                                         onAccept = { graph.chatStore.accept(id) },
                                         onBlock = { contactId -> graph.chatStore.block(contactId); paneChat = null },
                                         onReport = { graph.chatStore.report(id) },
@@ -459,7 +463,7 @@ fun AppRoot(
                         )
                     } else if (tab == MainTab.Calls) {
                         val vm = viewModel<CallHistoryViewModel>(factory = factory { CallHistoryViewModel(graph.chatStore) })
-                        CallHistoryScreen(vm, onCall = callVm::start)
+                        CallHistoryScreen(vm, onCall = startCall)
                     } else if (tab == MainTab.Contacts) {
                         val context = LocalContext.current
                         val me by graph.chatStore.meState.collectAsStateWithLifecycle()
@@ -641,7 +645,7 @@ fun AppRoot(
                     vm, myId = graph.chatStore.me.id,
                     onBack = { nav.popBackStack() },
                     onOpenInfo = { nav.navigate("chatinfo/$id") },
-                    onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                    onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                     onAccept = { graph.chatStore.accept(id) },
                     onBlock = { contactId ->
                         graph.chatStore.block(contactId)
@@ -659,7 +663,7 @@ fun AppRoot(
                 ChatInfoScreen(
                     graph.chatStore, id,
                     onBack = { nav.popBackStack() },
-                    onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                    onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                     onSearch = {},
                     onBlocked = { nav.popBackStack(MAIN, inclusive = false) },
                     onOpenGallery = { nav.navigate("gallery/$id") },

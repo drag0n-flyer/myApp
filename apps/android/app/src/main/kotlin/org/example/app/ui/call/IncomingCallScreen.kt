@@ -36,10 +36,13 @@ private val AnswerGreen = Color(0xFF2FB457)
 fun IncomingCallScreen(viewModel: CallViewModel, modifier: Modifier = Modifier) {
     val call by viewModel.call.collectAsStateWithLifecycle()
     val current = call ?: return
+    // Answering asks for the microphone (and the camera for video) first; a refusal leaves the call ringing.
+    val access = rememberCallAccess()
+    CallAccessDialog(access)
     IncomingCallContent(
         name = viewModel.contactName(current),
         onDecline = viewModel::decline,
-        onAnswer = { viewModel.answer(current.isVideoCall) },
+        onAnswer = { access.access.run(current.isVideoCall) { viewModel.answer(current.isVideoCall) } },
         modifier = modifier,
         colorKey = current.contactId,
         isVideo = current.isVideoCall,

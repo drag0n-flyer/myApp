@@ -94,18 +94,19 @@ fun LinkDeviceScreen(
                     }
                 }
             }
-            FlowRow(
-                Modifier.padding(top = 14.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.link_path_start), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PathChip(stringResource(R.string.link_path_settings))
-                Text("›", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
-                PathChip(stringResource(R.string.link_path_devices))
-                Text("›", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
-                PathChip(stringResource(R.string.link_path_link))
+            Column(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.link_path_start), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // One line at 360 dp. Each "›" belongs to the chip after it, so a line never starts or ends with a lone one.
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PathChip(stringResource(R.string.link_path_settings))
+                    PathChip(stringResource(R.string.link_path_devices), arrow = true)
+                    PathChip(stringResource(R.string.link_path_link), arrow = true)
+                }
             }
             if (customServer) {
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -122,12 +123,14 @@ fun LinkDeviceScreen(
 }
 
 @Composable
-private fun PathChip(text: String) {
-    Text(
-        text,
-        Modifier.clip(RoundedCornerShape(10.dp)).background(fieldColor()).padding(horizontal = 9.dp, vertical = 5.dp),
-        fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
-    )
+private fun PathChip(text: String, arrow: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (arrow) Text("›", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
+        Text(
+            text, Modifier.clip(RoundedCornerShape(10.dp)).background(fieldColor()).padding(horizontal = 8.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 /** An address field that opens under the server row, with its own confirm and cancel. Focused on open. */

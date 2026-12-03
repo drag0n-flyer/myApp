@@ -41,7 +41,7 @@ class LinkScreensTest {
     @Test
     fun approvalShowsBiometricsErrorInPlainWords() {
         rule.setContent { AppTheme { LinkApprovalScreen(request, AccountError.BiometricsUnavailable, false, {}, {}) } }
-        rule.onNodeWithText("Couldn't confirm it's you. Check your fingerprint or face and try again.").assertExists()
+        rule.onNodeWithText("Couldn't confirm it's you. Try again.").assertExists()
     }
 
     @Test
@@ -150,7 +150,7 @@ class LinkScreensTest {
         rule.onNodeWithText("Approve").performClick()
         rule.waitForIdle()
         assertEquals(0, done)
-        rule.onNodeWithText("Couldn't confirm it's you. Check your fingerprint or face and try again.").assertDoesNotExist()
+        rule.onNodeWithText("Couldn't confirm it's you. Try again.").assertDoesNotExist()
         rule.onNodeWithText("Approve").assertExists()
     }
 }

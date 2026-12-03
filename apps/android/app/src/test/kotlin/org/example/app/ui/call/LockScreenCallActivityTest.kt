@@ -115,6 +115,7 @@ class LockScreenCallActivityTest {
         launch().use {
             rule.onNodeWithText("Bob").assertExists()
             rule.onNodeWithText("Incoming call").assertExists()
+            shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
             rule.onNodeWithContentDescription("Answer").performClick()
             assertEquals(listOf("answer:false"), engine.log)
         }

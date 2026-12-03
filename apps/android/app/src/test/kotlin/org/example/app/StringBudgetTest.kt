@@ -14,11 +14,10 @@ class StringBudgetTest {
     /** Exact keys allowed over the limit (none). */
     private val allowKeys: Set<String> = emptySet()
 
-    /** Removed by onboarding v2 (ui2/android-onboarding-2); delete this set when that lands. */
-    private fun isTemporarilyAllowed(key: String) = key.startsWith("ob_") || key in onboardingKeys || key in settingsKeys
+    private fun isTemporarilyAllowed(key: String) = key in onboardingKeys || key in settingsKeys
 
-    /** Removed by onboarding v2 (ui2/android-onboarding-2): onboarding-only strings that builder rewrites. */
-    private val onboardingKeys = setOf("link_message", "link_warning", "err_invalid_address")
+    /** The device-approval warning is the one onboarding sentence that may run long. */
+    private val onboardingKeys = setOf("link_warning")
 
     /** Removed with the Privacy layout rebuild (settings builder, copy deck table 2). */
     private val settingsKeys = setOf("privacy_typing_footer")
