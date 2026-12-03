@@ -16,6 +16,8 @@ const ACTIONS = [
   ["account.view", "Account viewed"],
   ["device.revoke", "Device signed out"],
   ["account.delete", "Account deleted"],
+  ["account.suspend", "Account suspended"],
+  ["account.unsuspend", "Account suspension lifted"],
   ["report.view", "Report viewed"],
   ["report.handle", "Report marked handled"],
   ["admin.setup", "First admin created"],

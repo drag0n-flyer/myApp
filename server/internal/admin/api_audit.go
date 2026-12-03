@@ -16,7 +16,7 @@ const auditPageSize = 50
 var auditActions = map[string]bool{
 	"token.create": true, "sessions.end": true, "login": true, "login.failed": true, "logout": true,
 	"invite.create": true, "invite.revoke": true, "account.view": true, "device.revoke": true,
-	"account.delete": true, "report.view": true, "report.handle": true,
+	"account.delete": true, "account.suspend": true, "account.unsuspend": true, "report.view": true, "report.handle": true,
 	"admin.setup": true, "admin.add": true, "admin.disable": true, "admin.enable": true,
 	"admin.password": true, "admin.remove": true,
 	"admin.totp.enable": true, "admin.totp.disable": true, "admin.totp.reset": true, "login.code_failed": true,
