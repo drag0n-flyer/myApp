@@ -48,10 +48,16 @@ extension AppModel {
         case .newGroup:
             newGroupRequests += 1
         case .markUnread:
-            if let chat = commandChat { markUnread(chatID: chat.id) }
+            if let chat = commandChat {
+                chatCommandSerial += 1
+                markUnreadRequest = ChatCommandRequest(serial: chatCommandSerial, chatID: chat.id)
+            }
         case .deleteChat:
-            // The window asks first ("Delete this chat?"), like the chat list's Delete.
-            if deleteChatCommandApplies { deleteChatRequests += 1 }
+            // The key window showing this chat asks first ("Delete this chat?"), like the chat list's Delete.
+            if deleteChatCommandApplies, let chat = commandChat {
+                chatCommandSerial += 1
+                deleteChatRequest = ChatCommandRequest(serial: chatCommandSerial, chatID: chat.id)
+            }
         case .lockNow:
             lock.lockNow()
         case .showChats, .showCalls, .showContacts:

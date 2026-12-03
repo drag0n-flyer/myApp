@@ -5142,13 +5142,24 @@
         }
       }
     },
-    "Paste" : {
+    "Adding files" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paste"
+            "value" : "Adding files"
+          }
+        }
+      }
+    },
+    "Couldn't add this file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add this file."
           }
         }
       }

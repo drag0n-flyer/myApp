@@ -14,16 +14,17 @@ public enum DropImport {
         }
     }
 
-    /// Indices into the dropped items: `media` go to the preview, `files` are sent as files. A video over the limit
-    /// is left out and flagged; nothing past `SendPlan.maxItems` of either list is taken.
+    /// Indices into the dropped items: `media` go to the preview, `files` are sent as files. If any item is over the
+    /// size limit the whole drop is refused before anything is copied: `oversize` names the first such item's kind and
+    /// both lists are empty. Nothing past `SendPlan.maxItems` of either list is taken.
     public struct Outcome: Equatable, Sendable {
         public var media: [Int]
         public var files: [Int]
-        public var videoTooBig: Bool
-        public init(media: [Int], files: [Int], videoTooBig: Bool) {
+        public var oversize: Kind?
+        public init(media: [Int], files: [Int], oversize: Kind?) {
             self.media = media
             self.files = files
-            self.videoTooBig = videoTooBig
+            self.oversize = oversize
         }
     }
 
@@ -38,11 +39,13 @@ public enum DropImport {
     }
 
     public static func plan(_ items: [Item], limitBytes: Int64) -> Outcome {
-        var out = Outcome(media: [], files: [], videoTooBig: false)
+        if let big = items.first(where: { $0.bytes > limitBytes }) {
+            return Outcome(media: [], files: [], oversize: big.kind)
+        }
+        var out = Outcome(media: [], files: [], oversize: nil)
         for (index, item) in items.enumerated() {
             switch item.kind {
             case .photo, .video:
-                if item.kind == .video, item.bytes > limitBytes { out.videoTooBig = true; continue }
                 if out.media.count < SendPlan.maxItems { out.media.append(index) }
             case .file:
                 if out.files.count < SendPlan.maxItems { out.files.append(index) }
@@ -68,5 +71,29 @@ public enum DropImport {
         if hasFiles { return .files }
         if hasImage, !hasText { return .image }
         return .text
+    }
+}
+
+/// A menu command aimed at one chat (Delete Chat, Mark as Unread). Every window sees the request; only the key window
+/// whose open chat is the one the command checked may act.
+public struct ChatCommandRequest: Equatable, Sendable {
+    public let serial: Int
+    public let chatID: String
+
+    public init(serial: Int, chatID: String) {
+        self.serial = serial
+        self.chatID = chatID
+    }
+
+    public func isFor(selectedChatID: String?, isKeyWindow: Bool) -> Bool {
+        isKeyWindow && selectedChatID == chatID
+    }
+}
+
+/// Whether Cmd-V may attach files: only in the window that owns the composer, while it is the key window with no
+/// sheet over it and the keyboard in the composer's own field.
+public enum PasteGate {
+    public static func allows(sameWindow: Bool, windowIsKey: Bool, hasSheet: Bool, composerHasKeyboard: Bool) -> Bool {
+        sameWindow && windowIsKey && !hasSheet && composerHasKeyboard
     }
 }

@@ -8,7 +8,12 @@ extension MainCommandShortcut {
         if modifiers.contains(.command) { flags.insert(.command) }
         if modifiers.contains(.control) { flags.insert(.control) }
         if modifiers.contains(.shift) { flags.insert(.shift) }
-        let equivalent: KeyEquivalent = key == "\t" ? .tab : KeyEquivalent(key)
+        let equivalent: KeyEquivalent
+        switch key {
+        case "\t": equivalent = .tab
+        case "\u{7F}": equivalent = .delete
+        default: equivalent = KeyEquivalent(key)
+        }
         return KeyboardShortcut(equivalent, modifiers: flags)
     }
 }

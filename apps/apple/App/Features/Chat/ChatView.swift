@@ -33,7 +33,7 @@ struct ChatView: View {
     let open: (ChatRoute) -> Void
     @State private var draft = ""
     /// Mac: files dropped on the conversation, waiting for the composer to take them.
-    @State private var droppedURLs: [URL] = []
+    @State private var dropped = DropBatch()
     /// Tells the person's typing from text the screen sets itself (a saved draft, an edit): only typing is signalled.
     @State private var editTracker = ComposerEditTracker()
     /// The draft set aside while the edit bar fills the composer.
@@ -122,7 +122,8 @@ struct ChatView: View {
                                          cancelBar: cancelBar,
                                          sampleMode: model.isSampleData,
                                          callActive: model.activeCall?.isEnded == false,
-                                         incoming: $droppedURLs)
+                                         incoming: $dropped,
+                                         dropEnabled: dropEnabled)
                             }
                         }
                     }
@@ -130,7 +131,7 @@ struct ChatView: View {
                 ContentUnavailableView("This chat was removed", systemImage: "bubble.left.and.exclamationmark.bubble.right")
             }
         }
-        .chatDropTarget(enabled: dropEnabled, urls: $droppedURLs)
+        .chatDropTarget(enabled: dropEnabled, batch: $dropped)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 ChatHeaderView(name: chat.map { model.chatName($0) } ?? "", colorKey: contact?.id ?? (ChatID.isGroup(chatID) ? chatID : nil), status: headerSubtitle) {

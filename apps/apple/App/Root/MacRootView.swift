@@ -16,7 +16,9 @@ struct MacRootView: View {
     @State private var showingNewChat = false
     @State private var showingNewCall = false
     @State private var showingNewGroup = false
-    @State private var confirmDeleteChat = false
+    /// The chat a Delete Chat command asked about, while the confirmation is up.
+    @State private var chatToDelete: String?
+    @Environment(\.controlActiveState) private var controlActiveState
     @State private var linkFromNewChat: URL?
     @State private var showingAddContact = false
     @State private var linkFromAddContact: URL?
@@ -55,9 +57,16 @@ struct MacRootView: View {
             model.requestedSection = nil
         }
         .onChange(of: model.newChatRequests) { _, _ in showingNewChat = true }
-        .onChange(of: model.newGroupRequests) { _, _ in showingNewGroup = true }
-        .onChange(of: model.deleteChatRequests) { _, _ in
-            if selectedChatID != nil { confirmDeleteChat = true }
+        .onChange(of: model.newGroupRequests) { _, _ in
+            if controlActiveState == .key { showingNewGroup = true }
+        }
+        .onChange(of: model.deleteChatRequest) { _, request in
+            guard let request, request.isFor(selectedChatID: selectedChatID, isKeyWindow: controlActiveState == .key) else { return }
+            chatToDelete = request.chatID
+        }
+        .onChange(of: model.markUnreadRequest) { _, request in
+            guard let request, request.isFor(selectedChatID: selectedChatID, isKeyWindow: controlActiveState == .key) else { return }
+            model.markUnread(chatID: request.chatID)
         }
         .onChange(of: model.listSearchRequests) { _, _ in
             searchRequested = true
@@ -107,12 +116,14 @@ struct MacRootView: View {
                 open(.chat(id: model.openChat(with: chatID)))
             }
         }
-        .confirmationDialog("Delete this chat?", isPresented: $confirmDeleteChat, titleVisibility: .visible) {
+        .confirmationDialog("Delete this chat?", isPresented: Binding(get: { chatToDelete != nil }, set: { if !$0 { chatToDelete = nil } }),
+                            titleVisibility: .visible) {
             Button("Delete chat", role: .destructive) {
-                if let id = selectedChatID {
+                if let id = chatToDelete, id == selectedChatID {
                     model.deleteChat(chatID: id)
                     model.closeChatRequests += 1
                 }
+                chatToDelete = nil
             }
             Button("Cancel", role: .cancel) {}
         } message: {

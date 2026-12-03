@@ -37,12 +37,18 @@ struct ComposerView: View {
     /// True while a call is on; a recording in progress stops and is kept as a preview.
     var callActive = false
     /// Mac: files and pictures dropped on the conversation; taken and cleared here (see `receive`).
-    var incoming: Binding<[URL]>?
+    var incoming: Binding<DropBatch>?
+    /// Mac: the chat takes drops (a live chat with the composer showing); the message field takes them too.
+    var dropEnabled = false
 
     @State private var session: VoiceSession?
     #if os(macOS)
     @State private var pasteWatcher = PasteWatcher()
     @State private var pasted: [URL] = []
+    /// Files from a drop or paste are being copied (off the main thread).
+    @State private var importing = false
+    @State private var fileTooBig = false
+    @State private var couldntAdd = false
     @FocusState private var fieldFocused: Bool
     #endif
     /// The finger is down on the microphone (iPhone).
@@ -238,6 +244,8 @@ struct ComposerView: View {
                     .onSubmit(send)
                     #if os(macOS)
                     .focused($fieldFocused)
+                    // A file dropped on the field itself is attached, not typed in as a path.
+                    .chatDropTarget(enabled: dropEnabled, highlight: false, batch: incoming ?? .constant(DropBatch()))
                     // Return sends; Shift-Return adds a line.
                     .onKeyPress(keys: [.return], phases: .down) { press in
                         if press.modifiers.contains(.shift) { return .ignored }
@@ -317,16 +325,33 @@ struct ComposerView: View {
         #if os(macOS)
         .onAppear { pasteWatcher.start { pasted = $0 } }
         .onDisappear { pasteWatcher.stop() }
-        .onChange(of: fieldFocused) { _, focused in pasteWatcher.composerFocused = focused }
+        .onChange(of: fieldFocused) { _, focused in pasteWatcher.setFocused(focused) }
         .onChange(of: pasted) { _, urls in
             guard !urls.isEmpty else { return }
             pasted = []
             receive(urls)
         }
-        .onChange(of: incoming?.wrappedValue ?? []) { _, urls in
-            guard !urls.isEmpty else { return }
-            incoming?.wrappedValue = []
-            receive(urls)
+        .onChange(of: incoming?.wrappedValue ?? DropBatch()) { _, batch in
+            guard !batch.isEmpty else { return }
+            incoming?.wrappedValue = DropBatch()
+            if batch.failed > 0 { couldntAdd = true }
+            receive(batch.urls)
+        }
+        .overlay {
+            if importing {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.thinMaterial)
+                    .accessibilityLabel("Adding files")
+                    .accessibilityIdentifier("chat.composer.importing")
+            }
+        }
+        .alert("This file is too big to send.", isPresented: $fileTooBig) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert("Couldn't add this file.", isPresented: $couldntAdd) {
+            Button("OK", role: .cancel) {}
         }
         #endif
         .sheet(isPresented: Binding(get: { !draftMedia.isEmpty }, set: { if !$0 { discardDraft() } })) {
@@ -557,11 +582,15 @@ struct ComposerView: View {
 
     #if os(macOS)
     /// Files dropped on the conversation or pasted into the field: the same hand-off as Attach > Photo or File.
-    /// Photos and videos open the preview (a video over the limit is refused with the usual alert); other files are
-    /// sent as files. Only a live chat takes them.
-    private func receive(_ urls: [URL]) {
-        guard sendAttachment != nil, editing == nil else { return }
-        let urls = urls.filter { !$0.hasDirectoryPath }
+    /// Photos and videos open the preview; other files are sent as files. Anything over the size limit refuses the
+    /// whole drop before a byte is copied. Only a live chat takes them, one batch at a time; the copying runs off the
+    /// main thread behind a busy indicator.
+    private func receive(_ dropped: [URL]) {
+        guard sendAttachment != nil, editing == nil, !importing else {
+            Self.discardStaged(dropped)
+            return
+        }
+        let urls = dropped.filter { !$0.hasDirectoryPath }
         var items: [DropImport.Item] = []
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
@@ -569,22 +598,72 @@ struct ComposerView: View {
             if scoped { url.stopAccessingSecurityScopedResource() }
         }
         let plan = DropImport.plan(items, limitBytes: attachmentLimit)
-        if plan.videoTooBig { videoTooBig = true }
-        var drafts: [DraftMedia] = []
-        for index in plan.media {
-            let url = urls[index]
-            let scoped = url.startAccessingSecurityScopedResource()
-            if let copy = copyToTemp(url, name: url.lastPathComponent) {
-                drafts.append(draft(copy, items[index].kind == .video ? .video : .photo))
-            }
-            if scoped { url.stopAccessingSecurityScopedResource() }
+        if let big = plan.oversize {
+            if big == .video { videoTooBig = true } else { fileTooBig = true }
+            Self.discardStaged(dropped)
+            return
         }
-        for index in plan.files { importFile(urls[index]) }
-        // Pictures that had no file (pasted, or dragged from a web page) were staged by the reader; the copies replace them.
+        let jobs = plan.media.map { ImportJob(url: urls[$0], isMedia: true, isVideo: items[$0].kind == .video) }
+            + plan.files.map { ImportJob(url: urls[$0], isMedia: false, isVideo: false) }
+        guard !jobs.isEmpty else {
+            Self.discardStaged(dropped)
+            return
+        }
+        importing = true
+        Task {
+            let copies = await Task.detached { Self.copyAll(jobs) }.value
+            var drafts: [DraftMedia] = []
+            var failed = false
+            for copy in copies {
+                guard let url = copy.url else { failed = true; continue }
+                if copy.isMedia {
+                    drafts.append(draft(url, copy.isVideo ? .video : .photo))
+                } else {
+                    sendAttachment?(.file(url))
+                }
+            }
+            // Pictures that had no file (pasted, or dragged from a web page) were staged by the reader; the copies replace them.
+            Self.discardStaged(dropped)
+            importing = false
+            if failed { couldntAdd = true }
+            showPreview(of: drafts)
+        }
+    }
+
+    private struct ImportJob: Sendable {
+        let url: URL
+        let isMedia: Bool
+        let isVideo: Bool
+    }
+
+    private struct ImportCopy: Sendable {
+        let url: URL?
+        let isMedia: Bool
+        let isVideo: Bool
+    }
+
+    /// Copies each file into the staging folder (the same layout as `copyToTemp`), in order. Runs off the main thread.
+    private nonisolated static func copyAll(_ jobs: [ImportJob]) -> [ImportCopy] {
+        jobs.map { job in
+            let scoped = job.url.startAccessingSecurityScopedResource()
+            defer { if scoped { job.url.stopAccessingSecurityScopedResource() } }
+            let dir = MediaPreview.stagingFolder.appendingPathComponent(UUID().uuidString.lowercased())
+            let dest = dir.appendingPathComponent(job.url.lastPathComponent)
+            var copied: URL?
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: job.url, to: dest)
+                copied = dest
+            } catch {}
+            return ImportCopy(url: copied, isMedia: job.isMedia, isVideo: job.isVideo)
+        }
+    }
+
+    /// Removes the files the reader wrote into the staging folder for a drop or paste that was not used.
+    private static func discardStaged(_ urls: [URL]) {
         for url in urls where MediaPathGuard.isInside(url, directory: MediaPreview.stagingFolder) {
             try? FileManager.default.removeItem(at: url)
         }
-        showPreview(of: drafts)
     }
     #endif
 
