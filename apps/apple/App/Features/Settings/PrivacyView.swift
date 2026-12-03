@@ -145,6 +145,7 @@ private struct BlockedListView: View {
                 Text(label(for: id))
                 Spacer()
                 Button("Unblock") { model.unblock(contactID: id) }
+                    .formRowButton()
                     .buttonStyle(.borderless)
                     .accessibilityLabel(Text("Unblock \(label(for: id))"))
                     .accessibilityIdentifier("blocked.unblock.\(id)")

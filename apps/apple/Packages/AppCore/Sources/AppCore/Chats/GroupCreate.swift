@@ -48,7 +48,8 @@ public protocol GroupStore: AnyObject {
     func renameGroup(chatID: String, name: String) async -> GroupChangeOutcome
     /// `nil` removes the photo; anything else must pass `ProfilePhotoRule`.
     func setGroupPhoto(chatID: String, photo: Data?) async -> GroupChangeOutcome
-    /// Removes a group chat the person is no longer in, with its messages and files. Does nothing for a chat they are in.
+    /// Removes a chat from this device, with its messages and files; nothing is sent. A one-to-one chat can always go;
+    /// a group chat only once the person is no longer in it (they leave first). Does nothing for a group they are in.
     func deleteChat(chatID: String)
 }
 

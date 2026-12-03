@@ -133,6 +133,30 @@ extension Repository {
         }
     }
 
+    /// "Delete chat" for a one-to-one chat: removes its messages (with attachments, reactions and polls), queued sends,
+    /// call lines and draft in one transaction, and keeps the chat row, its conversation and its keys, so later messages
+    /// from the person still arrive. Returns the local files of the attachments and the message IDs (a queued upload keeps a
+    /// folder named after its message), so the caller deletes the files. `nil` and nothing deleted for a group chat or an
+    /// unknown chat.
+    public func clearDirectChat(id chatID: String) throws -> (paths: [String], messageIDs: [String])? {
+        guard !ChatID.isGroup(chatID) else { return nil }
+        return try db.transaction { d -> (paths: [String], messageIDs: [String])? in
+            let known = try d.query("SELECT id FROM chats WHERE id=?", [.text(chatID)]) { $0.text(0) }
+            guard !known.isEmpty else { return nil }
+            let paths = try d.query("""
+                SELECT a.local_path FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.chat_id=? AND a.local_path IS NOT NULL
+                """, [.text(chatID)]) { $0.text(0) }
+            let messageIDs = try d.query("SELECT id FROM messages WHERE chat_id=?", [.text(chatID)]) { $0.text(0) }
+            try d.execute("DELETE FROM outbox WHERE chat_id=?", [.text(chatID)])
+            try d.execute("DELETE FROM poll_votes WHERE chat_id=?", [.text(chatID)])
+            try d.execute("DELETE FROM calls WHERE chat_id=?", [.text(chatID)])
+            try d.execute("DELETE FROM drafts WHERE chat_id=?", [.text(chatID)])
+            try d.execute("DELETE FROM messages WHERE chat_id=?", [.text(chatID)])
+            try d.execute("UPDATE chats SET unread=0 WHERE id=?", [.text(chatID)])
+            return (paths, messageIDs)
+        }
+    }
+
     /// What is still queued for a chat can never be sent (I am out of the group): the queue rows go and the messages
     /// among them are marked `failed`, one transaction.
     public func failQueuedSends(chatID: String) throws {

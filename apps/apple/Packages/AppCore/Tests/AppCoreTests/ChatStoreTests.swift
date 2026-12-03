@@ -26,7 +26,7 @@ func msg(_ c: MessageContent) -> Message {
     let s = SampleChatStore()
     #expect(s.folders.map(\.name) == ["All", "Unread", "Personal", "Work"])
     #expect(s.chats(in: .all).allSatisfy { !$0.isRequest })
-    #expect(s.folderChipTitle(.unread) == "Unread 1")
+    #expect(s.folderChipTitle(.unread) == "Unread 3")   // Riya, Dev (muted) and Family (muted)
     #expect(s.messageRequestsRowTitle == "Message requests · 1")
 }
 
@@ -44,9 +44,67 @@ func msg(_ c: MessageContent) -> Message {
 
 @MainActor @Test func markReadClearsUnread() {
     let s = SampleChatStore()
-    let riya = s.chats(in: .unread)[0]
-    s.markRead(chatID: riya.id)
+    for chat in s.chats(in: .unread) { s.markRead(chatID: chat.id) }
     #expect(s.folderChipTitle(.unread) == "Unread")
+}
+
+@MainActor @Test func markUnreadShowsOneUnreadAndReadingClearsIt() {
+    let s = SampleChatStore()
+    #expect(s.chat(id: "chat-meera")?.unreadCount == 0)
+    s.markUnread(chatID: "chat-meera")
+    #expect(s.chat(id: "chat-meera")?.unreadCount == 1)
+    #expect(s.chats(in: .unread).contains { $0.id == "chat-meera" })
+    // A chat that already has unread messages keeps its count.
+    s.markUnread(chatID: "chat-riya")
+    #expect(s.chat(id: "chat-riya")?.unreadCount == 2)
+    s.markRead(chatID: "chat-meera")
+    #expect(s.chat(id: "chat-meera")?.unreadCount == 0)
+}
+
+@MainActor @Test func deleteChatRemovesAOneToOneChatFromThisDevice() {
+    let s = SampleChatStore()
+    var changes = 0
+    s.onChange = { changes += 1 }
+    s.deleteChat(chatID: "chat-kiran")
+    #expect(s.chat(id: "chat-kiran") == nil)
+    #expect(!s.chats(in: .all).contains { $0.id == "chat-kiran" })
+    #expect(s.contacts.contains { $0.id == "kiran" })   // the person stays; only the chat goes
+    #expect(changes > 0)
+    s.deleteChat(chatID: "chat-nobody")   // unknown: nothing happens
+}
+
+@MainActor @Test func deleteChatRefusesAGroupThePersonIsStillIn() async {
+    let s = SampleChatStore()
+    let family = ChatID.group("sample-family")
+    s.deleteChat(chatID: family)
+    #expect(s.chat(id: family) != nil, "leave first")
+    #expect(await s.leaveGroup(chatID: family) == .failed(.ownerMustTransfer))   // the owner hands over first
+    #expect(await s.setRole(chatID: family, account: "riya", role: .owner) == .done)
+    #expect(await s.leaveGroup(chatID: family) == .done)
+    s.deleteChat(chatID: family)
+    #expect(s.chat(id: family) == nil)
+}
+
+@MainActor @Test func sampleShowsEveryTickStateAPollAndPinnedAndMutedChats() {
+    let s = SampleChatStore()
+    let all = s.chats(in: .all)
+    let messages = all.flatMap(\.messages)
+    for status in [DeliveryStatus.sending, .sent, .delivered, .read] { #expect(messages.contains { $0.status == status && $0.senderID == "me" }) }
+    #expect(messages.contains { if case .poll = $0.content { true } else { false } })
+    #expect(messages.contains { $0.editedAt != nil })
+    #expect(messages.contains { $0.content == .deleted })
+    #expect(all.contains { $0.pinnedAt != nil } && all.contains(where: \.muted))
+    let calls = messages.filter { if case .call = $0.content { true } else { false } }
+    #expect(calls.count >= 6)
+}
+
+@MainActor @Test func samplePictureIsAttachedToEveryPhotoMessage() {
+    let s = SampleChatStore()
+    let url = URL(fileURLWithPath: "/tmp/sample.jpg")
+    s.attachSamplePicture(url)
+    let photos = s.chats(in: .all).flatMap(\.messages).filter { if case .photo = $0.content { true } else { false } }
+    #expect(!photos.isEmpty)
+    #expect(photos.allSatisfy { $0.media?.phase == .local(url) })
 }
 
 @MainActor @Test func sampleHasLongAndRTLNames() {

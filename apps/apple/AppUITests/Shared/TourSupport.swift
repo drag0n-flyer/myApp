@@ -5,9 +5,22 @@ import XCTest
 @MainActor
 final class TourRecorder {
     private let test: XCTestCase
-    private(set) var count = 0
+    private(set) var count: Int
 
-    init(_ test: XCTestCase) { self.test = test }
+    /// `first` keeps the numbers of several tests in one run apart (a test starts at its own hundred).
+    init(_ test: XCTestCase, first: Int = 0) {
+        self.test = test
+        count = first
+    }
+
+    /// True only on a round that harvests pictures: CI keeps the result bundle of a failed run, so the tour then ends with
+    /// one deliberate failure (`finish`). The commit that stays on main sets this to false.
+    static let keepPictures = true
+
+    /// Call at the end of a tour.
+    func finish() {
+        if Self.keepPictures { XCTFail("Deliberate failure so CI keeps the tour pictures; remove before the last commit.") }
+    }
 
     func attach(_ screenshot: XCUIScreenshot, as screen: String) {
         count += 1

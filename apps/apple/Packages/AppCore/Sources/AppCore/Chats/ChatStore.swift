@@ -83,6 +83,8 @@ public protocol ChatStore: PeopleStore, GroupStore, GroupMessageStore {
     func unblock(contactID: String)
     func report(chatID: String)
     func markRead(chatID: String)
+    /// Shows the chat as unread again (a count of 1) when nothing in it is unread. Opening the chat clears it.
+    func markUnread(chatID: String)
     /// Pins or unpins on this device. False when 5 chats are already pinned or the chat is archived.
     @discardableResult func setPinned(_ chatID: String, _ pinned: Bool) -> Bool
     func setMuted(_ chatID: String, _ muted: Bool)
@@ -176,6 +178,9 @@ extension PeopleStore {
 }
 
 extension ChatStore {
+    /// A store that keeps no unread state ignores it.
+    public func markUnread(chatID: String) {}
+
     /// A store without polls sends nothing.
     public func sendPoll(_ poll: Poll, in chatID: String) {}
     public func votePoll(messageID: String, optionIDs: [String], in chatID: String) {}

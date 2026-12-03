@@ -123,3 +123,17 @@ private func seeded(_ ids: String...) throws -> Repository {
     try repo.wipe()
     #expect(try repo.drafts().isEmpty)
 }
+
+@Test func testClearDirectChatKeepsTheRowAndRefusesAGroupOrAnUnknownChat() throws {
+    let repo = try seeded("a", "g:x")
+    try repo.setUnread(chatID: "a", 3)
+    _ = try repo.setDraft(chatID: "a", "gone", at: t(1))
+    let gone = try #require(try repo.clearDirectChat(id: "a"))
+    #expect(gone.paths.isEmpty && gone.messageIDs.isEmpty)
+    let c = try #require(try repo.chat(id: "a"))
+    #expect(c.unread == 0)
+    #expect(try repo.drafts().isEmpty)
+    #expect(try repo.clearDirectChat(id: "g:x") == nil)
+    #expect(try repo.clearDirectChat(id: "nobody") == nil)
+    #expect(try repo.chat(id: "g:x") != nil)
+}

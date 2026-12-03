@@ -25,7 +25,7 @@ struct ChatInfoView: View {
     }
 
     private var directBody: some View {
-        List {
+        Form {
             if let chat, let contact {
                 Section {
                     VStack(spacing: 8) {
@@ -61,6 +61,7 @@ struct ChatInfoView: View {
                     Toggle(isOn: Binding(get: { chat.muted }, set: { model.setMuted(chatID, $0) })) {
                         Label("Mute", systemImage: "bell.slash")
                     }
+                    .toggleStyle(.switch)
                     .accessibilityIdentifier("chatinfo.mutetoggle")
                     DisappearingMessagesRow(chatID: chatID, model: model)
                 }
@@ -88,19 +89,23 @@ struct ChatInfoView: View {
                             .accessibilityIdentifier("chatinfo.membersUnreadable")
                     } else if model.supportsSafetyNumbers {
                         Button("Verify", systemImage: "checkmark.shield") { showingVerify = true }
+                            .formRowButton()
                     }
                 }
 
                 Section {
                     Button("Block \(contact.displayName)", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
+                        .formRowButton()
                         .foregroundStyle(AppColor.danger)
                         .accessibilityIdentifier("chatinfo.block")
                     Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
+                        .formRowButton()
                         .foregroundStyle(AppColor.danger)
                         .accessibilityIdentifier("chatinfo.report")
                 }
             }
         }
+        .groupedColumn()
         .navigationTitle("Info")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -193,7 +198,7 @@ extension View {
     /// On the Mac the info page is an inspector-width column, not a stretched phone screen.
     @ViewBuilder func inspectorWidth() -> some View {
         #if os(macOS)
-        self.frame(maxWidth: 420).frame(maxWidth: .infinity)
+        self.frame(maxWidth: 520).frame(maxWidth: .infinity)
         #else
         self
         #endif

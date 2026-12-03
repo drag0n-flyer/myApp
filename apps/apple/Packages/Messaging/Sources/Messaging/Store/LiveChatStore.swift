@@ -1109,6 +1109,13 @@ public final class LiveChatStore: ChatStore {
         }
     }
 
+    /// Shows the chat as unread (a count of 1) when nothing in it is unread; opening it clears that again.
+    public func markUnread(chatID: String) {
+        guard let chat = (try? repo.chat(id: chatID)) ?? nil, chat.unread == 0 else { return }
+        try? repo.setUnread(chatID: chatID, 1)
+        refresh()
+    }
+
     private func unreadPeerMessageIDs(_ chatID: String) -> [String] {
         peerMessageIDs(chatID) { $0.status != "read" }
     }

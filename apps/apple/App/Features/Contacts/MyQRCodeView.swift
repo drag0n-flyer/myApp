@@ -90,6 +90,7 @@ struct MyQRCodeRow: View {
             Label("My QR code", systemImage: "qrcode")
         }
         .foregroundStyle(.primary)
+        .formRowButton()
         .accessibilityIdentifier("profile.qr")
         .sheet(isPresented: $showing) { MyQRCodeView(model: model) }
     }

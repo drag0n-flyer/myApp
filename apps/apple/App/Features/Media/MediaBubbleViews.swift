@@ -51,7 +51,7 @@ struct MediaBubbleView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(isVideo ? String(localized: "Play video") : isPhoto ? String(localized: "Photo") : label))
+            .accessibilityLabel(Text(isVideo ? String(localized: "Play video") : label))
             .accessibilityHint(Text("Opens it"))
             .accessibilityIdentifier("chat.media.open.\(messageID)")
         case .notDownloaded where !canDownload && !isVisual:
@@ -218,7 +218,8 @@ struct VoiceMessageView: View {
                         .accessibilityHidden(true)
                 }
                 .frame(minWidth: 110)
-                if isCurrent, let player {
+                // Always there (not only while playing): 1×, 1.5×, 2×, kept for the next note.
+                if let player {
                     Button { player.cycleRate() } label: {
                         Text(verbatim: player.rateText)
                             .font(.caption.weight(.semibold).monospacedDigit())
@@ -226,10 +227,13 @@ struct VoiceMessageView: View {
                             .padding(.vertical, 3)
                             .background(Capsule().fill(AppColor.accentContainer))
                             .foregroundStyle(AppColor.onAccentContainer)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Playback speed"))
                     .accessibilityValue(Text(verbatim: player.rateText))
+                    .accessibilityHint(Text("Changes how fast voice messages play"))
                     .accessibilityIdentifier("chat.voice.speed.\(messageID)")
                 }
             }

@@ -32,6 +32,7 @@ struct ChatFoldersView: View {
                     model.moveFolder(id: custom[first].id, toCustomIndex: to > first ? to - 1 : to)
                 }
                 Button("New folder", systemImage: "folder.badge.plus") { showingNew = true }
+                    .formRowButton()
             }
         }
         .navigationTitle("Chat folders")

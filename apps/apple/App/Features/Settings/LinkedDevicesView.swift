@@ -56,6 +56,7 @@ struct LinkedDevicesView: View {
             #if os(iOS)
             Section {
                 Button("Link a device", systemImage: "qrcode.viewfinder") { showingScanner = true }
+                    .formRowButton()
                     .accessibilityIdentifier("devices.link")
             } footer: {
                 Text("On the new device, choose \"I already have an account\", then scan the code it shows.")

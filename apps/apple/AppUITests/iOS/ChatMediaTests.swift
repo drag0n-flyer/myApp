@@ -1,29 +1,29 @@
 import XCTest
 
-/// Photo bubbles on sample data. Sample messages have no file and nothing to fetch, so the bubble is a plain
-/// placeholder with the size, not a Download button.
+/// Photo bubbles on sample data. The sample photo is a drawn picture already on the device: the bubble opens it and
+/// there is never a Download button.
 @MainActor
 final class ChatMediaTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testSamplePhotoBubbleIsAPlaceholderAndTappingItDoesNotCrash() {
+    func testSamplePhotoBubbleShowsThePictureAndTappingItDoesNotCrash() {
         let app = XCUIApplication.launched()
         app.element("chatlist.row.chat-riya").tap()
         XCTAssertTrue(app.element("chat.header").waitToExist())
 
-        let placeholder = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'chat.media.placeholder.'")).firstMatch
+        let photo = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'chat.media.open.'")).firstMatch
         var swipes = 0
-        while !placeholder.exists, swipes < 6 {
+        while !photo.exists, swipes < 6 {
             app.swipeDown()
             swipes += 1
         }
-        XCTAssertTrue(placeholder.waitToExist(), "A sample photo shows a placeholder")
-        XCTAssertTrue(placeholder.label.hasPrefix("Photo"))
+        XCTAssertTrue(photo.waitToExist(), "A sample photo shows its picture")
+        XCTAssertTrue(photo.label.hasPrefix("Photo"))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.media.download.'")).firstMatch.exists,
                        "Nothing to download with sample data")
-        placeholder.tap()
-        // The app stays up.
-        XCTAssertTrue(app.element("chat.header").exists)
+        photo.tap()
+        // The app stays up (the picture opens in the viewer).
+        XCTAssertEqual(app.state, .runningForeground)
     }
 }

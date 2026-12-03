@@ -121,6 +121,7 @@ extension AppModel {
         _ = revision
         // A group: only who is typing, never presence or "last seen".
         if ChatID.isGroup(chatID) { return groupTypingText(chatID: chatID) }
+        if isSampleData, people == nil { return sampleHeaderStatus(chatID: chatID) }
         guard !peopleHidden, let people, !ChatID.isGroup(chatID), chatStore.chat(id: chatID)?.contactID != chatStore.me.id else { return nil }
         if people.isTyping(chatID: chatID) { return String(localized: "typing…") }
         switch people.presence(chatID: chatID) {
@@ -129,6 +130,17 @@ extension AppModel {
             let when = TimeLabel.format(Date(timeIntervalSince1970: Double(ms) / 1000))
             return String(localized: "last seen \(when)")
         case .none: return nil
+        }
+    }
+
+    /// Sample data has no presence feed: Riya is online and Meera was seen a while ago, so the header shows both lines.
+    private func sampleHeaderStatus(chatID: String) -> String? {
+        switch chatStore.chat(id: chatID)?.contactID {
+        case "riya": return String(localized: "online")
+        case "meera":
+            let when = TimeLabel.format(Date().addingTimeInterval(-2 * 3600))
+            return String(localized: "last seen \(when)")
+        default: return nil
         }
     }
 

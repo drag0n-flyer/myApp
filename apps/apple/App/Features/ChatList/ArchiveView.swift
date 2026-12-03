@@ -75,35 +75,54 @@ struct ChatRowActions: ViewModifier {
     /// Called when a pin was refused because 5 chats are already pinned.
     let pinLimit: () -> Void
     @State private var confirmDelete = false
+    @State private var confirmLeave = false
+    @State private var leaveMessage: String?
 
-    private var canDelete: Bool { ChatID.isGroup(chat.id) && chat.myGroupState != .member }
+    private var isGroup: Bool { ChatID.isGroup(chat.id) }
+    /// A group I am still in cannot be deleted: leave it first.
+    private var canLeave: Bool { isGroup && chat.myGroupState == .member }
+    private var canDelete: Bool { !canLeave }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if chat.unreadCount > 0 { markReadButton }
+                readToggleButton
                 if !inArchive { pinButton }
             }
-            .swipeActions(edge: .trailing, allowsFullSwipe: !canDelete) {
-                if canDelete { deleteButton }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if canDelete { deleteButton } else { leaveButton }
                 archiveButton
                 if !inArchive { muteButton }
             }
             .contextMenu {
                 if !inArchive { pinButton }
                 muteButton
-                if chat.unreadCount > 0 { markReadButton }
+                readToggleButton
                 archiveButton
-                if canDelete { deleteButton }
+                if canDelete { deleteButton } else { leaveButton }
             }
             .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete chat", role: .destructive) {
                     model.deleteChat(chatID: chat.id)
                     model.closeChatRequests += 1
                 }
+                .accessibilityIdentifier("chatlist.action.delete.confirm")
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Its messages and files are removed from this device.")
+            }
+            .confirmationDialog("Leave this group?", isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("Leave group", role: .destructive) {
+                    Task {
+                        if let text = await model.leaveGroup(chatID: chat.id).message { leaveMessage = text }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("You will stop getting its messages. Its history stays on this device until you delete the chat.")
+            }
+            .alert(leaveMessage.map { LocalizedStringKey($0) } ?? "", isPresented: Binding(get: { leaveMessage != nil }, set: { if !$0 { leaveMessage = nil } })) {
+                Button("OK") {}
             }
     }
 
@@ -145,10 +164,22 @@ struct ChatRowActions: ViewModifier {
         }
     }
 
-    private var markReadButton: some View {
-        Button { model.markRead(chatID: chat.id) } label: { Label("Mark as read", systemImage: "checkmark.message") }
-            .tint(.teal)
-            .accessibilityIdentifier("chatlist.action.markread")
+    @ViewBuilder private var readToggleButton: some View {
+        if chat.unreadCount > 0 {
+            Button { model.markRead(chatID: chat.id) } label: { Label("Mark as read", systemImage: "checkmark.message") }
+                .tint(.teal)
+                .accessibilityIdentifier("chatlist.action.markread")
+        } else {
+            Button { model.markUnread(chatID: chat.id) } label: { Label("Mark as unread", systemImage: "message.badge") }
+                .tint(.teal)
+                .accessibilityIdentifier("chatlist.action.markunread")
+        }
+    }
+
+    private var leaveButton: some View {
+        Button(role: .destructive) { confirmLeave = true } label: { Label("Leave group", systemImage: "rectangle.portrait.and.arrow.right") }
+            .tint(AppColor.danger)
+            .accessibilityIdentifier("chatlist.action.leave")
     }
 
     private var deleteButton: some View {

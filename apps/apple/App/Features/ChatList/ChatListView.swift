@@ -115,7 +115,10 @@ struct ChatListView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Button("Chat folders", systemImage: "folder") { model.selectedTab = .settings }
+                        Button("Chat folders", systemImage: "folder") {
+                            model.settingsPageRequest = .folders
+                            model.selectedTab = .settings
+                        }
                         Button("Mark all as read", systemImage: "checkmark.message") {
                             model.chats(in: .unread).forEach { model.markRead(chatID: $0.id) }
                         }

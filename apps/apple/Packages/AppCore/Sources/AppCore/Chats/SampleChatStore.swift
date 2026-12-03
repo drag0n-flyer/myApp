@@ -48,14 +48,34 @@ public final class SampleChatStore: ChatStore {
     }
     var sampleGroups: [String: SampleGroup] = [:]
 
-    public init(data: SampleData = .default, memberGroup: Bool = false) {
+    /// `emptyChats` (`-sampleEmptyChats`): the sample contacts and no chats at all, for the empty-list screens.
+    public init(data: SampleData = .default, memberGroup: Bool = false, emptyChats: Bool = false) {
         me = data.me
         contacts = data.contacts
         folders = data.folders
-        allChats = data.chats
+        allChats = emptyChats ? [] : data.chats
         directory = data.directory
         for sender in data.requestSenders { requestSenders[sender.id] = sender }
-        if memberGroup { seedMemberGroup() }
+        if !emptyChats {
+            seedDefaultGroups()
+            if memberGroup { seedMemberGroup() }
+        }
+    }
+
+    /// Sample data: shows `url` in every photo message that has no file (the app draws one picture for the sample).
+    public func attachSamplePicture(_ url: URL) {
+        for c in allChats.indices {
+            for m in allChats[c].messages.indices {
+                guard case .photo = allChats[c].messages[m].content, allChats[c].messages[m].media == nil else { continue }
+                allChats[c].messages[m].media = MediaState(attachmentID: allChats[c].messages[m].id, phase: .local(url))
+            }
+        }
+        onChange?()
+    }
+
+    public func markUnread(chatID: String) {
+        defer { onChange?() }
+        if let i = index(of: chatID), allChats[i].unreadCount == 0 { allChats[i].unreadCount = 1 }
     }
 
     public func chats(in folder: ChatFolder) -> [Chat] {
@@ -462,7 +482,7 @@ public final class SampleChatStore: ChatStore {
 
     private var requestSenders: [String: Contact] = [:]
 
-    private func index(of chatID: String) -> Int? { allChats.firstIndex { $0.id == chatID } }
+    func index(of chatID: String) -> Int? { allChats.firstIndex { $0.id == chatID } }
 
     private func updateMessage(_ messageID: String, in chatID: String, _ change: (inout Message) -> Void) {
         defer { onChange?() }

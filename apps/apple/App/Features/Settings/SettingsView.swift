@@ -25,10 +25,77 @@ struct SettingsRootList: View {
         #if os(iOS)
         List { rows }
         #else
-        List(selection: $selection) { rows }
+        macSidebar
         #endif
     }
 
+    #if os(macOS)
+    /// Mac: cards on the raised surface; the chosen row sits on accentContainer with normal text colours.
+    private var macSidebar: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                macCard {
+                    macRow(.profile, id: "settings.profile") {
+                        HStack(spacing: 12) {
+                            Avatar(name: model.me.displayName, colorKey: model.me.id, size: 52)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.me.displayName).font(.headline).lineLimit(1)
+                                Text("@\(model.me.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                macCard {
+                    macRow(.privacy, id: "settings.privacy") { row("Privacy", "lock.fill", .blue) }
+                    macRow(.devices, id: "settings.devices") { row("Linked devices", "laptopcomputer.and.iphone", .green, value: "\(model.linkedDevices.count)") }
+                    macRow(.server, id: "settings.server") {
+                        row("Server", "server.rack", .indigo) {
+                            Circle().fill(model.connectionStatus.dotColor).frame(width: 7, height: 7).accessibilityHidden(true)
+                        }
+                    }
+                }
+                macCard {
+                    macRow(.folders, id: "settings.folders") { row("Chat folders", "folder.fill", .orange) }
+                    macRow(.appearance, id: "settings.appearance") { row("Appearance", "paintbrush.fill", .purple) }
+                    macRow(.notifications, id: "settings.notifications") { row("Notifications", "bell.badge.fill", .red) }
+                }
+                macCard {
+                    macRow(.data, id: "settings.data") { row("Storage and data", "internaldrive.fill", .teal) }
+                    macRow(.calls, id: "settings.calls") { row("Calls & Audio", "waveform", .pink) }
+                }
+                macCard {
+                    macRow(.help, id: "settings.help") { row("Help", "questionmark.circle.fill", .blue) }
+                    macRow(.licenses, id: "settings.licenses") { row("Open-source licenses", "doc.text.fill", .gray) }
+                }
+            }
+            .padding(12)
+        }
+    }
+
+    private func macCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 2) { content() }
+            .padding(4)
+            .background(RoundedRectangle(cornerRadius: 12).fill(AppColor.surfaceRaised))
+    }
+
+    private func macRow<Content: View>(_ page: SettingsPage, id: String, @ViewBuilder _ label: () -> Content) -> some View {
+        Button { selection = page } label: {
+            label()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(selection == page ? AppColor.accentContainer : Color.clear))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
+        .accessibilityAddTraits(selection == page ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+    #endif
+
+    #if os(iOS)
     @ViewBuilder private var rows: some View {
         Section {
             link(.profile) {
@@ -84,12 +151,9 @@ struct SettingsRootList: View {
     }
 
     @ViewBuilder private func link<Content: View>(_ page: SettingsPage, @ViewBuilder label: () -> Content) -> some View {
-        #if os(iOS)
         NavigationLink(value: page) { label() }
-        #else
-        label().tag(page)
-        #endif
     }
+    #endif
 
     private func row(_ title: LocalizedStringKey, _ symbol: String, _ color: Color, value: String) -> some View {
         row(title, symbol, color) { Text(value).foregroundStyle(AppColor.textSecondary) }
@@ -143,13 +207,23 @@ struct SettingsPageView: View {
 struct SettingsView: View {
     @Bindable var model: AppModel
 
+    @State private var path: [SettingsPage] = []
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             SettingsRootList(model: model, selection: .constant(nil))
                 .navigationTitle("Settings")
                 .navigationDestination(for: SettingsPage.self) { SettingsPageView(model: model, page: $0) }
                 .task { await model.refreshDevices() }
         }
+        .onAppear(perform: takePageRequest)
+        .onChange(of: model.settingsPageRequest) { _, _ in takePageRequest() }
+    }
+
+    private func takePageRequest() {
+        guard let page = model.settingsPageRequest else { return }
+        model.settingsPageRequest = nil
+        path = [page]
     }
 }
 #endif
@@ -161,16 +235,17 @@ struct MacSettingsView: View {
     @State private var selection: SettingsPage? = .profile
 
     var body: some View {
-        NavigationSplitView {
+        HStack(spacing: 0) {
             SettingsRootList(model: model, selection: $selection)
-                .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 280)
-        } detail: {
+                .frame(width: 280)
+            Divider()
             NavigationStack {
                 SettingsPageView(model: model, page: selection ?? .profile)
             }
             .id(selection)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 780, height: 540)
+        .frame(width: 840, height: 580)
         .task { await model.refreshDevices() }
     }
 }
@@ -199,6 +274,7 @@ struct ProfileView: View {
                     }
                 }
                 .foregroundStyle(.primary)
+                .formRowButton()
                 .disabled(model.accountAction != nil)
                 .accessibilityHint("Edit name")
                 .accessibilityIdentifier("profile.name")
@@ -211,12 +287,16 @@ struct ProfileView: View {
                 }
             }
             Section {
-                Button("Sign out", role: .destructive) { confirmSignOut = true }
+                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
+                    .formRowButton()
+                    .foregroundStyle(AppColor.danger)
                     .disabled(model.isSigningOut || model.accountAction != nil)
                     .accessibilityIdentifier("profile.signout")
             }
             Section {
-                Button("Delete account", role: .destructive) { confirmDelete = true }
+                Button("Delete account", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    .formRowButton()
+                    .foregroundStyle(AppColor.danger)
                     .disabled(model.accountAction != nil)
                     .accessibilityIdentifier("profile.delete")
             } footer: {
@@ -317,6 +397,7 @@ struct NotificationSettingsForm: View {
             }
             Section {
                 Button("Open notification settings", systemImage: "gearshape") { openNotificationSettings() }
+                    .formRowButton()
                     .accessibilityIdentifier("notifications.open")
             } footer: {
                 Text("Sounds, banners, badges and previews are set in the system settings.")

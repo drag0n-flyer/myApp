@@ -72,9 +72,17 @@ extension LiveChatStore {
         return await groupChange { try await manager.changeGroupInfo(chatID: chatID, name: name, photo: nil, setPhoto: false); return .done }
     }
 
-    /// Removes a group chat I am out of, with its messages and their files. Does nothing for a chat I am still in.
+    /// Removes a chat from this device, with its messages and their files; nothing is sent. A group chat goes only when I am
+    /// out of it. A one-to-one chat keeps its (empty) row, its conversation and its keys, so the person can still write.
     public func deleteChat(chatID: String) {
-        guard !isClosed, let gone = (try? deps.repo.deleteGroupChat(id: chatID)) ?? nil else { return }
+        guard !isClosed else { return }
+        let removed: (paths: [String], messageIDs: [String])?
+        if ChatID.isGroup(chatID) {
+            removed = (try? deps.repo.deleteGroupChat(id: chatID)) ?? nil
+        } else {
+            removed = (try? deps.repo.clearDirectChat(id: chatID)) ?? nil
+        }
+        guard let gone = removed else { return }
         let mediaDirectory = deps.mediaDirectory
         let fm = FileManager.default
         for path in gone.paths where MediaPathGuard.isInside(URL(fileURLWithPath: path), directory: mediaDirectory) {

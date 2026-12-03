@@ -1,3 +1,4 @@
+import AppKit
 import CallCore
 import AppCore
 import SwiftUI
@@ -14,6 +15,10 @@ struct MacRootView: View {
     @State private var showingNewChat = false
     @State private var showingNewCall = false
     @State private var linkFromNewChat: URL?
+    @State private var showingAddContact = false
+    @State private var linkFromAddContact: URL?
+    /// The person asked for the search field (⌘F), so the launch-time release below must not take it away.
+    @State private var searchRequested = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -48,6 +53,7 @@ struct MacRootView: View {
         }
         .onChange(of: model.newChatRequests) { _, _ in showingNewChat = true }
         .onChange(of: model.listSearchRequests) { _, _ in
+            searchRequested = true
             section = .chats
             searchFocused = true
         }
@@ -61,6 +67,14 @@ struct MacRootView: View {
             detailPath = []
         }
         .onDisappear { model.onScreenChatID = nil }
+        .task {
+            // AppKit gives the first text field the keyboard at launch; the Search field should not have it until asked.
+            try? await Task.sleep(for: .milliseconds(350))
+            if !searchRequested, let window = NSApp.keyWindow, window.firstResponder is NSText {
+                searchFocused = false
+                window.makeFirstResponder(nil)
+            }
+        }
         .onAppear {
             model.onScreenChatID = selectedChatID
             // A chat held while the app was locked is opened once, after unlock (the view did not exist before).
@@ -78,6 +92,12 @@ struct MacRootView: View {
             }
         }
         .animation(.default, value: model.incomingCaller)
+        .sheet(isPresented: $showingNewCall) { NewCallView(model: model) }
+        .sheet(isPresented: $showingAddContact, onDismiss: {
+            if let url = linkFromAddContact { linkFromAddContact = nil; model.handle(url: url) }
+        }) {
+            AddContactView(model: model, onLink: { linkFromAddContact = $0 })
+        }
         .sheet(isPresented: $showingNewChat, onDismiss: {
             if let url = linkFromNewChat { linkFromNewChat = nil; model.handle(url: url) }
         }) {
@@ -98,25 +118,40 @@ struct MacRootView: View {
                     .font(.title2.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button { showingNewChat = true } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.title3)
-                        .frame(width: 32, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(AppColor.accent)
-                .help("New chat")
-                .accessibilityLabel("New chat")
-                .accessibilityIdentifier("mac.newchat")
+                headerButton
             }
             .padding(.horizontal, 16)
-            .padding(.top, 10)
+            .padding(.top, 54)   // the same in both states: below the window toolbar that an open chat adds, so the column never jumps
             .padding(.bottom, 6)
             if section == .chats { searchField }
             content
         }
         .frame(maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .top)
+    }
+
+    /// The round button beside the title: new chat, new call or new contact, by section.
+    private var headerButton: some View {
+        let spec = headerSpec
+        return Button(action: spec.action) {
+            Image(systemName: spec.symbol)
+                .font(.title3)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(AppColor.accent)
+        .help(spec.label)
+        .accessibilityLabel(spec.label)
+        .accessibilityIdentifier(spec.id)
+    }
+
+    private var headerSpec: (symbol: String, label: LocalizedStringKey, id: String, action: () -> Void) {
+        switch section {
+        case .chats: ("square.and.pencil", "New chat", "mac.newchat", { showingNewChat = true })
+        case .calls: ("phone.badge.plus", "New call", "mac.newcall", { showingNewCall = true })
+        case .contacts: ("person.badge.plus", "New contact", "mac.newcontact", { showingAddContact = true })
+        }
     }
 
     private var searchField: some View {
@@ -153,7 +188,6 @@ struct MacRootView: View {
         switch section {
         case .calls:
             CallHistoryContent(model: model, missedOnly: $missedOnly, newCall: { showingNewCall = true })
-                .sheet(isPresented: $showingNewCall) { NewCallView(model: model) }
         case .contacts:
             ContactsContent(model: model, openChat: { contactID in
                 section = .chats
@@ -168,32 +202,24 @@ struct MacRootView: View {
     }
 
     @ViewBuilder private var detailRoot: some View {
-        if section == .chats, let id = selectedChatID {
-            ChatView(chatID: id, model: model) { detailPath.append($0) }
-                .id(id)
-        } else {
-            VStack(spacing: 12) {
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .font(.system(size: 56))
-                    .foregroundStyle(AppColor.textSecondary)
-                    .accessibilityHidden(true)
-                Text("Select a chat")
-                    .font(.title2.weight(.semibold))
-                Text("Choose a chat from the list, or start a new one with ⌘N.")
-                    .font(.body)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                Button("Start a chat") { showingNewChat = true }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .padding(.top, 4)
-                    .accessibilityIdentifier("mac.detail.new")
+        switch section {
+        case .chats:
+            if let id = selectedChatID {
+                ChatView(chatID: id, model: model) { detailPath.append($0) }
+                    .id(id)
+            } else {
+                MacEmptyDetail(symbol: "bubble.left.and.bubble.right", title: "Select a chat",
+                               text: "Choose a chat from the list, or start a new one with ⌘N.",
+                               button: "Start a chat", buttonID: "mac.detail.new", id: "mac.detail.empty") { showingNewChat = true }
             }
-            .padding(32)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppColor.chatWallpaper)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("mac.detail.empty")
+        case .calls:
+            MacEmptyDetail(symbol: "phone", title: "Calls",
+                           text: "Call anyone from your contacts by voice or video.",
+                           button: "New call", buttonID: "mac.detail.newcall", id: "mac.detail.calls") { showingNewCall = true }
+        case .contacts:
+            MacEmptyDetail(symbol: "person.2", title: "Contacts",
+                           text: "Choose a contact to open your chat with them.",
+                           button: "New contact", buttonID: "mac.detail.newcontact", id: "mac.detail.contacts") { showingAddContact = true }
         }
     }
 
@@ -205,6 +231,42 @@ struct MacRootView: View {
         case .requests, .info, .archive:
             detailPath = [route]
         }
+    }
+}
+
+/// The centred empty state of the conversation area: a symbol, one sentence and one button.
+private struct MacEmptyDetail: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let text: LocalizedStringKey
+    let button: LocalizedStringKey
+    let buttonID: String
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 56))
+                .foregroundStyle(AppColor.textSecondary)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.title2.weight(.semibold))
+            Text(text)
+                .font(.body)
+                .foregroundStyle(AppColor.textSecondary)
+                .multilineTextAlignment(.center)
+            Button(button, action: action)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.top, 4)
+                .accessibilityIdentifier(buttonID)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppColor.chatWallpaper)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -244,10 +306,12 @@ private struct MacRail: View {
             .accessibilityLabel("Your profile")
             .accessibilityIdentifier("mac.rail.profile")
         }
-        .padding(.vertical, 12)
+        .padding(.bottom, 12)
+        .padding(.top, 54)
         .frame(width: 60)
         .frame(maxHeight: .infinity)
         .background(AppColor.surfaceRaised)
+        .ignoresSafeArea(.container, edges: .top)
     }
 
     private func railButton(_ target: MainSection, symbol: String, label: LocalizedStringKey, id: String) -> some View {

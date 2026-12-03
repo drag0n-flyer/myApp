@@ -150,6 +150,8 @@ final class AppModel {
     var listSearchRequests = 0
     /// Mac menu (⌘1–⌘3): the sidebar section to show; MacRootView acts on it and clears it.
     var requestedSection: MainSection?
+    /// A Settings page to open at once (the chat list's "Chat folders" item); the Settings tab takes it and clears it.
+    var settingsPageRequest: SettingsPage?
     var chatInfoRequests = 0
     var closeChatRequests = 0
     private(set) var activeCall: CallState?
@@ -235,8 +237,10 @@ final class AppModel {
         // A recording the app was killed in the middle of is not kept.
         VoiceSession.removeOrphans()
         self.lock = lock
-        let stores = AppStores(sampleData: sampleData, server: server, settings: settings.call, network: launch.network, memberGroup: launch.memberGroup)
+        let stores = AppStores(sampleData: sampleData, server: server, settings: settings.call, network: launch.network, memberGroup: launch.memberGroup,
+                              emptyChats: launch.emptyChats)
         let chatStore = stores.chatStore
+        if sampleData, let sample = chatStore as? SampleChatStore, let picture = SamplePicture.fileURL() { sample.attachSamplePicture(picture) }
         self.chatStore = chatStore
         self.sampleCalls = stores.sampleCalls
         self.idleCalls = stores.idleCalls
@@ -411,6 +415,10 @@ final class AppModel {
         chatStore.markRead(chatID: chatID)
         revision += 1
         NotificationActions.shared.removeDelivered(chatID: chatID)
+    }
+    func markUnread(chatID: String) {
+        chatStore.markUnread(chatID: chatID)
+        revision += 1
     }
     func accept(requestID: String) { chatStore.accept(requestID: requestID); revision += 1 }
     func block(contactID: String) {
@@ -1050,6 +1058,8 @@ struct LaunchOptions {
     var scriptedTyping = false
     /// `-sampleMemberGroup`: the sample chats include a group where the person is a plain member.
     var memberGroup = false
+    /// `-sampleEmptyChats`: sample mode with no chats (the empty chat list).
+    var emptyChats = false
 
     static var current: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
@@ -1059,6 +1069,7 @@ struct LaunchOptions {
         options.sampleData = args.contains("-sampleData")
         options.scriptedTyping = args.contains("-scriptedTyping")
         options.memberGroup = args.contains("-sampleMemberGroup")
+        options.emptyChats = args.contains("-sampleEmptyChats")
         if let i = args.firstIndex(of: "-network"), i + 1 < args.count {
             options.network = args[i + 1] == "wifi" ? .wifi : .mobile
         }

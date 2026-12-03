@@ -22,12 +22,13 @@ struct GroupInfoView: View {
     private var info: GroupInfo? { model.groupInfo(chatID: chatID) }
 
     var body: some View {
-        List {
+        Form {
             if let info {
                 header(info)
                 if GroupScreenRules.canAdd(myRole: info.myRole, myState: info.myState) {
                     Section {
                         Button("Add members", systemImage: "person.badge.plus") { showingAdd = true }
+                            .formRowButton()
                             .accessibilityIdentifier("groupinfo.add")
                     }
                 }
@@ -37,6 +38,7 @@ struct GroupInfoView: View {
                 leaveSection(info)
             }
         }
+        .groupedColumn()
         .navigationTitle("Info")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -160,6 +162,7 @@ struct GroupInfoView: View {
                 Toggle(isOn: Binding(get: { chat?.muted ?? false }, set: { model.setMuted(chatID, $0) })) {
                     Label("Mute", systemImage: "bell.slash")
                 }
+                .toggleStyle(.switch)
                 .accessibilityIdentifier("groupinfo.mute")
             }
         }
@@ -179,9 +182,11 @@ struct GroupInfoView: View {
         if GroupScreenRules.canLeave(myState: info.myState) {
             Section {
                 Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) { confirmReport = true }
+                    .formRowButton()
                     .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("groupinfo.report")
                 Button("Leave group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
+                    .formRowButton()
                     .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("groupinfo.leave")
             }
@@ -192,6 +197,7 @@ struct GroupInfoView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("groupinfo.gone")
                 Button("Delete chat", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    .formRowButton()
                     .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("groupinfo.delete")
             }

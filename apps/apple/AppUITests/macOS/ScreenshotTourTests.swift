@@ -17,22 +17,48 @@ final class MacScreenshotTourTests: XCTestCase {
             shot("window-chat-open")
             if tourTap(app.element("chat.header")), app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("chat-info") }
         }
-        if tourTap(app.element("mac.sidebar.chats")), tourTap(app.element("chatlist.row.g:sample-members"), timeout: 4) {
+        // A group chat with messages, and its info page.
+        if tourTap(app.element("mac.sidebar.chats")), tourTap(app.element("chatlist.row.g:sample-family"), timeout: 4) {
             if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("chat-group") }
+            if tourTap(app.element("chat.header")), app.element("groupinfo.name").waitForExistence(timeout: 8) { shot("group-info") }
         }
         if tourTap(app.element("mac.sidebar.calls")) {
             let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'calls.row.'"))
             _ = rows.firstMatch.waitForExistence(timeout: 8)
-            shot("calls")
+            shot("calls-empty-detail")
         }
         if tourTap(app.element("mac.sidebar.contacts")) {
             _ = app.element("contacts.invite").waitForExistence(timeout: 8)
-            shot("contacts")
+            shot("contacts-empty-detail")
         }
-        // Settings is its own window (⌘,): take the whole screen.
+        // Settings is its own window (⌘,): take that window alone, then two of its pages.
         app.typeKey(",", modifierFlags: .command)
-        if app.windows.element(boundBy: 1).waitForExistence(timeout: 8) {
-            tour.attach(XCUIScreen.main.screenshot(), as: "settings")
+        let settings = app.windows.element(boundBy: 1)
+        if settings.waitForExistence(timeout: 8) {
+            tour.attach(settings.screenshot(), as: "settings-window")
+            if tourTap(app.element("settings.profile"), timeout: 4) { tour.attach(settings.screenshot(), as: "settings-account") }
+            if tourTap(app.element("settings.data"), timeout: 4) { tour.attach(settings.screenshot(), as: "settings-storage") }
+            if tourTap(app.element("settings.privacy"), timeout: 4) { tour.attach(settings.screenshot(), as: "settings-privacy") }
         }
+        tour.finish()
+    }
+
+    /// Dark mode: a fresh launch (a relaunch inside one test lost its window), then wait for the window before the pictures.
+    func testDarkTour() {
+        let tour = TourRecorder(self, first: 60)
+        let app = XCUIApplication.launched(extra: ["-appearance", "dark", "-sampleMemberGroup"])
+        guard app.windows.firstMatch.waitForExistence(timeout: 20) else { print("Tour: no window in dark mode"); tour.finish(); return }
+        func shot(_ screen: String) { tour.attach(app.windows.firstMatch.screenshot(), as: screen) }
+        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 15) { shot("dark-chat-list") }
+        if tourTap(app.element("chatlist.row.g:sample-family"), timeout: 6) {
+            if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("dark-chat-group") }
+            if tourTap(app.element("chat.header")), app.element("groupinfo.name").waitForExistence(timeout: 8) { shot("dark-group-info") }
+        }
+        if tourTap(app.element("chatlist.row.chat-riya"), timeout: 4), tourTap(app.element("chat.header")),
+           app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("dark-chat-info") }
+        app.typeKey(",", modifierFlags: .command)
+        let settings = app.windows.element(boundBy: 1)
+        if settings.waitForExistence(timeout: 8) { tour.attach(settings.screenshot(), as: "dark-settings-window") }
+        tour.finish()
     }
 }

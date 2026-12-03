@@ -69,5 +69,104 @@ final class ScreenshotTourTests: XCTestCase {
         // The welcome screen (no skipOnboarding).
         app = XCUIApplication.launched(skipOnboarding: false)
         if app.element("welcome.haveaccount").waitForExistence(timeout: 10) { shot("welcome") }
+        tour.finish()
+    }
+
+    /// Drags across a row to open its swipe actions part of the way (a full swipe would run the first action).
+    private func drag(_ row: XCUIElement, from: CGFloat, to: CGFloat) {
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+        let end = row.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: end)
+    }
+
+    /// Chat list with pinned and muted chats, the swipe actions, a group chat with a poll, group info.
+    func testTourListActionsAndGroups() {
+        let tour = TourRecorder(self, first: 30)
+        func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
+        XCUIDevice.shared.appearance = .light
+        var app = XCUIApplication.launched(extra: ["-sampleMemberGroup"])
+        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("list-pinned-muted") }
+        // Swipe right: Mark as unread and Pin. Swipe left: Delete, Archive and Mute.
+        var kiran = app.element("chatlist.row.chat-kiran")
+        if kiran.scrollToExist(in: app) {
+            drag(kiran, from: 0.1, to: 0.55)
+            shot("swipe-right-mark-unread")
+        }
+        app.launch()
+        kiran = app.element("chatlist.row.chat-kiran")
+        if kiran.scrollToExist(in: app) {
+            drag(kiran, from: 0.92, to: 0.3)
+            shot("swipe-left-delete-archive-mute")
+        }
+        // A group chat: sender names, a poll, a file, a picture, edited and deleted messages, a system line.
+        app = XCUIApplication.launched(extra: ["-sampleMemberGroup"])
+        if tourTap(app.element("chatlist.row.g:sample-family")) {
+            if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("group-chat-latest") }
+            app.swipeDown()
+            shot("group-chat-older")
+            app.swipeDown()
+            shot("group-chat-oldest")
+            if tourTap(app.element("chat.header")), app.element("groupinfo.name").waitForExistence(timeout: 8) {
+                shot("group-info")
+                app.swipeUp()
+                shot("group-info-lower")
+            }
+        }
+        tour.finish()
+    }
+
+    /// The voice note with its speed toggle, before and after a tap.
+    func testTourVoiceSpeed() {
+        let tour = TourRecorder(self, first: 50)
+        func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication.launched()
+        if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) {
+            let speed = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat.voice.speed.'")).firstMatch
+            for _ in 0..<3 where !speed.exists { app.swipeDown() }
+            shot("voice-speed-1x")
+            if speed.exists {
+                speed.tap()
+                shot("voice-speed-1_5x")
+            }
+        }
+        tour.finish()
+    }
+
+    /// Arabic: right-to-left layout of the list and a chat.
+    func testTourArabic() {
+        let tour = TourRecorder(self, first: 60)
+        func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication.launched(extra: ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])
+        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("arabic-chat-list") }
+        if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("arabic-chat") }
+        if tourTap(app.element("chat.header")), app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("arabic-chat-info") }
+        tour.finish()
+    }
+
+    /// The largest accessibility text size: list, settings and a chat.
+    func testTourLargeText() {
+        let tour = TourRecorder(self, first: 70)
+        func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication.launched(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL"])
+        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("large-text-chat-list") }
+        if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("large-text-chat") }
+        let settings = XCUIApplication.launched(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL"])
+        if tourTap(settings.tab("Settings")) {
+            _ = settings.element("settings.data").waitForExistence(timeout: 8)
+            shot("large-text-settings")
+        }
+        tour.finish()
+    }
+
+    /// The empty chat list.
+    func testTourEmptyList() {
+        let tour = TourRecorder(self, first: 80)
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication.launched(extra: ["-sampleEmptyChats"])
+        if app.element("chatlist.empty").waitForExistence(timeout: 10) { tour.attach(XCUIScreen.main.screenshot(), as: "empty-chat-list") }
+        tour.finish()
     }
 }

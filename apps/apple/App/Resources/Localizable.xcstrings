@@ -664,6 +664,17 @@
         }
       }
     },
+    "Block" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        }
+      }
+    },
     "Call %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -675,6 +686,17 @@
         }
       }
     },
+    "Call anyone from your contacts by voice or video." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call anyone from your contacts by voice or video."
+          }
+        }
+      }
+    },
     "Call info" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -682,6 +704,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Call info"
+          }
+        }
+      }
+    },
+    "Calls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls"
           }
         }
       }
@@ -818,6 +851,17 @@
         }
       }
     },
+    "Changes how fast voice messages play" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes how fast voice messages play"
+          }
+        }
+      }
+    },
     "Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -862,6 +906,17 @@
         }
       }
     },
+    "Chats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats"
+          }
+        }
+      }
+    },
     "Check your connection, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -869,6 +924,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check your connection, then try again."
+          }
+        }
+      }
+    },
+    "Choose a contact to open your chat with them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a contact to open your chat with them."
           }
         }
       }
@@ -1023,6 +1089,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connection"
+          }
+        }
+      }
+    },
+    "Contacts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacts"
           }
         }
       }
@@ -1265,6 +1342,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete"
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account"
           }
         }
       }
@@ -1540,6 +1628,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email"
+          }
+        }
+      }
+    },
+    "Emoji" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji"
           }
         }
       }
@@ -2028,6 +2127,17 @@
         }
       }
     },
+    "Mark as unread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as unread"
+          }
+        }
+      }
+    },
     "Marked as verified" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2266,6 +2376,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New device added"
+          }
+        }
+      }
+    },
+    "New folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New folder"
           }
         }
       }

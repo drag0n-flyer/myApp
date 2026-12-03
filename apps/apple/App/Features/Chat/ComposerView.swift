@@ -4,6 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 /// The composer: attach, a rounded message field with the camera, and a round mic or send button.
@@ -65,6 +67,15 @@ struct ComposerView: View {
     private var cameraShown: Bool {
         #if os(iOS)
         return isEmpty && !editsAttachment && editing == nil && (sendAttachment == nil || CameraPicker.isAvailable)
+        #else
+        return false
+        #endif
+    }
+
+    /// The Mac field has an emoji button inside it, on the trailing side.
+    private var hasEmojiButton: Bool {
+        #if os(macOS)
+        return true
         #else
         return false
         #endif
@@ -214,7 +225,7 @@ struct ComposerView: View {
                     .lineLimit(1...6)
                     .textFieldStyle(.plain)
                     .padding(.leading, 14)
-                    .padding(.trailing, cameraShown ? 4 : 14)
+                    .padding(.trailing, cameraShown || hasEmojiButton ? 4 : 14)
                     .padding(.vertical, 10)
                     .accessibilityIdentifier("chat.composer.field")
                     .onSubmit(send)
@@ -226,6 +237,20 @@ struct ComposerView: View {
                         return .handled
                     }
                     #endif
+                #if os(macOS)
+                // The system emoji panel types into the message field.
+                Button { NSApp.orderFrontCharacterPalette(nil) } label: {
+                    Image(systemName: "face.smiling")
+                        .font(.title3)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Emoji")
+                .accessibilityLabel("Emoji")
+                .accessibilityIdentifier("chat.composer.emoji")
+                #endif
                 #if os(iOS)
                 if cameraShown {
                     Button { cameraTapped() } label: {

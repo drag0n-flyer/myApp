@@ -13,7 +13,8 @@ final class ChatFlowTests: XCTestCase {
 
         app.element("chatlist.chip.unread").tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chatlist.row.'"))
-        XCTAssertEqual(rows.count, 1)
+        // Riya, the muted chat with Dev and the muted Family group have unread messages in the sample.
+        XCTAssertEqual(rows.count, 3)
         XCTAssertTrue(app.element("chatlist.row.chat-riya").exists)
     }
 
@@ -29,16 +30,18 @@ final class ChatFlowTests: XCTestCase {
         XCTAssertFalse(app.element("chat.composer.send").exists, "Send turns back into the mic when the field is empty")
     }
 
-    /// Sample photos have no file and nothing to fetch, so on any network the bubble is a placeholder with the size
-    /// and never a Download button. When a photo is fetched by itself is decided by the auto-download rules, which
-    /// the package tests cover.
+    /// Sample photos are a drawn picture that is already on the device, so on any network the bubble shows it (labelled
+    /// with the size) and never offers a Download button. When a photo is fetched by itself is decided by the
+    /// auto-download rules, which the package tests cover.
     func testSamplePhotoShowsItsSizeAndNoDownloadButtonOnMobile() {
         let mobile = XCUIApplication.launched(network: "mobile")
-        mobile.element("chatlist.row.chat-meera").tap()
+        let row = mobile.element("chatlist.row.chat-meera")
+        XCTAssertTrue(row.scrollToExist(in: mobile))
+        row.tap()
         XCTAssertTrue(mobile.element("chat.header").waitToExist())
         let photo = mobile.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Photo · 240 KB")).firstMatch
         XCTAssertTrue(photo.waitToExist())
-        XCTAssertFalse(mobile.buttons["Photo · 240 KB"].exists)
+        XCTAssertFalse(mobile.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.media.download.'")).firstMatch.exists)
     }
 
     func testEncryptionOnlyInInfo() {
