@@ -47,14 +47,9 @@ Packages/CallMedia/scripts/fetch-rnnoise-model.sh
 
 xcodegen generate --spec project.yml
 
-UDID=$(xcrun simctl list devices available -j | IOS_RUNTIME="${IOS_RUNTIME:-}" python3 -c '
-import json, os, sys
-want = os.environ["IOS_RUNTIME"]
-devs = json.load(sys.stdin)["devices"]
-runtimes = sorted((rt for rt in devs if "iOS" in rt), reverse=True)
-if want:
-    runtimes = [rt for rt in runtimes if ("iOS-" + want + "-") in rt]
-print(next(d["udid"] for rt in runtimes for d in devs[rt] if d["name"].startswith("iPhone")))')
+# shellcheck source=pick-ios-sim.sh
+source "$HERE/pick-ios-sim.sh"
+UDID=$(pick_ios_sim -project App.xcodeproj -scheme AppiOS)
 
 # Boot and wait first: XCTest against a still-booting simulator fails to initialize UI testing.
 xcrun simctl boot "$UDID" || true

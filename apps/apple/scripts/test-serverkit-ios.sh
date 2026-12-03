@@ -5,14 +5,9 @@ set -euo pipefail
 APPLE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$APPLE"
 
-UDID=$(xcrun simctl list devices available -j | IOS_RUNTIME="${IOS_RUNTIME:-}" python3 -c '
-import json, os, sys
-want = os.environ["IOS_RUNTIME"]
-devs = json.load(sys.stdin)["devices"]
-runtimes = sorted((rt for rt in devs if "iOS" in rt), reverse=True)
-if want:
-    runtimes = [rt for rt in runtimes if ("iOS-" + want + "-") in rt]
-print(next(d["udid"] for rt in runtimes for d in devs[rt] if d["name"].startswith("iPhone")))')
+# shellcheck source=pick-ios-sim.sh
+source "$APPLE/scripts/pick-ios-sim.sh"
+UDID=$(cd "$APPLE/Packages/ServerKit" && pick_ios_sim -scheme ServerKit-Package)
 
 xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
