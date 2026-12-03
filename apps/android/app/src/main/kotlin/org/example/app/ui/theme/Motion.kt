@@ -67,7 +67,7 @@ object Motion {
     const val FLASH_FADE_MS = 600
 
     /** The tint comes in quickly and leaves slowly. */
-    fun flashFade(entering: Boolean, reduce: Boolean = false): FiniteAnimationSpec<androidx.compose.ui.graphics.Color> =
+    fun <T> flashFade(entering: Boolean, reduce: Boolean = false): FiniteAnimationSpec<T> =
         if (reduce) snap() else if (entering) tween(QUICK_MS, easing = LinearOutSlowInEasing) else tween(FLASH_FADE_MS, easing = LinearOutSlowInEasing)
 
     /** What stays of a movement when motion is reduced: a plain fade of [STANDARD_MS]. */

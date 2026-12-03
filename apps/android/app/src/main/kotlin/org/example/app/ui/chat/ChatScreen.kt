@@ -582,8 +582,10 @@ fun ChatScreen(
                             val arrives = remember(message.id) { arrivals.arrives(message.id, newest?.id) }
                             MessageBubble(
                                 modifier = Modifier
+                                    .flashBand(highlighted == message.id)
                                     .arrival(arrives, own)
-                                    .menuLift(menuLive, message.id, own, { menuProgress.value }, { menuTarget }),
+                                    .menuDim(menuLive, message.id, { menuProgress.value }, { menuTarget }),
+                                bubbleModifier = Modifier.menuLift(menuLive, message.id, own, { menuProgress.value }, { menuTarget }),
                                 message = message,
                                 isOwn = own,
                                 replyTo = reply,
@@ -669,7 +671,8 @@ fun ChatScreen(
             }
             // The day of the oldest message on screen floats at the top while scrolling and fades a second after.
             FloatingDate(
-                list, { index -> rowsRef.getOrNull(index)?.let { dayOfRow(it, zone) } },
+                list, { index -> rowsRef.getOrNull(index - (if (typingRow) 1 else 0))?.let { dayOfRow(it, zone) } },
+                { index -> (rowsRef.getOrNull(index - (if (typingRow) 1 else 0)) as? org.example.app.core.chats.ChatRow.DateRow)?.day },
                 Modifier.align(Alignment.TopCenter),
             )
         }
@@ -752,8 +755,7 @@ private fun MessageMenu(
     /** My message: the menu lines up with the bubble's end edge. */
     alignEnd: Boolean = false,
 ) {
-    MessageMenuPopup(region, alignEnd, onDismiss) {
-        if (MessageAction.React in actions) {
+    MessageMenuPopup(region, alignEnd, onDismiss, bar = if (MessageAction.React !in actions) null else ({
             Row(Modifier.padding(horizontal = 8.dp)) {
                 // Each emoji pops in 20 ms after the one before it.
                 val reduce = rememberReduceMotion()
@@ -767,7 +769,7 @@ private fun MessageMenu(
                     ) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
                 }
             }
-        }
+    })) {
         for (action in actions) {
             val label = when (action) {
                 MessageAction.Reply -> R.string.chat_action_reply

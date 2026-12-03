@@ -142,6 +142,8 @@ fun MessageBubble(
     avatarName: String? = null,
     /** True for the newest messages: their tick, size and reactions change while the person watches. Older ones skip that machinery, which keeps scrolling light. */
     liveChanges: Boolean = true,
+    /** Applied to the bubble alone (not the row around it): the lift while its menu is open. */
+    bubbleModifier: Modifier = Modifier,
 ) {
     val content = message.content
     if (content is MessageContent.System) {
@@ -155,9 +157,8 @@ fun MessageBubble(
     val colors = appColors()
     val base = if (isOwn) colors.bubbleOut else colors.bubbleIn
     val reduce = rememberReduceMotion()
-    // The flash after a jump: the bubble takes a tint of the accent at once and fades back over 600 ms.
-    val flash = lerp(base, MaterialTheme.colorScheme.primary, 0.3f)
-    val fill by animateColorAsState(if (highlighted) flash else base, Motion.flashFade(highlighted, reduce), label = "highlight")
+    // The flash after a jump is a band behind the whole row (see flashBand); the bubble keeps its own colour.
+    val fill = base
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The tail is the square top corner of the first bubble of a run; the little triangle beside it is drawn behind.
     val squareCorner = if (runFirst) 0.dp else BUBBLE_RADIUS
@@ -189,7 +190,7 @@ fun MessageBubble(
                 Spacer(Modifier.width(4.dp))
             }
             Box(
-                Modifier
+                bubbleModifier
                     .capWidth(MAX_WIDTH_FRACTION, MAX_BUBBLE_WIDTH)
                     .drawBehind { if (runFirst) drawTail(fill, isOwn != rtl, TAIL_SIZE.toPx()) },
             ) {
@@ -225,7 +226,8 @@ fun MessageBubble(
                             .popInWhenNew(wasBare[0], TransformOrigin(if (isOwn) 1f else 0f, 0f)),
                     )
                 }
-                menu()
+                // The menu (when open) measures this box: it is exactly the bubble.
+                Box(Modifier.matchParentSize()) { menu() }
             }
         }
     }

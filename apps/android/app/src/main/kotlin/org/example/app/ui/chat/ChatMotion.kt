@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.PI
@@ -48,21 +50,44 @@ import org.example.app.ui.theme.appColors
 import org.example.app.ui.theme.rememberReduceMotion
 
 /**
- * While a message's menu is open the message lifts a little (3 percent, about its outer edge) and the rest of the list dims.
+ * While a message's menu is open the message lifts a little (2 percent, about its outer edge, with a small shadow) and the rest of the list dims.
  * [progress] is 0 to 1 and read while drawing. Not applied (no layer) when [active] is false.
  */
 internal fun Modifier.menuLift(active: Boolean, id: String, own: Boolean, progress: () -> Float, targetId: () -> String?): Modifier =
     if (!active) this else graphicsLayer {
-        val p = progress()
         if (id == targetId()) {
-            val s = 1f + 0.03f * p
+            val p = progress()
+            val s = 1f + 0.02f * p
             scaleX = s
             scaleY = s
             transformOrigin = TransformOrigin(if (own) 1f else 0f, 0.5f)
-        } else {
-            alpha = 1f - 0.5f * p
+            shadowElevation = 6.dp.toPx() * p
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+            clip = false
         }
     }
+
+/** Dims every row but the target while a menu is open; the pressed message stays fully visible. */
+internal fun Modifier.menuDim(active: Boolean, id: String, progress: () -> Float, targetId: () -> String?): Modifier =
+    if (!active) this else graphicsLayer { if (id != targetId()) alpha = 1f - 0.5f * progress() }
+
+/**
+ * The flash after a jump to a message: a band across the whole row, the accent container at 60 percent (45 in dark),
+ * fading out over [Motion.FLASH_FADE_MS]. The bubble's own colour does not change.
+ */
+@Composable
+internal fun Modifier.flashBand(on: Boolean): Modifier {
+    val reduce = rememberReduceMotion()
+    val level = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, Motion.flashFade(on, reduce), label = "flashBand")
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    val color = scheme.primaryContainer
+    val alpha = if (dark) 0.45f else 0.6f
+    return this.drawBehind {
+        val l = level.value
+        if (l > 0f) drawRect(color.copy(alpha = alpha * l))
+    }
+}
 
 /** The key of the typing bubble row in the message list. */
 internal const val TYPING_KEY = "typing"
@@ -166,7 +191,7 @@ internal fun dotLift(phase: Float, index: Int): Float {
  * day for the oldest row on screen. Only this composable recomposes while scrolling.
  */
 @Composable
-internal fun FloatingDate(list: LazyListState, dayAt: (Int) -> LocalDate?, modifier: Modifier = Modifier) {
+internal fun FloatingDate(list: LazyListState, dayAt: (Int) -> LocalDate?, headerAt: (Int) -> LocalDate?, modifier: Modifier = Modifier) {
     val reduce = rememberReduceMotion()
     var shown by remember { mutableStateOf(false) }
     val scrolling = list.isScrollInProgress
@@ -177,7 +202,14 @@ internal fun FloatingDate(list: LazyListState, dayAt: (Int) -> LocalDate?, modif
         }
     }
     // The day changes rarely: the derived value triggers recomposition only then.
-    val day by remember(list) { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let(dayAt) } }
+    // Nothing to float while that day's own header is on screen: two pills of the same day never show together.
+    val day by remember(list) {
+        derivedStateOf {
+            val visible = list.layoutInfo.visibleItemsInfo
+            val day = visible.lastOrNull()?.index?.let(dayAt)
+            if (day != null && visible.any { headerAt(it.index) == day }) null else day
+        }
+    }
     val last = remember { arrayOf<LocalDate?>(null) }
     if (day != null) last[0] = day
     AnimatedVisibility(

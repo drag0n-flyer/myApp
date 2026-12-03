@@ -89,7 +89,7 @@ fun MainTabs(
                     NavigationRailItem(
                         selected = tab == current,
                         onClick = { select(tab) },
-                        icon = { TabIcon(tab.icon, tab == current, reduce) },
+                        icon = { TabIcon(if (tab == current) tab.icon else tab.iconOutline, tab == current, reduce) },
                         label = { TabLabel(stringResource(tab.label)) },
                         colors = NavigationRailItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -119,7 +119,7 @@ fun MainTabs(
                     NavigationBarItem(
                         selected = tab == current,
                         onClick = { select(tab) },
-                        icon = { TabIcon(tab.icon, tab == current, reduce) },
+                        icon = { TabIcon(if (tab == current) tab.icon else tab.iconOutline, tab == current, reduce) },
                         label = { TabLabel(stringResource(tab.label)) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,

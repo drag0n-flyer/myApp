@@ -116,9 +116,9 @@ class AliveLogicTest {
 
     @Test
     fun theFlashFadesSlowlyAndComesInQuickly() {
-        val inSpec = org.example.app.ui.theme.Motion.flashFade(true)
+        val inSpec = org.example.app.ui.theme.Motion.flashFade<Float>(true)
         assertTrue(inSpec is TweenSpec<*>)
         assertEquals(120, (inSpec as TweenSpec<*>).durationMillis)
-        assertEquals(600, (org.example.app.ui.theme.Motion.flashFade(false) as TweenSpec<*>).durationMillis)
+        assertEquals(600, (org.example.app.ui.theme.Motion.flashFade<Float>(false) as TweenSpec<*>).durationMillis)
     }
 }
