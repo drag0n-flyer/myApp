@@ -1547,10 +1547,13 @@ class LiveChatStore(
     override suspend fun createGroup(contactIds: List<String>, name: String, photo: ByteArray?): GroupCreated {
         if (closed.get()) throw GroupCreateFailed(GroupCreateFailed.Reason.Other)
         try {
-            val made = groupCreator.create(contactIds, name, photo)
-            reload()
-            requestFlush()
-            return GroupCreated(made.chatId, made.notAdded)
+            // The screen calls this on the main thread; the database work runs on the IO pool.
+            return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val made = groupCreator.create(contactIds, name, photo)
+                reload()
+                requestFlush()
+                GroupCreated(made.chatId, made.notAdded)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
