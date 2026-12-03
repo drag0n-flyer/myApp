@@ -3,21 +3,107 @@ package org.example.app.core.account
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OnboardingFlowTest {
     private val invite = InviteLink("home.example.org", "ABCDE-FGH23")
 
-    @Test fun restartSignUpReturnsToCreateAccountFromLaterSteps() {
+    private fun started(requiresInvite: Boolean = false) = OnboardingFlow(DevicePlatform.Android).also { it.getStarted(requiresInvite) }
+
+    @Test fun androidCanCreateAnAccount() {
+        assertTrue(OnboardingFlow(DevicePlatform.Android).canCreateAccount)
+        assertTrue(OnboardingFlow(DevicePlatform.IPhone).canCreateAccount)
+        assertFalse(OnboardingFlow(DevicePlatform.Mac).canCreateAccount)
+    }
+
+    @Test fun openServerGoesWelcomeNameEmailCodePasskeyDone() {
+        val flow = started(requiresInvite = false)
+        assertEquals(OnboardingStep.Name, flow.step)
+        flow.nameEntered(); assertEquals(OnboardingStep.Email, flow.step)
+        flow.accountSubmitted(); assertEquals(OnboardingStep.VerifyEmail, flow.step)
+        flow.emailVerified(); assertEquals(OnboardingStep.CreatePasskey, flow.step)
+        flow.passkeyCreated(); assertEquals(OnboardingStep.Done, flow.step)
+    }
+
+    @Test fun serverThatNeedsAnInviteAsksForOne() {
+        val flow = started(requiresInvite = true)
+        assertEquals(OnboardingStep.Invite, flow.step)
+        flow.inviteAccepted()
+        assertEquals(OnboardingStep.Name, flow.step)
+    }
+
+    @Test fun inviteLinkOpenedBeforeGetStartedSkipsInvite() {
         val flow = OnboardingFlow(DevicePlatform.Android)
-        flow.getStarted()
-        flow.choose(ServerChoice.Invite(invite), requiresInvite = false)
-        flow.accountSubmitted(); flow.emailVerified()
-        assertEquals(OnboardingStep.CreatePasskey, flow.step)
-        flow.restartSignUp()
-        assertEquals(OnboardingStep.CreateAccount, flow.step)
+        flow.inviteLinkOpened(invite)
+        assertEquals(OnboardingStep.Welcome, flow.step)
+        flow.getStarted(requiresInvite = true)
+        assertEquals(OnboardingStep.Name, flow.step)
+        assertEquals(ServerChoice.Invite(invite), flow.server)
+    }
+
+    @Test fun inviteLinkPastedOnInviteGoesToName() {
+        val flow = started(requiresInvite = true)
+        flow.inviteLinkOpened(invite)
+        assertEquals(OnboardingStep.Name, flow.step)
+    }
+
+    @Test fun addressThatNeedsAnInviteStaysOnInviteThenGoesOn() {
+        val flow = started(requiresInvite = true)
+        flow.serverChosen("chat.example.net", requiresInvite = true)
+        assertEquals(OnboardingStep.Invite, flow.step)
+        assertEquals(ServerChoice.Address("chat.example.net"), flow.server)
+        flow.inviteAccepted()
+        assertEquals(OnboardingStep.Name, flow.step)
+    }
+
+    @Test fun addressThatNeedsNoInviteGoesStraightToName() {
+        val flow = started(requiresInvite = true)
+        flow.serverChosen("chat.example.net", requiresInvite = false)
+        assertEquals(OnboardingStep.Name, flow.step)
+    }
+
+    @Test fun removingTheServerChipForgetsTheServer() {
+        val flow = started(requiresInvite = true)
+        flow.serverChosen("chat.example.net", requiresInvite = true)
+        flow.serverCleared()
+        assertNull(flow.server)
+        assertEquals(OnboardingStep.Invite, flow.step)
+    }
+
+    @Test fun passkeySkippedEndsTheSignUp() {
+        val flow = started()
+        flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified()
+        flow.passkeySkipped()
+        assertEquals(OnboardingStep.Done, flow.step)
+    }
+
+    @Test fun usernameTakenAtSignUpReturnsToName() {
+        val flow = started()
+        flow.nameEntered()
+        assertEquals(OnboardingStep.Email, flow.step)
+        flow.usernameRejected()
+        assertEquals(OnboardingStep.Name, flow.step)
         flow.back()
-        assertEquals(OnboardingStep.JoinServer, flow.step)
+        assertEquals(OnboardingStep.Welcome, flow.step)
+    }
+
+    @Test fun usernameRejectedOutsideEmailDoesNothing() {
+        val flow = started()
+        flow.usernameRejected()
+        assertEquals(OnboardingStep.Name, flow.step)
+    }
+
+    @Test fun restartSignUpReturnsToEmailFromLaterSteps() {
+        for (passkeyStep in listOf(false, true)) {
+            val flow = started()
+            flow.nameEntered(); flow.accountSubmitted()
+            if (passkeyStep) flow.emailVerified()
+            flow.restartSignUp()
+            assertEquals(OnboardingStep.Email, flow.step)
+            flow.back()
+            assertEquals(OnboardingStep.Name, flow.step)
+        }
     }
 
     @Test fun restartSignUpDoesNothingOutsideSignUp() {
@@ -26,56 +112,31 @@ class OnboardingFlowTest {
         assertEquals(OnboardingStep.Welcome, flow.step)
     }
 
-    @Test fun androidCanCreateAnAccount() {
-        assertTrue(OnboardingFlow(DevicePlatform.Android).canCreateAccount)
-        assertTrue(OnboardingFlow(DevicePlatform.IPhone).canCreateAccount)
-        assertFalse(OnboardingFlow(DevicePlatform.Mac).canCreateAccount)
+    @Test fun backFromEachStepGoesOneStep() {
+        val flow = started(requiresInvite = true)
+        flow.inviteAccepted(); flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified()
+        val seen = mutableListOf<OnboardingStep>()
+        repeat(6) { flow.back(); seen += flow.step }
+        assertEquals(
+            listOf(
+                OnboardingStep.VerifyEmail, OnboardingStep.Email, OnboardingStep.Name, OnboardingStep.Invite,
+                OnboardingStep.Welcome, OnboardingStep.Welcome,
+            ),
+            seen,
+        )
     }
 
-    @Test fun inviteLinkSkipsTheInviteStep() {
-        val flow = OnboardingFlow(DevicePlatform.Android)
-        flow.getStarted()
-        flow.choose(ServerChoice.Invite(invite), requiresInvite = true)
-        assertEquals(OnboardingStep.CreateAccount, flow.step)
-    }
-
-    @Test fun defaultServerThatRequiresInviteAsksForCode() {
-        val flow = OnboardingFlow(DevicePlatform.Android)
-        flow.getStarted()
-        flow.choose(ServerChoice.DefaultServer, requiresInvite = true)
-        assertEquals(OnboardingStep.InviteCode, flow.step)
-        flow.inviteAccepted()
-        assertEquals(OnboardingStep.CreateAccount, flow.step)
-    }
-
-    @Test fun openServerSkipsInviteStep() {
-        val flow = OnboardingFlow(DevicePlatform.Android)
-        flow.getStarted()
-        flow.choose(ServerChoice.Address("chat.example.net"), requiresInvite = false)
-        assertEquals(OnboardingStep.CreateAccount, flow.step)
-    }
-
-    @Test fun fullSignUpWalksEveryStepAndBackReturns() {
-        val flow = OnboardingFlow(DevicePlatform.Android)
-        flow.getStarted()
-        flow.choose(ServerChoice.DefaultServer, requiresInvite = false)
-        flow.accountSubmitted()
-        assertEquals(OnboardingStep.VerifyEmail, flow.step)
-        flow.emailVerified()
-        assertEquals(OnboardingStep.CreatePasskey, flow.step)
-        flow.passkeyCreated()
-        assertEquals(OnboardingStep.Permissions, flow.step)
-        flow.permissionsHandled()
-        assertEquals(OnboardingStep.Done, flow.step)
-        flow.back()
-        assertEquals(OnboardingStep.Done, flow.step)
-    }
-
-    @Test fun backWalksHistory() {
-        val flow = OnboardingFlow(DevicePlatform.Android)
-        flow.getStarted()
+    @Test fun backFromNameWhenInviteWasSkippedGoesToWelcome() {
+        val flow = started(requiresInvite = false)
         flow.back()
         assertEquals(OnboardingStep.Welcome, flow.step)
+    }
+
+    @Test fun doneStaysDone() {
+        val flow = started()
+        flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified(); flow.passkeyCreated()
+        flow.back()
+        assertEquals(OnboardingStep.Done, flow.step)
     }
 
     @Test fun macCannotGetStartedButCanLink() {
@@ -95,6 +156,36 @@ class OnboardingFlowTest {
         assertEquals(OnboardingStep.LostDevice, flow.step)
         flow.recovered()
         assertEquals(OnboardingStep.Done, flow.step)
+    }
+
+    @Test fun linkingEndsDoneAndBackReturnsToWelcome() {
+        val flow = OnboardingFlow(DevicePlatform.Android)
+        flow.alreadyHaveAccount()
+        flow.back()
+        assertEquals(OnboardingStep.Welcome, flow.step)
+        flow.alreadyHaveAccount()
+        flow.linked()
+        assertEquals(OnboardingStep.Done, flow.step)
+    }
+
+    @Test fun progressCountsTheStepsOnThisPath() {
+        val open = started(requiresInvite = false)
+        assertEquals(SignUpProgress(1, 4), open.progress(true))
+        open.nameEntered(); assertEquals(SignUpProgress(2, 4), open.progress(true))
+        open.accountSubmitted(); assertEquals(SignUpProgress(3, 4), open.progress(true))
+        open.emailVerified(); assertEquals(SignUpProgress(4, 4), open.progress(true))
+
+        val gated = started(requiresInvite = true)
+        assertEquals(SignUpProgress(1, 5), gated.progress(true))
+        gated.inviteAccepted(); assertEquals(SignUpProgress(2, 5), gated.progress(true))
+        assertEquals(SignUpProgress(2, 4), gated.progress(false))
+    }
+
+    @Test fun progressIsNullOffTheSignUpSteps() {
+        val flow = OnboardingFlow(DevicePlatform.Android)
+        assertNull(flow.progress(true))
+        flow.alreadyHaveAccount()
+        assertNull(flow.progress(true))
     }
 
     @Test fun platformWireValues() {
