@@ -169,7 +169,7 @@ private struct ViewerPhotoPage: View {
                             .onEnded { _ in baseOffset = offset },
                         including: scale > 1 ? .all : .none)
                     .onTapGesture(count: 2) {
-                        withAnimation(.snappy) {
+                        withAnimation(Motion.standard) {
                             if scale > 1 { resetZoom() } else { scale = 2.5; baseScale = 2.5 }
                         }
                     }

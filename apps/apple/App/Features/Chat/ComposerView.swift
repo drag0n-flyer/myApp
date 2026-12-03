@@ -69,6 +69,8 @@ struct ComposerView: View {
     /// Photos and videos on the preview screen; nothing is handed to the engine before Send.
     @State private var draftMedia: [DraftMedia] = []
     @State private var videoTooBig = false
+    /// Counts sends from the button (the haptic itself is iPhone only).
+    @State private var sentTicks = 0
     #if os(iOS)
     @State private var showCamera = false
     @State private var cameraDenied = false
@@ -108,6 +110,7 @@ struct ComposerView: View {
     var body: some View {
         VStack(spacing: 6) {
             bar
+                .motion(Motion.standard, value: barKind)
             if session?.hintVisible == true {
                 Text("Hold to record, release to send")
                     .font(.footnote)
@@ -123,6 +126,9 @@ struct ComposerView: View {
         .padding(.bottom, 6)
         .background(AppColor.chatWallpaper, ignoresSafeAreaEdges: .bottom)
     }
+
+    /// Which bar shows (none, reply or edit): the value that slides it in and out.
+    private var barKind: Int { editing != nil ? 2 : (replyingTo != nil ? 1 : 0) }
 
     /// Reply or edit bar above the field.
     @ViewBuilder
@@ -161,6 +167,7 @@ struct ComposerView: View {
             // Contain, so the close button keeps its own identifier instead of taking the bar's.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(editing != nil ? "chat.editbar" : "chat.replybar")
+            .transition(Motion.rise)
         }
     }
 
@@ -283,6 +290,7 @@ struct ComposerView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Camera")
                     .accessibilityIdentifier("chat.composer.camera")
+                    .transition(.opacity)
                 }
                 #endif
             }
@@ -305,8 +313,9 @@ struct ComposerView: View {
                 .accessibilityIdentifier("chat.voice.send")
             } else if (isEmpty && !editsAttachment) || session?.isActive == true {
                 micButton
+                    .transition(Motion.pop)
             } else {
-                Button(action: send) {
+                Button { sentTicks += 1; send() } label: {
                     Image(systemName: "arrow.up")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.white)
@@ -316,8 +325,11 @@ struct ComposerView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("chat.composer.send")
+                .transition(Motion.pop)
             }
         }
+        .motion(Motion.spring, value: isEmpty)
+        .tickOnChange(of: sentTicks)
         .onAppear { makeSession() }
         .onDisappear { session?.interrupted(); previewPlayer.stop() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { session?.interrupted() } }

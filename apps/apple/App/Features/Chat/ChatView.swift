@@ -459,10 +459,13 @@ struct ChatView: View {
                             .padding(.vertical, 2)
                             .background(Capsule().fill(AppColor.accent))
                             .offset(x: 6, y: -6)
+                            .contentTransition(.numericText())
+                            .transition(Motion.pop)
                     }
                 }
         }
         .buttonStyle(.plain)
+        .motion(Motion.spring, value: count)
         .padding(.trailing, 14)
         .padding(.bottom, 10)
         .accessibilityLabel("Scroll to newest")

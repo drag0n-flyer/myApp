@@ -142,6 +142,7 @@ struct MessageBubbleView: View {
                     }
                 }
             }
+            .arrival(sentAt: message.sentAt, fromMe: isMine)
         }
     }
 
@@ -239,7 +240,7 @@ struct MessageBubbleView: View {
         .overlay {
             bubbleShape.stroke(AppColor.accent, lineWidth: 3).opacity(isHighlighted ? 1 : 0)
         }
-        .animation(.easeInOut(duration: 0.3), value: isHighlighted)
+        .motion(Motion.standard, value: isHighlighted)
         .contentShape(bubbleShape)
         .contextMenu { menu }
         .swipeToReply(enabled: actions.contains(.reply)) { perform(.reply) }
@@ -262,9 +263,12 @@ struct MessageBubbleView: View {
                     .padding(.vertical, 2)
                     .background(AppColor.surfaceRaised, in: Capsule())
                     .overlay(Capsule().stroke(AppColor.chatWallpaper, lineWidth: 2))
+                    .contentTransition(.numericText())
+                    .transition(Motion.pop)
                     .accessibilityLabel(Text("Reaction \(emoji)"))
             }
         }
+        .motion(Motion.spring, value: message.reactions)
     }
 
     /// Detected links, underlined so they look like links on both bubble colours.
@@ -573,6 +577,8 @@ private struct MetaLine: View {
             Text(message.sentAt, format: .dateTime.hour().minute())
             if isMine, message.status != .failed {
                 statusMark
+                    .transition(.opacity)
+                    .motion(Motion.quick, value: message.status)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(statusLabel)
             }
@@ -628,5 +634,37 @@ extension Message {
     static func clockText(_ seconds: Double) -> String {
         let s = Int(seconds.rounded())
         return "\(s / 60):" + (s % 60 < 10 ? "0" : "") + "\(s % 60)"
+    }
+}
+
+/// A message that was sent a moment ago rises into place when its row first appears: a sent one starts 12 pt
+/// lower at 98% size, an incoming one 8 pt lower. It only moves drawing (opacity, offset, scale), never layout,
+/// and an older message that scrolls into view stays still. Off under UI tests; Reduce Motion gets a fade only.
+private struct ArrivalRise: ViewModifier {
+    let fromMe: Bool
+    @State private var risen: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(sentAt: Date, fromMe: Bool) {
+        self.fromMe = fromMe
+        let fresh = !Motion.isUITesting && abs(Date().timeIntervalSince(sentAt)) < 2
+        _risen = State(initialValue: !fresh)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(risen ? 1 : 0)
+            .offset(y: risen || reduceMotion ? 0 : (fromMe ? 12 : 8))
+            .scaleEffect(risen || reduceMotion || !fromMe ? 1 : 0.98)
+            .onAppear {
+                guard !risen else { return }
+                withAnimation(Motion.standard) { risen = true }
+            }
+    }
+}
+
+private extension View {
+    func arrival(sentAt: Date, fromMe: Bool) -> some View {
+        modifier(ArrivalRise(sentAt: sentAt, fromMe: fromMe))
     }
 }

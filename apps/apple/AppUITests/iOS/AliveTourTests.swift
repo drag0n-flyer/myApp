@@ -1,0 +1,68 @@
+import XCTest
+
+/// The screens that gained motion still work: send, the long-press menu, a reaction, a quoted reply, a photo and a
+/// call. Animations are off under UI tests, so the pictures are still (`tour-alive-<nn>-<screen>`). A missing stop
+/// is skipped, not failed.
+@MainActor
+final class AliveTourTests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+
+    func testAliveTour() {
+        var count = 0
+        func shot(_ screen: String) {
+            count += 1
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = String(format: "tour-alive-%02d-%@", count, screen)
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+
+        let app = XCUIApplication.launched()
+        guard tourTap(app.element("chatlist.row.chat-riya")) else { return }
+        _ = app.element("chat.composer.field").waitForExistence(timeout: 8)
+
+        // Send a message.
+        let field = app.textFields["chat.composer.field"].exists ? app.textFields["chat.composer.field"] : app.textViews["chat.composer.field"]
+        if field.exists {
+            field.tap()
+            field.typeText("On my way")
+            shot("composer-text")
+            if tourTap(app.element("chat.composer.send")) { shot("sent") }
+        }
+
+        // Long-press menu, then a reaction.
+        let bubble = app.staticTexts["See you at 6, call me when you leave"]
+        if bubble.waitForExistence(timeout: 8) {
+            bubble.press(forDuration: 1.0)
+            shot("menu")
+            if tourTap(app.buttons["React 👍"], timeout: 4) { shot("reaction") }
+        }
+
+        // A quoted reply: tapping the quote jumps to the original.
+        let quote = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'chat.quote.'")).firstMatch
+        if tourTap(quote, timeout: 4) { shot("quote-jump") }
+
+        // A photo opens and closes.
+        let photo = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'chat.media.open.'")).firstMatch
+        var swipes = 0
+        while !photo.exists, swipes < 6 {
+            app.swipeDown()
+            swipes += 1
+        }
+        if tourTap(photo, timeout: 4) {
+            shot("photo-open")
+            let close = app.buttons["Close"].exists ? app.buttons["Close"] : app.buttons["Done"]
+            if close.exists { close.tap() } else { app.swipeDown() }
+            shot("photo-closed")
+        }
+
+        // The call screen.
+        if tourTap(app.element("chat.call.audio"), timeout: 4), app.element("call.mode").waitForExistence(timeout: 8) {
+            shot("call")
+            _ = tourTap(app.element("call.ctrl.mute"), timeout: 4)
+            shot("call-muted")
+        }
+    }
+}

@@ -53,7 +53,7 @@ private struct SwipeToReply: ViewModifier {
             .onEnded { _ in
                 let fire = isHorizontal == true && pastThreshold
                 isHorizontal = nil
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                withAnimation(Motion.spring) {
                     offset = 0
                     pastThreshold = false
                 }
