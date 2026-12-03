@@ -70,4 +70,24 @@ class MainTabsTest {
         rule.waitForIdle()
         rule.onNode(isRail and hasText("Settings")).assertIsSelected()
     }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h800dp")
+    fun labelsStayOnOneLineAtLargestFontOnNarrowPhone() {
+        rule.setContent {
+            val base = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, 2f),
+            ) { AppTheme { MainTabs {} } }
+        }
+        for (tab in MainTab.entries) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            for (node in rule.onAllNodes(hasText(label(tab)), useUnmergedTree = true).fetchSemanticsNodes()) {
+                val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) ?: continue
+                action.action?.invoke(results)
+            }
+            assertTrue(results.isNotEmpty(), "no text layout for ${label(tab)}")
+            assertTrue(results.all { it.lineCount == 1 }, "${label(tab)} wraps: ${results.map { it.lineCount }}")
+        }
+    }
 }

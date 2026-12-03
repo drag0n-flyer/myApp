@@ -24,8 +24,11 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,7 +77,7 @@ fun MainTabs(
                         selected = tab == current,
                         onClick = { select(tab) },
                         icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(stringResource(tab.label)) },
+                        label = { TabLabel(stringResource(tab.label)) },
                         colors = NavigationRailItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -104,7 +107,7 @@ fun MainTabs(
                         selected = tab == current,
                         onClick = { select(tab) },
                         icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(stringResource(tab.label)) },
+                        label = { TabLabel(stringResource(tab.label)) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -115,4 +118,16 @@ fun MainTabs(
             }
         },
     ) { padding -> host(Modifier.padding(padding)) }
+}
+
+/** The most the person's font scale grows a tab label: four labels must stay on one line each on a narrow phone. */
+internal const val TAB_LABEL_MAX_FONT_SCALE = 1.3f
+
+/** A tab's label: one line, its text size capped (only here; icons and the rest keep the font size). */
+@Composable
+internal fun TabLabel(text: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(TAB_LABEL_MAX_FONT_SCALE))) {
+        Text(text, maxLines = 1, softWrap = false)
+    }
 }
