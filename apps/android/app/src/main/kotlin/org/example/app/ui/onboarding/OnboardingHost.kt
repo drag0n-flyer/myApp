@@ -35,7 +35,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -83,7 +82,6 @@ private fun StepBar(step: OnboardingStep, progress: SignUpProgress?, onBack: () 
     if (!visible) return
     val reduce = rememberReduceMotion()
     val fraction = animatedProgress(progress?.fraction ?: 0f, reduce)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().height(STEP_BAR_HEIGHT).padding(start = 10.dp, end = STEP_MARGIN),
         verticalAlignment = Alignment.CenterVertically,
@@ -91,7 +89,7 @@ private fun StepBar(step: OnboardingStep, progress: SignUpProgress?, onBack: () 
         IconButton(onBack) {
             Icon(
                 painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back),
-                Modifier.scale(if (rtl) -1f else 1f), tint = MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
         if (progress != null) {

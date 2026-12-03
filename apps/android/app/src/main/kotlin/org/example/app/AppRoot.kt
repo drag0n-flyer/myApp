@@ -202,7 +202,7 @@ fun AppRoot(
             LaunchedEffect(graph) { graph.requestedChat.collect { if (it != null) graph.requestedChat.value = null } }
             val vm = viewModel<OnboardingViewModel>(
                 key = "onboarding-$sessionEnds",
-                factory = viewModelFactory { initializer { OnboardingViewModel(graph.accountService, saved = createSavedStateHandle()) } },
+                factory = viewModelFactory { initializer { OnboardingViewModel(graph.accountService, saved = createSavedStateHandle(), latinizer = org.example.app.ui.onboarding.icuLatinizer()) } },
             )
             val opening = rememberCoroutineScope()
             // The signed-in services open off the main thread before the chats show.
