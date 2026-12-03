@@ -165,14 +165,14 @@ struct NewGroupDetailsView: View {
         switch failure {
         case .invalidName: String(localized: "Choose a different name.")
         case .invalidPhoto: String(localized: "Choose a different photo.")
-        case .notFound: String(localized: "One of these people could not be found.")
+        case .notFound: String(localized: "One of these people can't be added.")
         case .full: String(localized: "This group is full.")
-        case .noKeyPackages: String(localized: "These people can't be added yet. Try again later.")
+        case .noKeyPackages: String(localized: "None of these people can be added yet.")
         case .rateLimited: String(localized: "You've made too many groups. Try again later.")
         case .tooFewPeople: String(localized: "Choose at least 2 people")
-        case .suspended: String(localized: "This account is suspended on this server. Contact the person who runs it.")
+        case .suspended: String(localized: "Account suspended. Contact the server owner.")
         case .tooManyPeople, .offline, .other:
-            String(localized: "Couldn't create the group. Check your connection and try again.")
+            String(localized: "Couldn't create the group. Try again.")
         }
     }
 }

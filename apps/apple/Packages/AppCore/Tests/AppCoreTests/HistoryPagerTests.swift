@@ -277,7 +277,10 @@ final class ChatHistoryTests: XCTestCase {
         let result = hugeRangeThenArrival(allowTrim: false)
         var history = result.history
         let now = result.now
+        XCTAssertTrue(history.needsTrim)
         history.trimIfNeeded()
+        XCTAssertFalse(history.needsTrim, "Nothing more to trim: a view at the bottom stores nothing again")
+        XCTAssertFalse(ChatHistory().needsTrim)
         XCTAssertEqual(history.older.count, 500)
         assertContiguous(history.messages(newest: now).map(\.id), from: 2452, to: 3001)
     }
@@ -389,5 +392,62 @@ final class NewestTrackerTests: XCTestCase {
         tracker.setAtBottom(true, newestID: "gone")
         tracker.setAtBottom(false, newestID: "gone")
         XCTAssertEqual(tracker.unseenCount(in: [msg(1), msg(2)]), 0)
+    }
+
+    // A row that appears again reports the same state: the view compares and stores nothing.
+    func testTheSameReportLeavesTheTrackerEqual() {
+        var tracker = NewestTracker()
+        tracker.setAtBottom(true, newestID: "m3")
+        var again = tracker
+        again.setAtBottom(true, newestID: "m3")
+        XCTAssertEqual(again, tracker)
+        again.setAtBottom(false, newestID: "m3")
+        XCTAssertNotEqual(again, tracker)
+    }
+}
+
+final class VisibleRowsTests: XCTestCase {
+    func testBottomMostIsTheLastVisibleRowInOrder() {
+        var rows = VisibleRows()
+        XCTAssertNil(rows.bottomMost(in: ["m1", "m2", "m3"]))
+        rows.appeared("m2")
+        rows.appeared("m1")
+        XCTAssertEqual(rows.bottomMost(in: ["m1", "m2", "m3"]), "m2")
+        rows.appeared("m3")
+        XCTAssertEqual(rows.bottomMost(in: ["m1", "m2", "m3"]), "m3")
+        rows.disappeared("m3")
+        rows.disappeared("m2")
+        XCTAssertEqual(rows.bottomMost(in: ["m1", "m2", "m3"]), "m1")
+        XCTAssertTrue(rows.contains("m1"))
+        XCTAssertFalse(rows.contains("m2"))
+    }
+
+    func testARowThatLeftTheListIsIgnored() {
+        var rows = VisibleRows()
+        rows.appeared("gone")
+        rows.appeared("m1")
+        XCTAssertEqual(rows.bottomMost(in: ["m1", "m2"]), "m1")
+        XCTAssertNil(rows.bottomMost(in: []))
+    }
+
+    // A list built again: the new copy of the row appears, then the old copy disappears. The row never left.
+    func testARowWhoseNewCopyAppearsBeforeTheOldOneLeavesStaysOnScreen() {
+        var rows = VisibleRows()
+        rows.appeared("m1")
+        rows.appeared("m1")
+        rows.disappeared("m1")
+        XCTAssertTrue(rows.contains("m1"))
+        XCTAssertEqual(rows.bottomMost(in: ["m1"]), "m1")
+        rows.disappeared("m1")
+        XCTAssertFalse(rows.contains("m1"))
+        XCTAssertEqual(rows, VisibleRows())
+    }
+
+    func testLeavingWithoutHavingAppearedChangesNothing() {
+        var rows = VisibleRows()
+        rows.disappeared("m1")
+        XCTAssertEqual(rows, VisibleRows())
+        rows.appeared("m1")
+        XCTAssertTrue(rows.contains("m1"))
     }
 }

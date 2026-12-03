@@ -45,7 +45,7 @@ struct LinkApprovalView: View {
             .accessibilityIdentifier("link.approval.details")
 
             Label {
-                Text("This device will be able to read your future messages. Only approve a device that you own and can see right now.")
+                Text("This device will read your new messages. Approve only if it's yours.")
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }

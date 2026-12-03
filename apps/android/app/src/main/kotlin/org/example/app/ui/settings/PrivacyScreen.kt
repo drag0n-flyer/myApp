@@ -73,13 +73,16 @@ fun PrivacyScreen(
     SettingsPage(stringResource(R.string.settings_privacy), onBack, modifier) {
         item { AppLockRows(settings, appLock, deviceAuth, onLockSwitchedOn) }
         item { SectionHeader(stringResource(R.string.privacy_ip_title)) }
-        items(IPHiding.entries.toList(), key = { it.name }) { option ->
-            RadioRow(keyString(option.titleKey), keyString(option.subtitleKey), current.ipHiding == option) {
-                settings.update { it.copy(ipHiding = option) }
+        cardItem {
+            for (option in IPHiding.entries) row {
+                RadioRow(keyString(option.titleKey), if (option == IPHiding.Always) null else keyString(option.subtitleKey), current.ipHiding == option) {
+                    settings.update { it.copy(ipHiding = option) }
+                }
             }
         }
         item { SectionHeader(stringResource(R.string.privacy_find_title)) }
-        item {
+        cardItem {
+          row {
             SwitchRow(stringResource(R.string.privacy_find_email), current.findByEmail) { value ->
                 if (saving) return@SwitchRow // one save at a time
                 touched = true
@@ -101,19 +104,28 @@ fun PrivacyScreen(
                     }
                 }
             }
+          }
         }
         emailError?.let { error -> item { FooterText(stringResource(error), error = true) } }
         item { SectionHeader(stringResource(R.string.privacy_messages)) }
-        item { SwitchRow(stringResource(R.string.privacy_read_receipts), current.readReceipts) { v -> settings.update { it.copy(readReceipts = v) } } }
-        item { SwitchRow(stringResource(R.string.privacy_link_previews), current.linkPreviews, subtitle = stringResource(R.string.privacy_link_previews_footer)) { v -> settings.update { it.copy(linkPreviews = v) } } }
-        item { SwitchRow(stringResource(R.string.privacy_typing), current.typingIndicator, subtitle = stringResource(R.string.privacy_typing_footer)) { v -> settings.update { it.copy(typingIndicator = v) } } }
-        item { SwitchRow(stringResource(R.string.privacy_online), current.onlineAndLastSeen, subtitle = stringResource(R.string.privacy_online_footer)) { v -> settings.update { it.copy(onlineAndLastSeen = v) } } }
-        item {
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button) { showBlocked = true },
-                headlineContent = { Text(stringResource(R.string.privacy_blocked)) },
-                trailingContent = { Text(blocked.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            )
+        cardItem {
+            row { SwitchRow(stringResource(R.string.privacy_read_receipts), current.readReceipts) { v -> settings.update { it.copy(readReceipts = v) } } }
+            row { SwitchRow(stringResource(R.string.privacy_link_previews), current.linkPreviews) { v -> settings.update { it.copy(linkPreviews = v) } } }
+        }
+        item { FooterText(stringResource(R.string.privacy_link_previews_footer)) }
+        cardItem {
+            row { SwitchRow(stringResource(R.string.privacy_typing), current.typingIndicator) { v -> settings.update { it.copy(typingIndicator = v) } } }
+            row { SwitchRow(stringResource(R.string.privacy_online), current.onlineAndLastSeen) { v -> settings.update { it.copy(onlineAndLastSeen = v) } } }
+        }
+        item { FooterText(stringResource(R.string.privacy_online_footer)) }
+        cardItem {
+            row {
+                SettingsItem(
+                    stringResource(R.string.privacy_blocked),
+                    Modifier.clickable(role = Role.Button) { showBlocked = true },
+                    value = blocked.size.toString(), chevron = true,
+                )
+            }
         }
     }
 }
@@ -129,17 +141,19 @@ private fun BlockedList(store: ChatStore, blocked: Set<String>, onBack: () -> Un
     BackHandler(onBack = onBack)
     SettingsPage(stringResource(R.string.privacy_blocked), onBack, modifier) {
         if (blocked.isEmpty()) item { FooterText(stringResource(R.string.privacy_blocked_empty)) }
-        items(blocked.sorted(), key = { it }) { id ->
-            val name = blockedName(store, id)
-            val label = stringResource(R.string.blocked_unblock_label, name)
-            ListItem(
-                headlineContent = { Text(name) },
-                trailingContent = {
-                    TextButton(onClick = { store.unblock(id) }, modifier = Modifier.semantics { contentDescription = label }) {
-                        Text(stringResource(R.string.blocked_unblock))
-                    }
-                },
-            )
+        else cardItem {
+            for (id in blocked.sorted()) row {
+                val name = blockedName(store, id)
+                val label = stringResource(R.string.blocked_unblock_label, name)
+                SettingsItem(
+                    name,
+                    trailing = {
+                        TextButton(onClick = { store.unblock(id) }, modifier = Modifier.semantics { contentDescription = label }) {
+                            Text(stringResource(R.string.blocked_unblock))
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -170,21 +184,23 @@ private fun AppLockRows(settings: SettingsStore, appLock: AppLock, auth: DeviceA
         if (!secure) apply() // only reachable to turn it off
         else auth.authenticate(prompt) { result -> if (result == AuthResult.Success) apply() }
     }
-    ListItem(
-        modifier = Modifier
-            .toggleable(value = on, enabled = canChange, role = Role.Switch, onValueChange = ::change),
-        headlineContent = { Text(title) },
-        supportingContent = {
-            Text(if (secure) stringResource(R.string.applock_subtitle, stringResource(R.string.app_name)) else stringResource(R.string.applock_needs_screen_lock))
-        },
-        trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = canChange) },
-    )
-    if (on) {
-        ChoiceRow(
-            stringResource(R.string.applock_after),
-            AppLockPolicy.DELAYS.map { Choice(it, stringResource(delayLabel(it))) },
-            AppLockPolicy.validDelay(current.lockAfterSeconds),
-        ) { seconds -> settings.update { it.copy(lockAfterSeconds = seconds) } }
+    val subtitle = if (secure) null else stringResource(R.string.applock_needs_screen_lock)
+    SettingsCard {
+        row {
+            SettingsItem(
+                title,
+                Modifier.toggleable(value = on, enabled = canChange, role = Role.Switch, onValueChange = ::change),
+                subtitle = subtitle,
+                trailing = { Switch(checked = on, onCheckedChange = null, enabled = canChange) },
+            )
+        }
+        if (on) row {
+            ChoiceRow(
+                stringResource(R.string.applock_after),
+                AppLockPolicy.DELAYS.map { Choice(it, stringResource(delayLabel(it))) },
+                AppLockPolicy.validDelay(current.lockAfterSeconds),
+            ) { seconds -> settings.update { it.copy(lockAfterSeconds = seconds) } }
+        }
     }
 }
 

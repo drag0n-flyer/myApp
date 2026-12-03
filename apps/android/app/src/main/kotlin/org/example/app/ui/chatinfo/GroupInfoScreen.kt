@@ -192,7 +192,7 @@ fun GroupInfoScreen(
         return
     }
 
-    Scaffold(modifier = modifier, topBar = { InfoBar(onBack) }) { padding ->
+    Scaffold(modifier = modifier, containerColor = org.example.app.ui.theme.appColors().groupedBackground, topBar = { InfoBar(onBack) }) { padding ->
         val sorted = remember(info.members, locale, profiles) { MemberOrder.sorted(info.members, ::nameOf, locale) }
         LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             item {
@@ -382,7 +382,6 @@ fun GroupInfoScreen(
         AlertDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text(stringResource(R.string.group_remove_title, nameOf(id))) },
-            text = { Text(stringResource(R.string.group_remove_body)) },
             confirmButton = { TextButton(onClick = { removeTarget = null; change { store.removeMember(chatId, id) } }) { Text(stringResource(R.string.group_act_remove)) } },
             dismissButton = { TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -402,6 +401,7 @@ fun GroupInfoScreen(
 @Composable
 private fun InfoBar(onBack: () -> Unit) {
     TopAppBar(
+        colors = org.example.app.ui.theme.groupedBarColors(),
         title = { Text(stringResource(R.string.info_title)) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back)) } },
     )

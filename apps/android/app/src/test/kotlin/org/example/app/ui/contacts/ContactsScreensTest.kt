@@ -65,7 +65,7 @@ class ContactsScreensTest {
         val opened = mutableListOf<String>()
         rule.setContent { AppTheme { MessageRequestsScreen(store(), onOpenChat = { opened += it }, onBack = {}) } }
         rule.onNodeWithText("Message requests").assertIsDisplayed()
-        rule.onNodeWithText("People not in your contacts land here. They can't ring you until you accept.").assertIsDisplayed()
+        rule.onNodeWithText("Their calls won't ring until you accept.").assertIsDisplayed()
         rule.onNodeWithText("Unknown Caller").performClick()
         assertEquals(listOf("chat-stranger1"), opened)
     }

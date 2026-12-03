@@ -72,7 +72,7 @@ class ProfileScreenTest {
         launch()
         rule.onNodeWithText("Ana").assertIsDisplayed()
         rule.onNodeWithText("Sign out").performClick()
-        rule.onNodeWithText("Sign out of this device? Your messages on this device will be removed.").assertIsDisplayed()
+        rule.onNodeWithText("Messages on this device are removed.").assertIsDisplayed()
         assertEquals(0, signOuts)
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
@@ -110,7 +110,7 @@ class ProfileScreenTest {
         failure = AccountError.Network
         launch()
         rule.onNodeWithText("Delete account").performClick()
-        rule.onNodeWithText("Delete your account? Your messages on this device are erased and can't be recovered.").assertIsDisplayed()
+        rule.onNodeWithText("Your account and messages are deleted for good.").assertIsDisplayed()
         assertEquals(0, deletes)
         rule.onAllNodesWithText("Delete account").onLast().performClick()
         rule.waitForIdle()

@@ -35,7 +35,7 @@ let riya = Contact(id: "riya", displayName: "Riya", username: "riya")
 }
 
 @Test func bannerTexts() {
-    #expect(CallBanner.videoLowered.text == "Weak network: video lowered to save your voice quality")
+    #expect(CallBanner.videoLowered.text == "Weak network. Video lowered.")
     #expect(CallBanner.audioOnly.text == "Switched to audio only")
 }
 

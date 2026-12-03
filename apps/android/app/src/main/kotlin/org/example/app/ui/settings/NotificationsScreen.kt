@@ -30,20 +30,22 @@ fun NotificationsScreen(
 ) {
     SettingsPage(stringResource(R.string.settings_notifications), onBack, modifier) {
         item { SectionHeader(stringResource(R.string.notif_alerts)) }
-        item {
-            val context = LocalContext.current
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button) {
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { }
-                },
-                leadingContent = { Icon(painterResource(R.drawable.ic_bell), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.notif_manage)) },
-                supportingContent = { Text(stringResource(R.string.notif_manage_subtitle)) },
-            )
+        cardItem {
+            row {
+                val context = LocalContext.current
+                SettingsItem(
+                    stringResource(R.string.notif_manage),
+                    Modifier.clickable(role = Role.Button) {
+                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { }
+                    },
+                    icon = R.drawable.ic_bell, chevron = true,
+                )
+            }
         }
         item { SectionHeader(stringResource(R.string.notif_delivery)) }
-        item {
+        cardItem {
+          row {
             val name = stringResource(
                 when (transport) {
                     PushTransport.Fcm -> R.string.notif_google
@@ -51,19 +53,19 @@ fun NotificationsScreen(
                     PushTransport.None -> R.string.notif_none
                 },
             )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.notif_delivered_through)) },
-                trailingContent = { Text(name) },
-            )
+            SettingsItem(stringResource(R.string.notif_delivered_through), value = name)
+          }
         }
         if (!canUseFullScreenIntent) {
-            item {
-                ListItem(
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenFullScreenSettings),
-                    headlineContent = { Text(stringResource(R.string.notif_full_screen)) },
-                    leadingContent = { Icon(painterResource(R.drawable.ic_call), contentDescription = null) },
-                    supportingContent = { Text(stringResource(R.string.notif_full_screen_subtitle)) },
-                )
+            cardItem {
+                row {
+                    SettingsItem(
+                        stringResource(R.string.notif_full_screen),
+                        Modifier.clickable(role = Role.Button, onClick = onOpenFullScreenSettings),
+                        subtitle = stringResource(R.string.notif_full_screen_subtitle),
+                        icon = R.drawable.ic_call, chevron = true,
+                    )
+                }
             }
         }
     }

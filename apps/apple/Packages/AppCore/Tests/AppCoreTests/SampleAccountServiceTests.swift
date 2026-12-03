@@ -75,6 +75,14 @@ import Testing
         await #expect(throws: AccountError.wrongServer) { _ = try await s.linkRequest(qrText: "https://other.example/link/x#y") }
     }
 
+    @Test func openServersReportNoInviteRequirement() async throws {
+        let needs = SampleAccountService()
+        #expect(try await needs.connect(host: "home.example.org").requiresInvite)
+        #expect(try await needs.connect(host: "open.example.org").requiresInvite == false)
+        let open = SampleAccountService(requiresInvite: false)
+        #expect(try await open.connect(host: "home.example.org").requiresInvite == false)
+    }
+
     @Test func recoveredFinishesOnboarding() {
         var f = OnboardingFlow(platform: .iPhone)
         f.alreadyHaveAccount()

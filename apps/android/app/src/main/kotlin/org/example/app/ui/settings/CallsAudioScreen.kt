@@ -15,14 +15,16 @@ fun CallsAudioScreen(settings: SettingsStore, onBack: () -> Unit, modifier: Modi
     val current by settings.settings.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.settings_calls_audio), onBack, modifier) {
         item { SectionHeader(stringResource(R.string.audio_noise)) }
-        items(NoiseSuppression.entries.toList(), key = { it.name }) { mode ->
-            val (title, subtitle) = when (mode) {
-                NoiseSuppression.Standard -> R.string.audio_standard to R.string.audio_standard_subtitle
-                NoiseSuppression.Enhanced -> R.string.audio_enhanced to R.string.audio_enhanced_subtitle
-                NoiseSuppression.Off -> R.string.audio_off to R.string.audio_off_subtitle
-            }
-            RadioRow(stringResource(title), stringResource(subtitle), current.noiseSuppression == mode) {
-                settings.update { it.copy(noiseSuppression = mode) }
+        cardItem {
+            for (mode in NoiseSuppression.entries) row {
+                val (title, subtitle) = when (mode) {
+                    NoiseSuppression.Standard -> R.string.audio_standard to null
+                    NoiseSuppression.Enhanced -> R.string.audio_enhanced to R.string.audio_enhanced_subtitle
+                    NoiseSuppression.Off -> R.string.audio_off to null
+                }
+                RadioRow(stringResource(title), subtitle?.let { stringResource(it) }, current.noiseSuppression == mode) {
+                    settings.update { it.copy(noiseSuppression = mode) }
+                }
             }
         }
     }

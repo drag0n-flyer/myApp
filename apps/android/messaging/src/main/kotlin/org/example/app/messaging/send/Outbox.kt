@@ -85,13 +85,29 @@ class Outbox(
     private val escrow: EscrowSealer?,
     private val syncOnce: suspend () -> Unit,
     private val readReceiptsEnabled: () -> Boolean,
+    /** How many inbox fetches in this process the server has answered (`InboxProcessor.okSyncs`). */
+    private val syncOk: () -> Long = { 0L },
+    /** True while the account is suspended (the client's own signal, the one its 60 s gate uses). */
+    private val accountSuspended: () -> Boolean = { false },
     private val fold: (String) -> String = { it.lowercase(Locale.ROOT) },
     private val onEscrowRejected: () -> Unit = {},
     private val log: (String) -> Unit = { System.err.println(it) },
 ) : ControlSender {
     private val flushing = Mutex()
 
+    /** [syncOk] when each row was queued in this process; a row from an earlier process counts from 0. */
+    private val queuedAtSync = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** [syncOk] when the account was last seen suspended: a sync must answer after that too. */
+    @Volatile private var suspendedAtSync = 0L
+
     // Queue
+
+    /** Drops the remembered sync count of rows that left the outbox outside [flush] (cancelled, swept, chat removed). */
+    fun forget(ids: Collection<String>) {
+        for (id in ids) queuedAtSync.remove(id)
+    }
+
+    internal fun remembers(id: String): Boolean = queuedAtSync.containsKey(id)
 
     /**
      * Stores the message as `sending` and adds its outbox row, in one transaction. Text is cut at 4096 grapheme
@@ -119,6 +135,7 @@ class Outbox(
             expiresAt = expiryOf(limited), caption = caption,
             linkPreview = (limited as? ContentEnvelope.Text)?.lp?.let(ContentCodec::linkPreviewJson),
         )
+        queuedAtSync[limited.id] = syncOk()
         repo.enqueueSend(message, OutboxRecord(limited.id, chatId, data, 0, now))
     }
 
@@ -131,6 +148,7 @@ class Outbox(
         val now = clock.now()
         val envelope = make(UUID.randomUUID().toString().lowercase(), now)
         val limited = if (envelope is ContentEnvelope.Edit) envelope.copy(t = TextLimit.truncate(envelope.t)) else envelope
+        queuedAtSync[limited.id] = syncOk()
         repo.enqueue(OutboxRecord(limited.id, chatId, ContentCodec.encode(limited), 0, now))
     }
 
@@ -139,7 +157,9 @@ class Outbox(
         // A row still holding the placeholder of an attachment that has not uploaded must never go out as it is.
         val stored = repo.message(messageId)?.let { ContentCodec.decode(it.envelope) }
         if (stored != null && stored.isPlaceholder()) return false
-        return repo.requeueSend(messageId, clock.now())
+        if (!repo.requeueSend(messageId, clock.now())) return false
+        queuedAtSync[messageId] = syncOk() // a retry starts again: an earlier answer says nothing about it
+        return true
     }
 
     /** `at + ttl` of a content message, null for everything else. */
@@ -174,7 +194,10 @@ class Outbox(
                 for (item in repo.dueOutboxHeads(clock.now())) {
                     if (item.chatId in blocked) continue
                     try {
-                        if (process(item)) progressed = true else blocked += item.chatId
+                        if (process(item)) {
+                            queuedAtSync.remove(item.messageId)
+                            progressed = true
+                        } else blocked += item.chatId
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -212,7 +235,24 @@ class Outbox(
         return when (attempt(envelope, item.chatId, item.messageId, stored)) {
             Outcome.Sent -> true.also { repo.completeSend(item.messageId, "sent") }
             Outcome.Failed -> true.also { repo.completeSend(item.messageId, "failed") }
-            Outcome.Waiting -> false
+            Outcome.Waiting -> { // a suspended answer
+                suspendedAtSync = syncOk()
+                false
+            }
+            Outcome.WaitingForMode -> {
+                // The chat's mode has not arrived: held, but not for ever. It fails by age only when the server has
+                // answered an inbox fetch since the row was queued (and since the account was last suspended), so
+                // that "the mode message is not there" is something the server said and not a guess; never while
+                // the account is suspended, when nothing can arrive.
+                val synced = syncOk()
+                if (accountSuspended()) {
+                    suspendedAtSync = synced
+                } else if (clock.now() - queuedAt > MAX_AGE_MS && synced > maxOf(queuedAtSync[item.messageId] ?: 0L, suspendedAtSync)) {
+                    repo.completeSend(item.messageId, "failed")
+                    return true
+                }
+                false
+            }
             Outcome.Retry -> {
                 // The age limit is applied here, after an attempt that answered with a retryable error that is not a
                 // suspended one: a row never fails by age before a request has gone out for it in this run.
@@ -242,7 +282,7 @@ class Outbox(
 
     // Sending
 
-    private enum class Outcome { Sent, Failed, Waiting, Retry }
+    private enum class Outcome { Sent, Failed, Waiting, WaitingForMode, Retry }
 
     private suspend fun attempt(envelope: ContentEnvelope, chatId: String, rowId: String, stored: StoredCiphertext?): Outcome = try {
         send(envelope, conversations.preferredConversation(chatId), stored) { conversationId, e -> repo.storeCiphertext(rowId, conversationId, e.epoch, e.ciphertext) }
@@ -250,7 +290,8 @@ class Outbox(
     } catch (e: OutboxError) {
         when (e) {
             OutboxError.Retryable -> Outcome.Retry
-            OutboxError.WaitingForMode, OutboxError.Suspended -> Outcome.Waiting
+            OutboxError.WaitingForMode -> Outcome.WaitingForMode
+            OutboxError.Suspended -> Outcome.Waiting
             OutboxError.ModeMismatch, OutboxError.EscrowFailed, is OutboxError.Rejected -> Outcome.Failed
         }
     } catch (e: CancellationException) {

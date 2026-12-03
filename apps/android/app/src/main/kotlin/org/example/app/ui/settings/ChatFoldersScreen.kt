@@ -38,35 +38,40 @@ fun ChatFoldersScreen(store: ChatStore, onBack: () -> Unit, modifier: Modifier =
     val renameLabel = stringResource(R.string.folders_rename)
 
     SettingsPage(stringResource(R.string.settings_folders), onBack, modifier) {
-        items(folders.filter { it.kind != ChatFolder.Kind.Custom }, key = { it.id }) { folder ->
-            ListItem(headlineContent = { Text(if (folder.kind == ChatFolder.Kind.All) stringResource(R.string.folder_all) else stringResource(R.string.folder_unread)) })
+        cardItem {
+            for (folder in folders.filter { it.kind != ChatFolder.Kind.Custom }) row {
+                SettingsItem(if (folder.kind == ChatFolder.Kind.All) stringResource(R.string.folder_all) else stringResource(R.string.folder_unread))
+            }
         }
-        item { FooterText(stringResource(R.string.folders_fixed_footer)) }
-        itemsIndexed(custom, key = { _, it -> it.id }) { index, folder ->
-            ListItem(
-                modifier = Modifier.clickable(onClickLabel = renameLabel, role = Role.Button) { renamingId = folder.id },
-                headlineContent = { Text(folder.name) },
-                trailingContent = {
-                    Row {
-                        if (index > 0) IconButton(onClick = { store.moveFolder(folder.id, index - 1) }) {
-                            Icon(painterResource(R.drawable.ic_arrow_up), contentDescription = stringResource(R.string.folders_move_up, folder.name))
-                        }
-                        if (index < custom.lastIndex) IconButton(onClick = { store.moveFolder(folder.id, index + 1) }) {
-                            Icon(painterResource(R.drawable.ic_arrow_down), contentDescription = stringResource(R.string.folders_move_down, folder.name))
-                        }
-                        IconButton(onClick = { deletingId = folder.id }) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.folders_delete, folder.name))
-                        }
-                    }
-                },
-            )
-        }
-        item {
-            ListItem(
-                modifier = Modifier.clickable(onClickLabel = stringResource(R.string.folders_new), role = Role.Button) { creating = true },
-                leadingContent = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.folders_new)) },
-            )
+        cardItem {
+            custom.forEachIndexed { index, folder ->
+                row {
+                    SettingsItem(
+                        folder.name,
+                        Modifier.clickable(onClickLabel = renameLabel, role = Role.Button) { renamingId = folder.id },
+                        trailing = {
+                            Row {
+                                if (index > 0) IconButton(onClick = { store.moveFolder(folder.id, index - 1) }) {
+                                    Icon(painterResource(R.drawable.ic_arrow_up), contentDescription = stringResource(R.string.folders_move_up, folder.name))
+                                }
+                                if (index < custom.lastIndex) IconButton(onClick = { store.moveFolder(folder.id, index + 1) }) {
+                                    Icon(painterResource(R.drawable.ic_arrow_down), contentDescription = stringResource(R.string.folders_move_down, folder.name))
+                                }
+                                IconButton(onClick = { deletingId = folder.id }) {
+                                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.folders_delete, folder.name))
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            row {
+                SettingsItem(
+                    stringResource(R.string.folders_new),
+                    Modifier.clickable(onClickLabel = stringResource(R.string.folders_new), role = Role.Button) { creating = true },
+                    icon = R.drawable.ic_add,
+                )
+            }
         }
     }
 
@@ -79,7 +84,7 @@ fun ChatFoldersScreen(store: ChatStore, onBack: () -> Unit, modifier: Modifier =
         AlertDialog(
             onDismissRequest = { deletingId = null },
             title = { Text(stringResource(R.string.folders_delete_title)) },
-            text = { Text(stringResource(R.string.folders_delete_body, folder.name)) },
+            text = { Text(stringResource(R.string.folders_delete_body)) },
             confirmButton = { TextButton(onClick = { store.deleteFolder(folder.id); deletingId = null }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) } },
         )

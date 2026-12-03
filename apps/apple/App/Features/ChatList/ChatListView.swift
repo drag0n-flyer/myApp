@@ -262,8 +262,6 @@ struct ChatListContent: View {
             if model.chats(in: .all).isEmpty, model.archivedChats.isEmpty, model.chatListQuery.isEmpty {
                 ContentUnavailableView {
                     Label("No chats yet", systemImage: "bubble.left.and.bubble.right")
-                } description: {
-                    Text("Start a conversation with someone from your contacts.")
                 } actions: {
                     if let newChat {
                         Button("Start a chat", action: newChat)

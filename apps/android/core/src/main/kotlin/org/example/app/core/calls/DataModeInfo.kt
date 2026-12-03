@@ -39,7 +39,6 @@ object DataModeInfo {
 
     fun subtitleKey(mode: DataMode): String? = when (mode) {
         DataMode.UltraLow -> "mode_ultra_low_subtitle"
-        DataMode.DataSaver -> "mode_data_saver_subtitle"
-        DataMode.Balanced, DataMode.High -> null
+        DataMode.DataSaver, DataMode.Balanced, DataMode.High -> null
     }
 }

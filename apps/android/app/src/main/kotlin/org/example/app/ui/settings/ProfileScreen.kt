@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import org.example.app.R
 import org.example.app.core.chats.Contact
 import org.example.app.ui.Avatar
+import org.example.app.ui.theme.appColors
 import org.example.app.ui.usernameText
 
 /**
@@ -93,53 +94,59 @@ fun ProfileScreen(
                 if (hasPhoto) TextButton(onClick = { viewModel.removePhoto() }, enabled = !busy) { Text(stringResource(R.string.profile_remove_photo)) }
             }
         }
-        item {
-            val editLabel = stringResource(R.string.profile_edit_name)
-            ListItem(
-                modifier = Modifier.clickable(enabled = !busy, onClickLabel = editLabel, role = Role.Button) { viewModel.openNameEditor() },
-                leadingContent = { Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                overlineContent = { Text(stringResource(R.string.ob_name)) },
-                headlineContent = { Text(me.displayName, style = MaterialTheme.typography.titleMedium) },
-                trailingContent = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            )
-            ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_key), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                overlineContent = { Text(stringResource(R.string.ob_username)) },
-                headlineContent = { Text(usernameText(me.username)) },
-                supportingContent = { Text(stringResource(R.string.profile_username_note)) },
-            )
+        cardItem {
+            row {
+                val editLabel = stringResource(R.string.profile_edit_name)
+                SettingsItem(
+                    stringResource(R.string.ob_name),
+                    Modifier.clickable(enabled = !busy, onClickLabel = editLabel, role = Role.Button) { viewModel.openNameEditor() },
+                    icon = R.drawable.ic_person, iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    value = me.displayName,
+                    trailing = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                )
+            }
+            row {
+                SettingsItem(
+                    stringResource(R.string.ob_username),
+                    icon = R.drawable.ic_key, iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    value = usernameText(me.username),
+                )
+            }
+            if (onMyQr != null) row {
+                SettingsItem(
+                    stringResource(R.string.my_qr_title),
+                    Modifier.clickable(role = Role.Button, onClick = onMyQr),
+                    icon = R.drawable.ic_qr_scan, iconTint = MaterialTheme.colorScheme.onSurfaceVariant, chevron = true,
+                )
+            }
         }
-        if (onMyQr != null) item {
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button, onClick = onMyQr),
-                leadingContent = { Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                headlineContent = { Text(stringResource(R.string.my_qr_title)) },
-                trailingContent = { Icon(painterResource(R.drawable.ic_chevron), contentDescription = null) },
-            )
+        cardItem {
+            row {
+                val danger = appColors().danger
+                val working = stringResource(R.string.profile_signing_out)
+                SettingsItem(
+                    stringResource(R.string.profile_sign_out),
+                    Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = SIGN_OUT },
+                    icon = R.drawable.ic_logout, iconTint = danger, titleColor = danger,
+                    trailing = if (state.busy == ProfileAction.SigningOut) ({
+                        CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
+                    }) else null,
+                )
+            }
         }
-        item { HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
-        item {
-            val working = stringResource(R.string.profile_signing_out)
-            ListItem(
-                modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = SIGN_OUT },
-                leadingContent = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                headlineContent = { Text(stringResource(R.string.profile_sign_out), color = MaterialTheme.colorScheme.error) },
-                trailingContent = if (state.busy == ProfileAction.SigningOut) ({
-                    CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
-                }) else null,
-            )
-        }
-        item {
-            val working = stringResource(R.string.profile_deleting)
-            ListItem(
-                modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = DELETE },
-                leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                headlineContent = { Text(stringResource(R.string.profile_delete), color = MaterialTheme.colorScheme.error) },
-                trailingContent = if (state.busy == ProfileAction.Deleting) ({
-                    CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
-                }) else null,
-            )
-            FooterText(stringResource(R.string.profile_delete_footer))
+        cardItem {
+            row {
+                val danger = appColors().danger
+                val working = stringResource(R.string.profile_deleting)
+                SettingsItem(
+                    stringResource(R.string.profile_delete),
+                    Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = DELETE },
+                    icon = R.drawable.ic_delete, iconTint = danger, titleColor = danger,
+                    trailing = if (state.busy == ProfileAction.Deleting) ({
+                        CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
+                    }) else null,
+                )
+            }
         }
         state.error?.let { message -> item { FooterText(stringResource(message), error = true) } }
     }
@@ -168,6 +175,7 @@ fun ProfileScreen(
     when (confirm) {
         SIGN_OUT -> AlertDialog(
             onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.profile_sign_out_title)) },
             text = { Text(stringResource(R.string.profile_sign_out_confirm)) },
             confirmButton = { TextButton(onClick = { confirm = null; viewModel.signOut() }) { Text(stringResource(R.string.profile_sign_out)) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },

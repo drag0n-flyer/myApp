@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -172,8 +173,11 @@ class LiveChatStoreGroupCreateTest {
         d.repo.setMyState(made.chatId, org.example.app.messaging.ports.MyState.LEFT)
         s.setMuted(made.chatId, true); s.settle() // any write reloads the lists
         assertEquals(org.example.app.core.groups.MyGroupState.Left, s.chats.value.single { it.id == made.chatId }.group!!.myState)
+        s.outbox.enqueue(org.example.app.messaging.content.ContentEnvelope.Text("q", 1L, "queued"), made.chatId)
+        assertTrue(s.outbox.remembers("q"))
         s.deleteChat(made.chatId); s.settle()
         assertTrue(s.chats.value.none { it.id == made.chatId })
         assertNull(d.repo.chat(made.chatId))
+        assertFalse(s.outbox.remembers("q"), "the queued row went with the chat")
     }
 }

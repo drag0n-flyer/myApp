@@ -52,9 +52,10 @@ struct ChatView: View {
     @State private var lastNewest: [Message] = []
     /// Set when this screen reacts to, edits or deletes a message, which may be older than the newest window.
     @State private var needsOlderRefresh = false
-    @State private var scrollTarget = ScrollTarget()
-    /// Bumped after a programmatic change of `scrollTarget` so the view reads it again.
-    @State private var scrollTick = 0
+    /// The message rows on screen. A plain object, so rows coming and going on a scroll redraw nothing.
+    @State private var onScreen = RowWatch()
+    /// The identity of the message list. A new number builds the list again, and a new list starts at the end.
+    @State private var listGeneration = 0
     /// How many times the scroll-to-newest button ran (shown to UI tests in debug builds only).
     @State private var scrollTaps = 0
     @State private var hits: [MessageHit] = []
@@ -236,33 +237,42 @@ struct ChatView: View {
 
     private static let bottomID = "chat-bottom"
 
-    /// Holds the id `scrollPosition(id:)` reads and writes. A plain class, so the system writing it during
-    /// ordinary scrolling does not redraw the chat; `scrollTick` is bumped to make a programmatic change take effect.
-    private final class ScrollTarget {
-        var id: String?
+    /// The message rows on screen, written by the rows as they come and go. A plain class held in view state, so
+    /// those writes redraw nothing; it is read when the screen needs the place the person is at.
+    private final class RowWatch {
+        var rows = VisibleRows()
     }
 
     /// Scrolls to the end of the chat. A far-away row of a lazy stack is only sized by estimate the first time,
-    /// so the scroll is repeated once it has been laid out.
+    /// so the scroll is repeated once it has been laid out. If the newest message is still not on screen after
+    /// that, the list is built again: a new list starts at the end (`defaultScrollAnchor`), whatever the scroll did.
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        // Two independent mechanisms: the scroll position binding and the proxy.
-        scrollTarget.id = nil
-        scrollTick += 1
         Task { @MainActor in
-            scrollTarget.id = Self.bottomID
-            scrollTick += 1
+            ChatDebug.count(.scrollBottom)
             proxy.scrollTo(Self.bottomID, anchor: .bottom)
             try? await Task.sleep(for: .milliseconds(200))
+            ChatDebug.count(.scrollBottom)
             proxy.scrollTo(Self.bottomID, anchor: .bottom)
+            try? await Task.sleep(for: .milliseconds(400))
+            let newest: String? = history.messages(newest: chat?.messages ?? []).last?.id
+            guard let newest, !onScreen.rows.contains(newest) else { return }
+            ChatDebug.count(.listRebuild)
+            listGeneration += 1
         }
     }
 
+    /// The message list. The scroll view proxy is the one way this screen moves it; the scroll view itself only
+    /// starts at the end and stays there (`defaultScrollAnchor`). There is deliberately no `scrollPosition(id:)`
+    /// binding and no `scrollTargetLayout()`: with them the system also tracked and kept a row at the edge of this
+    /// lazy stack, a second scroll mechanism beside the proxy, and scrolling up in a group with tall rows never
+    /// settled (the main thread stayed in one endless run of transactions and lazy stack placement).
     private func messages(_ chat: Chat) -> some View {
         let all = history.messages(newest: chat.messages)
         let rows = ChatTimeline.rows(messages: all, firstUnreadID: firstUnreadID, calendar: .current)
         let indexByID = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($1.id, $0) })
         let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
         let newestID = all.last?.id
+        ChatDebug.count(.listBody)
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
@@ -273,13 +283,12 @@ struct ChatView: View {
                     // Always the last child: the one target for every "go to the bottom".
                     Color.clear.frame(height: 1).id(Self.bottomID)
                 }
-                .scrollTargetLayout()
+                .chatScrollProbe()
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
             }
-            .scrollPosition(id: Binding(get: { _ = scrollTick; return scrollTarget.id }, set: { scrollTarget.id = $0 }),
-                            anchor: .bottom)
             .defaultScrollAnchor(.bottom)
+            .id(listGeneration)
             .background(AppColor.chatWallpaper)
             .overlay {
                 if all.isEmpty {
@@ -300,13 +309,8 @@ struct ChatView: View {
             }
             #if DEBUG
             .overlay(alignment: .topLeading) {
-                // Lets UI tests see that the button's action ran. Not in release builds.
-                Color.clear
-                    .frame(width: 1, height: 1)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Scroll button taps")
-                    .accessibilityValue("\(scrollTaps)")
-                    .accessibilityIdentifier("chat.debug.scrollTaps")
+                // Lets UI tests see that the button's action ran, and the chat counters. Not in release builds.
+                ChatDebugElements(scrollTaps: scrollTaps)
             }
             #endif
             .onChange(of: newestID) { _, new in
@@ -316,7 +320,13 @@ struct ChatView: View {
             }
             .onChange(of: firstUnreadID) { _, new in
                 guard new != nil else { return }
-                Task { @MainActor in proxy.scrollTo(ChatRow.unreadMarker.id, anchor: .top) }
+                // No anchor: the least movement that shows the marker. A marker already on screen (a few unread
+                // messages) moves nothing; one further up comes to the top edge. A top anchor would ask for a place
+                // the list cannot reach when the unread messages are shorter than the screen.
+                Task { @MainActor in
+                    ChatDebug.count(.scrollMarker)
+                    proxy.scrollTo(ChatRow.unreadMarker.id)
+                }
             }
             .onChange(of: jump) { _, request in
                 guard let request else { return }
@@ -392,20 +402,44 @@ struct ChatView: View {
             )
             // A new run (another sender, or a pause) gets a little air; joined bubbles stay close.
             .padding(.top, BubbleRun.at(indexByID[message.id] ?? -1, in: all).joinsAbove ? 0 : 6)
-            .onAppear {
-                if message.id == newestID {
-                    tracker.setAtBottom(true, newestID: newestID)
-                    // Back at the bottom: now it is safe to drop far-away loaded pages.
-                    history.trimIfNeeded()
-                }
-                if let index = indexByID[message.id], history.pager.shouldLoad(oldestVisibleIndex: index) {
-                    loadOlder(chat: chat, keeping: message.id, proxy: proxy)
-                }
-            }
-            .onDisappear {
-                if message.id == newestID { tracker.setAtBottom(false, newestID: newestID) }
-            }
+            .onAppear { rowAppeared(message.id, index: indexByID[message.id], newestID: newestID, chat: chat, proxy: proxy) }
+            .onDisappear { rowDisappeared(message.id, newestID: newestID) }
         }
+    }
+
+    /// A message row came on screen. View state is written only when it changes: a row that shows again in the
+    /// same place redraws nothing.
+    private func rowAppeared(_ id: String, index: Int?, newestID: String?, chat: Chat, proxy: ScrollViewProxy) {
+        ChatDebug.count(.rowAppear)
+        onScreen.rows.appeared(id)
+        if id == newestID {
+            ChatDebug.count(.newestAppear)
+            setAtBottom(true, newestID: newestID)
+            // Back at the bottom: now it is safe to drop far-away loaded pages.
+            if history.needsTrim { history.trimIfNeeded() }
+        }
+        if let index, history.pager.shouldLoad(oldestVisibleIndex: index) {
+            loadOlder(chat: chat, keeping: id, proxy: proxy)
+        }
+    }
+
+    private func rowDisappeared(_ id: String, newestID: String?) {
+        ChatDebug.count(.rowDisappear)
+        onScreen.rows.disappeared(id)
+        if id == newestID {
+            ChatDebug.count(.newestDisappear)
+            // Still on screen when the list was built again and its new copy of the row is already there.
+            setAtBottom(onScreen.rows.contains(id), newestID: newestID)
+        }
+    }
+
+    /// Records whether the newest message is on screen, storing the tracker only when that changed it.
+    private func setAtBottom(_ value: Bool, newestID: String?) {
+        var next: NewestTracker = tracker
+        next.setAtBottom(value, newestID: newestID)
+        guard next != tracker else { return }
+        tracker = next
+        ChatDebug.count(.atBottomChange)
     }
 
     private func scrollButton(count: Int, action: @escaping () -> Void) -> some View {
@@ -448,6 +482,7 @@ struct ChatView: View {
 
     /// After a store change: keep messages that left the newest window, fill gaps, refresh loaded older ones.
     private func syncHistory() {
+        ChatDebug.count(.syncHistory)
         guard let chat else { return }
         // Store changes in other chats (receipts and so on) cost this screen nothing.
         let changed = chat.messages != lastNewest
@@ -473,11 +508,15 @@ struct ChatView: View {
 
     /// Loads the next older page and keeps `anchorID` (the row that triggered it) where it was on screen.
     private func loadOlder(chat: Chat, keeping anchorID: String, proxy: ScrollViewProxy) {
+        ChatDebug.count(.loadOlder)
         var next = history
         let added = next.loadPage(newest: chat.messages) { before, _ in model.olderMessages(in: chatID, before: before) }
         history = next
         if added > 0 {
-            Task { @MainActor in proxy.scrollTo(anchorID, anchor: .top) }
+            Task { @MainActor in
+                ChatDebug.count(.scrollKeep)
+                proxy.scrollTo(anchorID, anchor: .top)
+            }
         }
     }
 
@@ -488,10 +527,13 @@ struct ChatView: View {
         history = trial
         // We are about to scroll away from the bottom; no trimming until the person is back there.
         if !chat.messages.contains(where: { $0.id == id }) {
-            tracker.setAtBottom(false, newestID: chat.messages.last?.id)
+            setAtBottom(false, newestID: chat.messages.last?.id)
         }
         if flash { highlightID = id }
-        Task { @MainActor in withAnimation { proxy.scrollTo(id, anchor: flash ? .center : .bottom) } }
+        Task { @MainActor in
+            ChatDebug.count(.scrollJump)
+            withAnimation { proxy.scrollTo(id, anchor: flash ? .center : .bottom) }
+        }
         guard flash else { return }
         Task {
             try? await Task.sleep(for: .seconds(1.5))
@@ -614,7 +656,7 @@ struct ChatView: View {
             return
         }
         // Your own message always scrolls into view.
-        tracker.setAtBottom(true, newestID: history.messages(newest: chat.messages).last?.id)
+        setAtBottom(true, newestID: history.messages(newest: chat.messages).last?.id)
         model.send(.text(text), in: chatID, replyTo: replyingTo?.id, preview: previews.cardToSend(for: text))
         previews.reset()
         model.composerSent(chatID: chatID)
@@ -638,9 +680,10 @@ struct ChatView: View {
     /// Opens the search bar, remembering where the chat was so closing the bar can return there.
     private func startSearch() {
         if !searching {
-            let newest = history.messages(newest: chat?.messages ?? []).last?.id
-            let place = scrollTarget.id
-            searchAnchor = SearchAnchor(messageID: tracker.atBottom || place == Self.bottomID ? nil : place, newestID: newest)
+            let ids: [String] = history.messages(newest: chat?.messages ?? []).map(\.id)
+            // The lowest message on screen; at the end of the chat there is no place to keep.
+            let place: String? = tracker.atBottom ? nil : onScreen.rows.bottomMost(in: ids)
+            searchAnchor = SearchAnchor(messageID: place, newestID: ids.last)
         }
         searching = true
         Task { @MainActor in searchFocused = true }
@@ -797,7 +840,7 @@ struct RequestActionsBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text("This person isn't in your contacts. Their calls won't ring until you accept.")
+            Text("Not in your contacts. Calls won't ring until you accept.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -824,7 +867,7 @@ struct RequestActionsBar: View {
             Button("Report", role: .destructive) { model.report(chatID: chat.id) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The last 10 messages will be sent to the server admin.")
+            Text("The last 10 messages go to the server admin.")
         }
         .padding()
         .glassBackground(in: RoundedRectangle(cornerRadius: 24))

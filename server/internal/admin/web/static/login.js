@@ -73,7 +73,7 @@ codeForm.addEventListener("submit", async (event) => {
   } catch (err) {
     document.getElementById("code").value = "";
     if (err instanceof ApiError && err.status === 401) {
-      show("That code did not work, or the sign-in timed out. Check the code, or start again.");
+      show("Wrong code, or sign-in timed out. Try again.");
     } else {
       failure(err);
     }
@@ -99,7 +99,7 @@ setupForm.addEventListener("submit", async (event) => {
   const password = document.getElementById("setup-password").value;
   const confirm = document.getElementById("setup-confirm").value;
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
-    show("The username must be 3 to 32 characters: letters, digits, dot, underscore or hyphen.");
+    show("Username: 3–32 letters, digits, . _ or -");
     return;
   }
   if ([...password].length < 12) {

@@ -47,12 +47,6 @@ struct LinkedDevicesView: View {
                 }
             } header: {
                 Text("Devices that can read your messages")
-            } footer: {
-                #if os(iOS)
-                Text("Remove a device you no longer use. It stops receiving new messages straight away.")
-                #else
-                Text("Remove a device you no longer use. To add one, open \(AppBrand.name) on the new device, choose \"I already have an account\" and scan its code with your iPhone.")
-                #endif
             }
             #if os(iOS)
             Section {
@@ -60,7 +54,7 @@ struct LinkedDevicesView: View {
                     .formRowButton()
                     .accessibilityIdentifier("devices.link")
             } footer: {
-                Text("On the new device, choose \"I already have an account\", then scan the code it shows.")
+                Text("On the new device, choose “I have an account”.")
             }
             #endif
         }
@@ -79,7 +73,7 @@ struct LinkedDevicesView: View {
             Button("Remove", role: .destructive) { Task { removeError = await model.removeDevice(id: device.id) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("This device will sign out and stop receiving your messages.")
+            Text("It's signed out and gets no new messages.")
         }
         .alert(removeError?.message ?? "", isPresented: Binding(get: { removeError == .suspended }, set: { if !$0 { removeError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -106,7 +100,7 @@ private struct ScanLinkCodeView: View {
                         QRScannerView { text in
                             Task { await read(text) }
                         }
-                        Text("Point your camera at the QR code on your Mac.")
+                        Text("Scan the code on your new device")
                             .multilineTextAlignment(.center)
                             .font(.callout)
                             .foregroundStyle(.secondary)

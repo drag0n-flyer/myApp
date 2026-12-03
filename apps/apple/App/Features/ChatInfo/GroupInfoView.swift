@@ -60,13 +60,13 @@ struct GroupInfoView: View {
                 .accessibilityIdentifier("groupinfo.leave.confirm")
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You will stop getting its messages. Its history stays on this device until you delete the chat.")
+            Text("You won't get new messages. Old ones stay here.")
         }
         .confirmationDialog("Report this chat?", isPresented: $confirmReport, titleVisibility: .visible) {
             Button("Report", role: .destructive) { model.report(chatID: chatID) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The last 10 messages will be sent to the server admin.")
+            Text("The last 10 messages go to the server admin.")
         }
         .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete chat", role: .destructive) {
@@ -76,7 +76,7 @@ struct GroupInfoView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Its messages and files are removed from this device.")
+            Text("Removed from this device only.")
         }
         .confirmationDialog(
             pendingRemoval.map { String(localized: "Remove \(displayName($0)) from this group?") } ?? "",
@@ -94,7 +94,7 @@ struct GroupInfoView: View {
             Button("Make owner") { run { await model.setRole(chatID: chatID, account: member.accountID, role: .owner) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("You will become an admin.")
+            Text("You'll become an admin.")
         }
         .alert(message.map { LocalizedStringKey($0) } ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") {}

@@ -107,7 +107,7 @@ class CallScreenTest {
     fun bannerSequenceMatchesTheDesign() {
         launch(video = true)
         engine.simulate(SimulatedNetwork.Weak)
-        rule.onNodeWithText("Weak network: video lowered to save your voice quality").assertIsDisplayed()
+        rule.onNodeWithText("Weak network. Video lowered.").assertIsDisplayed()
         engine.simulate(SimulatedNetwork.VeryWeak)
         rule.onNodeWithText("Switched to audio only").assertIsDisplayed()
         engine.simulate(SimulatedNetwork.Lost)

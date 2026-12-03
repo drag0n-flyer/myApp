@@ -69,7 +69,7 @@ struct ChatInfoView: View {
                 Section {
                     if chat.modeMismatch {
                         // Sending is paused; this replaces the encryption line (Messaging Design 18).
-                        Label("The server's settings for this chat don't match the ones it started with. Sending is paused to keep your messages private.",
+                        Label("Sending paused: the server changed this chat's settings.",
                               systemImage: "exclamationmark.triangle")
                             .foregroundStyle(AppColor.danger)
                             .accessibilityIdentifier("chatinfo.mismatch")
@@ -84,7 +84,7 @@ struct ChatInfoView: View {
                         }
                     }
                     if model.supportsSafetyNumbers, model.membersUnreadable(for: chatID) {
-                        Label("Can't check the devices in this chat right now, so the safety number is hidden.",
+                        Label("Safety number hidden. Can't check devices now.",
                               systemImage: "exclamationmark.triangle")
                             .accessibilityIdentifier("chatinfo.membersUnreadable")
                     } else if model.supportsSafetyNumbers {
@@ -117,7 +117,7 @@ struct ChatInfoView: View {
             Button("Report", role: .destructive) { model.report(chatID: chatID) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The last 10 messages will be sent to the server admin.")
+            Text("The last 10 messages go to the server admin.")
         }
         .confirmationDialog("Block this person?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block", role: .destructive) {
@@ -125,6 +125,8 @@ struct ChatInfoView: View {
                 dismiss()
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("They can't message or call you.")
         }
     }
 
@@ -157,7 +159,7 @@ private struct VerifyView: View {
         NavigationStack {
             VStack(spacing: 20) {
                 if let number = model.safetyNumber(for: chatID) {
-                    Text("Compare these numbers with \(name). If they match, your chat is safe.")
+                    Text("Compare these numbers with \(name) in person or on a call.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
@@ -173,10 +175,6 @@ private struct VerifyView: View {
                         get: { number.isVerified },
                         set: { model.setVerified($0, chatID: chatID) }))
                         .accessibilityIdentifier("verify.toggle")
-                    Text("If the numbers change, someone added or changed a device. Compare them again.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 } else {
                     Text("Send a message first to see the safety number.")
                         .multilineTextAlignment(.center)

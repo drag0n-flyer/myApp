@@ -36,7 +36,7 @@ public enum DataModePolicy {
 
     public static func sheetOptions(server: ServerPolicy, settings: CallSettings, network: NetworkType, inCall: ModePreference?) -> [DataSheetOption] {
         let selected = inCall ?? settings.callDataMode
-        let auto = DataSheetOption(preference: .auto, title: "Auto", subtitle: "Best your network allows",
+        let auto = DataSheetOption(preference: .auto, title: "Auto", subtitle: nil,
                                    estimate: nil, note: nil, isEnabled: true, isSelected: selected == .auto)
         let modes = DataMode.allCases.map { mode -> DataSheetOption in
             var note: String?

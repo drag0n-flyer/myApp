@@ -16,8 +16,6 @@ struct ChatFoldersView: View {
                 ForEach(model.folders.filter { $0.kind != .custom }) { folder in
                     Label(model.folderChipTitle(folder), systemImage: "lock").foregroundStyle(.secondary)
                 }
-            } footer: {
-                Text("All and Unread are always there.")
             }
             Section {
                 ForEach(custom) { folder in

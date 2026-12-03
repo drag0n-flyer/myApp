@@ -69,62 +69,59 @@ fun LinkedDevicesScreen(
     LaunchedEffect(refreshes) { refreshes.collect { reload++ } }
 
     SettingsPage(stringResource(R.string.settings_linked_devices), onBack, modifier) {
-        if (loadFailed) item {
-            ListItem(
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                headlineContent = { Text(stringResource(R.string.devices_load_failed)) },
-                trailingContent = { TextButton(onClick = { reload++ }) { Text(stringResource(R.string.try_again)) } },
-            )
+        if (loadFailed) cardItem {
+            row {
+                SettingsItem(
+                    stringResource(R.string.devices_load_failed),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    trailing = { TextButton(onClick = { reload++ }) { Text(stringResource(R.string.try_again)) } },
+                )
+            }
         }
-        if (removeFailed) item {
-            ListItem(
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                headlineContent = { Text(stringResource(R.string.devices_remove_failed), color = MaterialTheme.colorScheme.error) },
-            )
+        if (removeFailed) cardItem {
+            row {
+                SettingsItem(
+                    stringResource(R.string.devices_remove_failed),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    titleColor = MaterialTheme.colorScheme.error,
+                )
+            }
         }
-        items(devices, key = { it.id }) { device ->
-            val name = device.name
-            ListItem(
-                leadingContent = {
-                    Icon(
-                        painterResource(if (device.platform == DevicePlatform.Mac) R.drawable.ic_settings else R.drawable.ic_phone),
-                        contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                headlineContent = { Text(name) },
-                supportingContent = {
-                    Column {
-                        Text(stringResource(platformName(device.platform)))
-                        Text(
-                            if (device.isThisDevice) stringResource(R.string.devices_active_now)
-                            else stringResource(R.string.devices_last_active, relative(device.lastActive, now())),
-                        )
-                    }
-                },
-                trailingContent = if (device.isThisDevice) null else {
-                    {
-                        IconButton(onClick = { removingId = device.id }) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.devices_remove, name))
+        if (devices.isNotEmpty()) cardItem {
+            for (device in devices) row {
+                val name = device.name
+                SettingsItem(
+                    name,
+                    subtitle = if (device.isThisDevice) stringResource(R.string.devices_active_now)
+                        else stringResource(R.string.devices_last_active, relative(device.lastActive, now())),
+                    icon = if (device.platform == DevicePlatform.Mac) R.drawable.ic_settings else R.drawable.ic_phone,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    trailing = if (device.isThisDevice) null else {
+                        {
+                            IconButton(onClick = { removingId = device.id }) {
+                                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.devices_remove, name))
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
-        item {
-            val label = stringResource(R.string.devices_link)
-            ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                headlineContent = { Text(label, color = MaterialTheme.colorScheme.primary) },
-                modifier = Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = onLinkDevice),
-            )
+        cardItem {
+            row {
+                val label = stringResource(R.string.devices_link)
+                SettingsItem(
+                    label,
+                    Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = onLinkDevice),
+                    icon = R.drawable.ic_add, titleColor = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
-        item { FooterText(stringResource(R.string.devices_footer)) }
     }
     removing?.let { device ->
         AlertDialog(
             onDismissRequest = { removingId = null },
             title = { Text(stringResource(R.string.devices_remove_title)) },
-            text = { Text(device.name) },
+            text = { Text(stringResource(R.string.devices_remove_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     removingId = null

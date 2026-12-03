@@ -81,6 +81,7 @@ final class MacLayoutTests: XCTestCase {
         let app = XCUIApplication.launched(skipOnboarding: false)
         XCTAssertTrue(app.element("welcome.haveaccount").waitToExist())
         XCTAssertTrue(app.element("welcome.start").exists)   // the Mac can create an account too
+        XCTAssertTrue(app.element("welcome.otherserver").exists)
         app.element("welcome.haveaccount").click()
         XCTAssertTrue(app.element("link.qr").waitToExist())
     }

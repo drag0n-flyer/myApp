@@ -59,6 +59,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.compose.foundation.layout.Box
+import org.example.app.core.calls.DataModePolicy
+import org.example.app.ui.keyString
 import org.example.app.core.calls.CallPhase
 import org.example.app.core.calls.SimulatedCallEngine
 import org.example.app.ui.call.CallScreen
@@ -457,7 +459,14 @@ fun AppRoot(
                     } else {
                         var devices by remember { mutableIntStateOf(0) }
                         LaunchedEffect(Unit) { devices = runCatching { graph.accountService.devices().size }.getOrDefault(0) }
-                        SettingsScreen(graph.chatStore.meState.collectAsStateWithLifecycle().value, graph.serverPolicy.host, devices, onOpen = { nav.navigate(it.route) }, onOpenProfile = { nav.navigate(PROFILE) })
+                        val connection by graph.connectionStatus.collectAsStateWithLifecycle()
+                        val userSettings by graph.settingsStore.settings.collectAsStateWithLifecycle()
+                        val dataLabel = keyString(DataModePolicy.stripLabelKey(graph.serverPolicy, userSettings.call, graph.network))
+                        SettingsScreen(
+                            graph.chatStore.meState.collectAsStateWithLifecycle().value, graph.serverPolicy.host, devices,
+                            onOpen = { nav.navigate(it.route) }, onOpenProfile = { nav.navigate(PROFILE) },
+                            connection = connection, dataLabel = dataLabel,
+                        )
                     }
                 }
                 }

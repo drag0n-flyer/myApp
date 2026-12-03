@@ -78,7 +78,7 @@ class PrivacyScreenTest {
     fun linkPreviewsIsOffByDefaultWithItsFooterAndCanBeTurnedOn() {
         launch()
         rule.onNodeWithText("Link previews").assertIsDisplayed().assertIsOff()
-        rule.onNodeWithText("To make a preview, your device contacts the website, which learns your IP address.").assertIsDisplayed()
+        rule.onNodeWithText("Websites you preview see your IP address.").assertIsDisplayed()
         assertEquals(false, settings.settings.value.linkPreviews)
         rule.onNodeWithText("Link previews").performClick()
         rule.waitForIdle()
@@ -104,7 +104,7 @@ class PrivacyScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("By email").assertIsOff()
         assertEquals(false, settings.settings.value.findByEmail)
-        rule.onNodeWithText("Something went wrong on the server. Try again later.").assertIsDisplayed()
+        rule.onNodeWithText("Server problem. Try again later.").assertIsDisplayed()
     }
 
     @Test
@@ -114,7 +114,7 @@ class PrivacyScreenTest {
         rule.onNodeWithText("By email").performClick()
         rule.waitForIdle()
         assertEquals(false, settings.settings.value.findByEmail)
-        rule.onNodeWithText("Can't reach the server. Check your connection and try again.").assertIsDisplayed()
+        rule.onNodeWithText("No connection. Try again.").assertIsDisplayed()
     }
 
     @Test

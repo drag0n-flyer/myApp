@@ -24,7 +24,7 @@ function render(o) {
       card("Live connections", formatNumber(o.connections)),
       card("Pushes sent", push.enabled ? formatNumber(push.sent) : "Off", !push.enabled),
       card("Pushes failed", push.enabled ? formatNumber(push.failed) : "Off", !push.enabled),
-      card("Call relays", calls.enabled ? formatNumber((calls.relays || []).length) : "Off", !calls.enabled),
+      card("Call servers", calls.enabled ? formatNumber((calls.relays || []).length) : "Off", !calls.enabled),
     ),
   );
   root.appendChild(
@@ -39,11 +39,11 @@ function render(o) {
       ]),
     ),
   );
-  const relays = el("section", { className: "panel" }, el("h2", {}, "Call relays"));
+  const relays = el("section", { className: "panel" }, el("h2", {}, "Call servers"));
   if (!calls.enabled) {
-    relays.appendChild(el("p", { className: "muted" }, "Calls are off on this server."));
+    relays.appendChild(el("p", { className: "muted" }, "Calls are off."));
   } else if ((calls.relays || []).length === 0) {
-    relays.appendChild(el("p", { className: "muted" }, "No call relays are set up."));
+    relays.appendChild(el("p", { className: "muted" }, "No call servers set up."));
   } else {
     const rows = calls.relays.map((r) => [
       r.host,
@@ -51,10 +51,10 @@ function render(o) {
       badge(r.healthy ? "Working" : "Not answering", r.healthy ? "ok" : "bad"),
       r.healthy && typeof r.rttMs === "number" ? r.rttMs + " ms" : "—",
     ]);
-    relays.appendChild(table("Call relays", ["Host", "Region", "State", "Reply time"], rows));
+    relays.appendChild(table("Call servers", ["Host", "Region", "State", "Reply time"], rows));
   }
   root.appendChild(relays);
-  root.appendChild(el("p", { className: "muted" }, "Updated " + new Date().toLocaleTimeString() + ". This page refreshes every 30 seconds."));
+  root.appendChild(el("p", { className: "muted" }, "Updated " + new Date().toLocaleTimeString()));
 }
 
 async function load(background) {

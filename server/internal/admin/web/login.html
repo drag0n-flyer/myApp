@@ -15,11 +15,11 @@
 <h1 id="title">Sign in</h1>
 <div id="notice"></div>
 <form id="setup-form" class="login" method="post" novalidate hidden>
-<p>There is no admin yet. Choose the username and password of the first admin. Anyone who can open this page can do this, so do it now.</p>
+<p>No admin yet. Anyone who opens this page can create one, so do it now.</p>
 <div class="field">
 <label for="setup-username">Username</label>
 <input type="text" id="setup-username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
-<p class="hint">3 to 32 characters: letters, digits, dot, underscore or hyphen.</p>
+<p class="hint">3–32 letters, digits, . _ or -</p>
 </div>
 <div class="field">
 <label for="setup-password">Password</label>
@@ -44,7 +44,7 @@
 <button type="submit" id="sign-in">Sign in</button>
 </form>
 <form id="code-form" class="login" method="post" novalidate hidden>
-<p>Enter the 6-digit code from your authenticator app.</p>
+<p>Code from your authenticator app</p>
 <div class="field">
 <label for="code">Code</label>
 <input type="text" id="code" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>

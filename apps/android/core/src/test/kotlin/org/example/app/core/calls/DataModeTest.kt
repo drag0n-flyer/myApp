@@ -12,7 +12,7 @@ class DataModeTest {
             DataMode.entries.map(DataModeInfo::titleKey),
         )
         assertEquals("mode_ultra_low_subtitle", DataModeInfo.subtitleKey(DataMode.UltraLow))
-        assertEquals("mode_data_saver_subtitle", DataModeInfo.subtitleKey(DataMode.DataSaver))
+        assertNull(DataModeInfo.subtitleKey(DataMode.DataSaver))
         assertNull(DataModeInfo.subtitleKey(DataMode.Balanced))
         assertNull(DataModeInfo.subtitleKey(DataMode.High))
         assertEquals("mode_auto", ModePreference.Auto.titleKey)

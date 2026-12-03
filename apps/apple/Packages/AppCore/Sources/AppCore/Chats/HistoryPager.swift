@@ -140,10 +140,14 @@ public struct ChatHistory: Sendable {
         }
     }
 
+    /// True when `trimIfNeeded` would drop messages. A view checks it first, so that returning to the bottom
+    /// writes its state only when there is something to trim.
+    public var needsTrim: Bool { older.count > Self.trimAbove }
+
     /// Keeps only the newest `trimTo` older messages when more than `trimAbove` are loaded; paging reloads the rest.
     /// Call it only while the newest message is on screen (and after a sync, or on returning to the bottom).
     public mutating func trimIfNeeded() {
-        guard older.count > Self.trimAbove else { return }
+        guard needsTrim else { return }
         older = Array(older.suffix(Self.trimTo))
         pager = HistoryPager()
     }
@@ -161,7 +165,8 @@ public struct ChatHistory: Sendable {
 }
 
 /// Follows new messages while the newest one is on screen; otherwise counts them for the scroll button.
-public struct NewestTracker: Sendable {
+/// Equatable so a view stores it only when it changed (a row appearing again must not redraw the chat).
+public struct NewestTracker: Sendable, Equatable {
     public private(set) var atBottom = true
     private var anchorID: String?
 
@@ -184,5 +189,31 @@ public struct NewestTracker: Sendable {
     public func unseenCount(in messages: [Message]) -> Int {
         guard !atBottom, let anchorID, let index = messages.lastIndex(where: { $0.id == anchorID }) else { return 0 }
         return messages.count - index - 1
+    }
+}
+
+/// The message rows on screen now. A view keeps it outside its state (rows come and go on every scroll, and that
+/// must redraw nothing) and reads it when it needs the place the person is at.
+///
+/// Rows are counted, not just noted: when a list is built again the new copy of a row can appear before the old
+/// copy disappears, and the row is on screen the whole time.
+public struct VisibleRows: Sendable, Equatable {
+    private var counts: [String: Int] = [:]
+
+    public init() {}
+
+    public mutating func appeared(_ id: String) { counts[id, default: 0] += 1 }
+
+    public mutating func disappeared(_ id: String) {
+        guard let count = counts[id] else { return }
+        counts[id] = count > 1 ? count - 1 : nil
+    }
+
+    public func contains(_ id: String) -> Bool { counts[id] != nil }
+
+    /// The lowest row on screen: the last ID of `order` (oldest first) that is visible, or nil when none is.
+    /// IDs that are no longer in `order` (a deleted or trimmed message) are ignored.
+    public func bottomMost(in order: [String]) -> String? {
+        order.last(where: contains)
     }
 }

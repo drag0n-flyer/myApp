@@ -68,6 +68,14 @@ class InboxProcessor(
     /** Receives each drain's results as one batch, before [onApplied] (the delivered receipts: one per chat per batch). */
     var onBatch: (suspend (List<AppliedResult>) -> Unit)? = null
 
+    /**
+     * How many fetches in this process read to the end of the inbox, with everything they brought processed. A message
+     * that waits for something the inbox should bring (the chat's mode) may only be given up on after one of these has
+     * come after it was queued.
+     */
+    @Volatile var okSyncs: Long = 0L
+        private set
+
     private sealed interface Step {
         data class Done(val applied: AppliedResult?) : Step
         /** Not processed and not dropped (a busy engine, a failed write, a network error): the raw row stays. */
@@ -97,9 +105,10 @@ class InboxProcessor(
     suspend fun syncCollecting(maxItems: Int = Int.MAX_VALUE): SyncOutcome {
         var fetched = 0
         var failure: Exception? = null
+        var reachedEnd = false
         fetchSection.withLock {
             try {
-                fetch(maxItems) { fetched = it }
+                reachedEnd = fetch(maxItems) { fetched = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -107,14 +116,18 @@ class InboxProcessor(
             }
         }
         val results = drain()
+        // An answer that says "there is nothing more for this device": the fetch read to the end of the inbox (it was
+        // not stopped by its own limit and did not fail), and everything it brought is processed.
+        if (failure == null && reachedEnd && repo.rawItems(1).isEmpty()) okSyncs += 1
         return SyncOutcome(fetched, results, failure)
     }
 
-    private suspend fun fetch(maxItems: Int, progress: (Int) -> Unit = {}): Int {
+    /** True when the fetch read to the end of the inbox, false when [maxItems] stopped it first. */
+    private suspend fun fetch(maxItems: Int, progress: (Int) -> Unit = {}): Boolean {
         var fetched = 0
         while (fetched < maxItems) {
             val page = server.inbox(storedCursor(), minOf(PAGE_SIZE, maxItems - fetched))
-            val last = page.items.maxOfOrNull { it.cursor } ?: break
+            val last = page.items.maxOfOrNull { it.cursor } ?: return true
             // A `members` item has nothing to decrypt: it is an event, not a raw row.
             repo.transaction {
                 repo.insertRaw(page.items.filter { it.kind != "members" }.map(::raw))
@@ -132,9 +145,9 @@ class InboxProcessor(
             }
             fetched += page.items.size
             progress(fetched)
-            if (!page.more) break
+            if (!page.more) return true
         }
-        return fetched
+        return false
     }
 
     private fun storedCursor(): Long? = repo.get(CURSOR_KEY)?.decodeToString()?.toLongOrNull()

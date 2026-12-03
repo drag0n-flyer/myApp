@@ -67,7 +67,7 @@ class LicensesScreenTest {
     fun aPendingComponentSaysItsTextComesLater() {
         rule.setContent { AppTheme { LicensesScreen(OssNotices.parse(SAMPLE), onBack = {}) } }
         rule.onNodeWithText("beta").performClick()
-        rule.onNodeWithText("The full license text is added with this component's first release.").assertIsDisplayed()
+        rule.onNodeWithText("License text comes with its first release.").assertIsDisplayed()
     }
 
     @Test

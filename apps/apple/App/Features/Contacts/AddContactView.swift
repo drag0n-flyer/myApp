@@ -15,22 +15,6 @@ struct AddContactView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(spacing: 8) {
-                        Image(systemName: "person.badge.plus")
-                            .font(.system(size: 34, weight: .semibold))
-                            .foregroundStyle(AppColor.onAccentContainer)
-                            .frame(width: 76, height: 76)
-                            .background(Circle().fill(AppColor.accentContainer))
-                            .accessibilityHidden(true)
-                        Text("Add someone by their username, a link or a QR code.")
-                            .font(.subheadline)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                }
-                Section {
                     TextField("Username", text: $username)
                         .textContentType(.username)
                         .autocorrectionDisabled()
@@ -41,7 +25,7 @@ struct AddContactView: View {
                         .onSubmit(add)
                 } footer: {
                     if notFound {
-                        Text("No one with that username on this server.").foregroundStyle(AppColor.danger)
+                        Text("No one with that username.").foregroundStyle(AppColor.danger)
                     }
                 }
                 Section {

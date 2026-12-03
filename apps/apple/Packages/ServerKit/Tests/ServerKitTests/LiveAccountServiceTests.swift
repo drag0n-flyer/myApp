@@ -257,10 +257,11 @@ private func err(_ code: String) -> String { #"{"error":{"code":"\#(code)","mess
         #expect(await r.passkey.registered == 0)
         #expect(r.service.isSignedIn)
         var f = OnboardingFlow(platform: .iPhone)
-        f.getStarted(); f.choose(.address("other.example"), requiresInvite: false)
+        f.chooseOtherServer(); f.acceptInvite(.address("other.example"))
+        f.nameConfirmed()
         f.accountSubmitted()
         f.emailVerified(passkeysSupported: r.service.supportsPasskeys)
-        #expect(f.step == .permissions)
+        #expect(f.step == .done)
     }
 
     @Test func emailCodeSignUpNeverRegistersPasskey() async throws {
