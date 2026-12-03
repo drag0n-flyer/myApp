@@ -627,7 +627,7 @@ class LiveChatStore(
         val row = contactRows[device.accountId] ?: runCatching { repo.contact(device.accountId) }.getOrNull()
             ?: ContactRecord(device.accountId, meContact.username, name, false, nowMs())
         val updated = row.copy(displayName = name)
-        runCatching { repo.upsertContact(updated) }
+        write(reload = false) { runCatching { repo.upsertContact(updated) } }
         contactRows = contactRows + (device.accountId to updated)
         meFlow.value = Contact(device.accountId, name.ifEmpty { "You" }, meContact.username)
     }
@@ -1610,13 +1610,15 @@ class LiveChatStore(
 
     override fun addFolder(name: String, chatIds: Set<String>): ChatFolder {
         val folder = ChatFolder("folder-${freshId()}", name, ChatFolder.Kind.Custom)
-        try {
-            repo.transaction {
-                repo.addFolder(FolderRecord(folder.id, name, repo.folders().size))
-                repo.setFolderChats(folder.id, chatIds.sorted())
-            }
-        } catch (_: Exception) { }
-        reload()
+        // On the writer: the folder screen calls this from the main thread, which Room refuses.
+        write {
+            try {
+                repo.transaction {
+                    repo.addFolder(FolderRecord(folder.id, name, repo.folders().size))
+                    repo.setFolderChats(folder.id, chatIds.sorted())
+                }
+            } catch (_: Exception) { }
+        }
         return folder
     }
 
@@ -1684,9 +1686,9 @@ class LiveChatStore(
         return saved
     }
 
-    override fun renameFolder(id: String, name: String) { repo.renameFolder(id, name); reload() }
-    override fun deleteFolder(id: String) { repo.deleteFolder(id); reload() }
-    override fun moveFolder(id: String, toCustomIndex: Int) { repo.moveFolder(id, toCustomIndex); reload() }
+    override fun renameFolder(id: String, name: String) = write { repo.renameFolder(id, name) }
+    override fun deleteFolder(id: String) = write { repo.deleteFolder(id) }
+    override fun moveFolder(id: String, toCustomIndex: Int) = write { repo.moveFolder(id, toCustomIndex) }
 
     // Pending block and report requests: kept in `kv`, retried until the server accepts them.
 

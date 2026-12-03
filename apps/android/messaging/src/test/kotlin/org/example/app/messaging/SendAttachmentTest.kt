@@ -172,6 +172,11 @@ class SendAttachmentTest {
             upsertsOn += Thread.currentThread()
             inner.upsertContact(c)
         }
+        val foldersOn = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        override fun addFolder(f: org.example.app.messaging.ports.FolderRecord) { foldersOn += Thread.currentThread(); inner.addFolder(f) }
+        override fun renameFolder(id: String, name: String) { foldersOn += Thread.currentThread(); inner.renameFolder(id, name) }
+        override fun moveFolder(id: String, to: Int) { foldersOn += Thread.currentThread(); inner.moveFolder(id, to) }
+        override fun deleteFolder(id: String) { foldersOn += Thread.currentThread(); inner.deleteFolder(id) }
         override fun attachmentForMessage(messageId: String): org.example.app.messaging.ports.AttachmentRecord? {
             readOn += Thread.currentThread()
             return inner.attachmentForMessage(messageId)
@@ -187,6 +192,40 @@ class SendAttachmentTest {
         assertNotNull(s.store.addKnownContact("acc-new", "newbie", "New Person"))
         assertTrue(spy.upsertsOn.isNotEmpty())
         assertTrue(spy.upsertsOn.none { it === caller }, "the contact row was written on the calling (main) thread")
+    }
+
+    @Test
+    fun folderChangesWriteTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        val caller = Thread.currentThread()
+        val one = s.store.addFolder("Friends", emptySet())
+        val two = s.store.addFolder("Work", emptySet())
+        s.store.settle()
+        assertEquals(listOf("Friends", "Work"), s.store.folders.value.filter { it.kind == org.example.app.core.chats.ChatFolder.Kind.Custom }.map { it.name })
+        s.store.renameFolder(one.id, "Pals")
+        s.store.moveFolder(two.id, 0)
+        s.store.settle()
+        s.store.deleteFolder(one.id)
+        s.store.settle()
+        assertEquals(listOf("Work"), s.store.folders.value.filter { it.kind == org.example.app.core.chats.ChatFolder.Kind.Custom }.map { it.name })
+        assertTrue(spy.foldersOn.isNotEmpty())
+        assertTrue(spy.foldersOn.none { it === caller }, "a folder change ran on the calling (main) thread")
+    }
+
+    @Test
+    fun changingMyNameWritesTheDatabaseOffTheCallingThread() = runBlocking<Unit> {
+        val f = fixture()
+        val spy = ThreadSpyRepo(f.d.repo)
+        val s = sessionOver(f, spy)
+        val caller = Thread.currentThread()
+        s.store.setMyDisplayName("Ana B")
+        s.store.settle()
+        assertEquals("Ana B", s.store.me.displayName)
+        assertEquals("Ana B", f.d.repo.contact(f.d.me.accountId)?.displayName)
+        assertTrue(spy.upsertsOn.isNotEmpty())
+        assertTrue(spy.upsertsOn.none { it === caller }, "the name was written on the calling (main) thread")
     }
 
     @Test
