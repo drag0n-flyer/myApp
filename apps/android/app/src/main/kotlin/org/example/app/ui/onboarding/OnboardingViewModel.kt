@@ -108,7 +108,7 @@ class OnboardingViewModel(
     private fun validAddress(text: String): String? {
         val address = ServerAddress.parse(text)
         if (address == null) _state.update { it.copy(error = AccountError.InvalidServerAddress, busy = false) }
-        return address?.hostPort
+        return address?.connectText
     }
 
     fun chooseDefaultServer() = run {
@@ -129,7 +129,7 @@ class OnboardingViewModel(
         if (text.length > MAX_INPUT_LENGTH) return false
         val invite = InviteLink.parse(text) ?: return false
         val named = invite.host
-        val host = if (named == null) service.defaultServer.host else (ServerAddress.parse(named)?.hostPort ?: return false)
+        val host = if (named == null) service.defaultServer.host else (ServerAddress.parse(named)?.connectText ?: return false)
         run {
             service.connect(host)
             service.redeemInvite(invite.code)
