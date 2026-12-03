@@ -45,7 +45,7 @@ class TabChromeTest {
                         MainTab.Settings -> SettingsScreen(Contact("me", "Me", "me"), "h", 0, {}, {})
                         MainTab.Contacts -> ContactsScreen(store, null, {}, {}, {})
                         MainTab.Calls -> CallHistoryScreen(callsModel, { _, _ -> })
-                        MainTab.Chats -> TabPlaceholder(it)
+                        MainTab.Chats -> Unit
                     }
                 }
             }

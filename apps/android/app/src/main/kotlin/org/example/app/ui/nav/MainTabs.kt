@@ -44,7 +44,7 @@ fun MainTabs(
     rail: Boolean = false,
     /** Wide windows: the pane beside the tab's list (the open chat); null shows the tabs alone. */
     detail: (@Composable () -> Unit)? = null,
-    tabContent: @Composable (MainTab) -> Unit = { TabPlaceholder(it) },
+    tabContent: @Composable (MainTab) -> Unit,
 ) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
@@ -115,10 +115,4 @@ fun MainTabs(
             }
         },
     ) { padding -> host(Modifier.padding(padding)) }
-}
-
-/** Stands in until the tab's own screen exists. */
-@Composable
-fun TabPlaceholder(tab: MainTab) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(tab.label)) }
 }

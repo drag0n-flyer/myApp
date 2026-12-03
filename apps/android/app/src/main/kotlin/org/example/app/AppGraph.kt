@@ -152,7 +152,7 @@ class AppGraph(
     /** Telecom first, a plain notification and service where Telecom refuses. Tests swap the phone side. */
     private val makeCallController: (Context) -> FallbackCallController =
         { FallbackCallController(TelecomCallController(it), PlainCallController(it)) },
-    /** The peer connection for each call; `CallMedia` holds the TODO(E5) seam. */
+    /** The peer connection for each call (`CallMedia.factory`). */
     private val callMedia: (Context, () -> UserSettings) -> MediaSessionFactory = CallMedia::factory,
     /** Null: the session's MLS call sealer. Tests that run a call past the ring set a plain one. */
     private val callSealer: CallSignalSealer? = null,

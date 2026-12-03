@@ -28,7 +28,7 @@ class MainTabsTest {
 
     private val isTab = SemanticsMatcher("is a tab") { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab }
 
-    private fun launch() = rule.setContent { AppTheme { MainTabs() } }
+    private fun launch() = rule.setContent { AppTheme { MainTabs {} } }
 
     private fun label(tab: MainTab) = context.getString(tab.label)
 
@@ -60,7 +60,7 @@ class MainTabsTest {
 
     @Test
     fun railModeShowsTheSameTabsAndSelectsOnClick() {
-        rule.setContent { AppTheme { MainTabs(rail = true, detail = { androidx.compose.material3.Text("Detail pane") }) } }
+        rule.setContent { AppTheme { MainTabs(rail = true, detail = { androidx.compose.material3.Text("Detail pane") }) {} } }
         val names = rule.onAllNodes(isRail).fetchSemanticsNodes()
             .map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }
         assertEquals(listOf("Chats", "Calls", "Contacts", "Settings"), names)

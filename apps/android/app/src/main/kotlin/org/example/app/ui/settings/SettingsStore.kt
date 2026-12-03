@@ -14,6 +14,7 @@ import org.example.app.core.settings.IPHiding
 import org.example.app.core.settings.NoiseSuppression
 import org.example.app.core.settings.UserSettings
 import org.example.app.ui.lock.LockSwitch
+import org.example.app.ui.theme.Appearance
 import org.json.JSONObject
 
 /**
@@ -32,6 +33,17 @@ class SettingsStore(
 
     init { lockSwitch?.set(state.value.appLock) }
     val settings: StateFlow<UserSettings> = state.asStateFlow()
+
+    private val appearanceState = MutableStateFlow(Appearance.fromName(prefs?.getString(APPEARANCE_KEY, null)))
+
+    /** Light, dark or follow the phone. A device choice: it is kept when the account is reset. */
+    val appearance: StateFlow<Appearance> = appearanceState.asStateFlow()
+
+    @Synchronized
+    fun setAppearance(choice: Appearance) {
+        appearanceState.value = choice
+        prefs?.edit()?.putString(APPEARANCE_KEY, choice.name)?.apply()
+    }
 
     private var epoch = 0L
 
@@ -62,6 +74,10 @@ class SettingsStore(
 
     companion object {
         private const val KEY = "settings"
+        private const val APPEARANCE_KEY = "appearance"
+
+        /** The stored appearance without making a store (read before the first frame). */
+        fun storedAppearance(prefs: SharedPreferences): Appearance = Appearance.fromName(prefs.getString(APPEARANCE_KEY, null))
 
         /** The stored app lock setting without making a store: false when nothing (or nothing readable) is stored. May read the disk. */
         fun storedAppLock(prefs: SharedPreferences): Boolean = load(prefs, UserSettings())?.appLock ?: false
