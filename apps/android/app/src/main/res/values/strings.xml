@@ -729,4 +729,21 @@
     <string name="group_change_failed">Couldn\'t change the group. Check your connection and try again.</string>
     <string name="group_photo_label">Group photo</string>
     <string name="group_photo_add">Add photo</string>
+
+    <!-- Settings: Appearance and Help, Report group, Invite -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_sub">System, light or dark</string>
+    <string name="appearance_system">System</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_help_sub">Common questions</string>
+    <string name="help_data_q">Calls use too much data?</string>
+    <string name="help_data_a">Settings → Data &amp; Storage → Limit on mobile data. You can also tap Data during a call.</string>
+    <string name="help_audio_q">Can\'t hear the other person clearly?</string>
+    <string name="help_audio_a">Try another background noise setting in Settings → Calls &amp; Audio.</string>
+    <string name="help_lost_q">Lost your phone?</string>
+    <string name="help_lost_a">Sign in again with your passkey or your email. A new device starts with empty history unless you link it from a device that still has your messages.</string>
+    <string name="help_about">About</string>
+    <string name="help_version">Version</string>
 </resources>

@@ -53,12 +53,19 @@ import org.example.app.core.chats.ChatStore
 import org.example.app.ui.usernameText
 import org.example.app.ui.Avatar
 
+/**
+ * The link the Invite row shares: [sampleInvite] when there is one (sample data), else the person's own contact link
+ * (the one behind My QR code), or null while they have no username.
+ */
+fun inviteLinkFor(sampleInvite: String?, serverHost: String, username: String): String? =
+    sampleInvite ?: username.takeIf { it.isNotBlank() }?.let { "https://$serverHost/u/$it" }
+
 /** Invite and Add rows, then contacts in alphabetical sections. Opening a contact opens (or creates) their chat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactsScreen(
     store: ChatStore,
-    /** Null hides the invite row (no invite link yet). */
+    /** Null hides the invite row (nothing to share yet). */
     inviteUrl: String?,
     onOpenChat: (chatId: String) -> Unit,
     onAddContact: () -> Unit,

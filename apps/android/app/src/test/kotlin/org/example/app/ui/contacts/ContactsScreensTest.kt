@@ -83,4 +83,11 @@ class ContactsScreensTest {
         val labels = rule.allLabels()
         assertTrue(labels.any { it.contains("@") && it.contains("riya") }, labels.toString())
     }
+
+    @Test
+    fun inviteLinkIsTheSampleInviteOrTheOwnContactLink() {
+        kotlin.test.assertEquals("https://h/invite/x", inviteLinkFor("https://h/invite/x", "home.example.org", "ann"))
+        kotlin.test.assertEquals("https://home.example.org/u/ann", inviteLinkFor(null, "home.example.org", "ann"))
+        kotlin.test.assertEquals(null, inviteLinkFor(null, "home.example.org", " "))
+    }
 }
