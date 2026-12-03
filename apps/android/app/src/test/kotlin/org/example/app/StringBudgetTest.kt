@@ -1,0 +1,50 @@
+package org.example.app
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** Text budget: no string over 80 characters unless it is on the allow-list. */
+class StringBudgetTest {
+    private val androidRoot = File("").absoluteFile.parentFile
+    private val modules = listOf("app", "push", "calls-android", "auth")
+    private val limit = 80
+
+    /** Exact keys allowed over the limit (none). */
+    private val allowKeys: Set<String> = emptySet()
+
+    /** Removed by onboarding v2 (ui2/android-onboarding-2); delete this set when that lands. */
+    private fun isTemporarilyAllowed(key: String) = key.startsWith("ob_")
+
+    private fun lengths(file: File): Map<String, Int> {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val out = mutableMapOf<String, Int>()
+        for (tag in listOf("string", "item")) {
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val node = nodes.item(i)
+                val name = node.attributes.getNamedItem("name")?.nodeValue
+                    ?: node.attributes.getNamedItem("quantity")?.nodeValue
+                        ?.let { q -> "${node.parentNode.attributes.getNamedItem("name").nodeValue}#$q" }
+                    ?: continue
+                out[name] = node.textContent.replace("\\'", "'").replace("\\\"", "\"").length
+            }
+        }
+        return out
+    }
+
+    @Test
+    fun noStringIsOverTheBudget() {
+        val over = mutableListOf<String>()
+        for (module in modules) {
+            val file = File(androidRoot, "$module/src/main/res/values/strings.xml")
+            assertTrue(file.exists(), "missing $file")
+            for ((key, len) in lengths(file)) {
+                val base = key.substringBefore('#')
+                if (len > limit && base !in allowKeys && !isTemporarilyAllowed(base)) over.add("$module:$key ($len)")
+            }
+        }
+        assertTrue(over.isEmpty(), "Strings over $limit characters: ${over.joinToString()}")
+    }
+}
