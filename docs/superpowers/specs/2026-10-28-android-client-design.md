@@ -2,7 +2,7 @@
 
 Date: 2026-10-28
 Status: draft for owner review
-Plan: [Android client plan](../plans/2026-10-28-android-client.md)
+Plan: the Android client plan (removed 2026-12-03; see git history)
 Related: [GOAL.md](../../../GOAL.md), [UI design](2026-10-27-app-ui-design.md), [server design](2026-10-27-server-design.md), [protocol spec](../../protocol/README.md), [roadmap](../plans/README.md)
 
 ## 1. Scope and decisions

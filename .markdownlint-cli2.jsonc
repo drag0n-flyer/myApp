@@ -13,5 +13,5 @@
     "MD040": false,
     "MD058": false
   },
-  "ignores": ["node_modules/**", "reports/**", "research_notes/**", ".superpowers/**"]
+  "ignores": ["node_modules/**", ".superpowers/**"]
 }

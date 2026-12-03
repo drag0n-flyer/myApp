@@ -24,7 +24,7 @@
 - Python 3 (standard library) and POSIX shell for the scripts
 - CMake and GCC on Linux, for the probe tests only
 
-**Spec:** [GOAL.md](../../../GOAL.md) §4 "Low-data calling" and §16; [research report](../../../reports/Low%20data%20calling%20platform%20research.md); [roadmap](README.md), plan #3. There is no separate design document. The **Design** section below holds the decisions this plan makes.
+**Spec:** [GOAL.md](../../../GOAL.md) §4 "Low-data calling" and §16; research report "Low data calling platform research" (removed 2026-12-03; see git history); [roadmap](README.md), plan #3. There is no separate design document. The **Design** section below holds the decisions this plan makes.
 
 ## Global Constraints
 

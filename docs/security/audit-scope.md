@@ -20,7 +20,7 @@ The reviewer should also read the open risks in [section 8 of the threat model](
 
 ## Out of scope
 
-- The UI and the sample data ([plan 1](../superpowers/plans/2026-10-27-app-ui-sample-data.md)).
+- The UI and the sample data (plan 1, removed 2026-12-03; see git history).
 - Everything the threat model lists as out of scope for Phase 1, such as federation, group calls, and Android.
 - Apple's operating system, APNs, and the cryptography libraries as shipped by their vendors, except for how the project uses them.
 
