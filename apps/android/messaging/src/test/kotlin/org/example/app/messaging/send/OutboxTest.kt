@@ -272,6 +272,86 @@ class OutboxTest {
         assertNotNull(rig.posted("m-1").single().escrow)
     }
 
+    /** A bob who has the Welcome and whose inbox holds nothing more, so no mode message; one text queued; the clock is [hours] later. */
+    private suspend fun modeWaitingRowAged(hours: Long): Rig {
+        val rig = Rig("server_readable").start()
+        rig.ana1.manager.create("acc-bob")
+        rig.bob1.processor.sync(maxItems = 1) // the Welcome only
+        rig.server.dropPending("acc-bob/bob1") // the mode message never comes
+        rig.bob1.outbox.enqueue(text("m-1"), "acc-ana")
+        rig.bob1.nowMs = NOW + hours * 3_600_000L
+        return rig
+    }
+
+    private fun Rig.status() = bob1.repo.message("m-1")?.status
+
+    @Test
+    fun aModeWaitingRowOnASuspendedAccountIsNotFailedByAge() = runTest {
+        val rig = modeWaitingRowAged(30)
+        rig.server.suspended = true
+        rig.bob1.processor.syncCollecting() // the server refuses the fetch
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "suspended: held however old it is")
+        rig.server.suspended = false
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "just lifted, no fetch has been answered since: still held")
+        rig.bob1.processor.sync() // answered, and the mode message is not there
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status(), "now it is something the server said")
+    }
+
+    @Test
+    fun aModeWaitingRowWithNoAnsweredFetchInThisProcessIsNotFailedByAge() = runTest {
+        val rig = modeWaitingRowAged(30) // a phone that was off for more than a day and starts offline
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "nothing has been asked of the server yet: still held")
+        rig.bob1.processor.sync(maxItems = 0)
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "a fetch that asked for nothing is not an answer")
+    }
+
+    @Test
+    fun aModeWaitingRowOlderThan24HoursIsFailedOnceAFetchHasReadToTheEnd() = runTest {
+        val rig = modeWaitingRowAged(30)
+        rig.bob1.processor.sync()
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status())
+    }
+
+    @Test
+    fun aModeWaitingRowUnder24HoursStaysAfterAFetchHasReadToTheEnd() = runTest {
+        val rig = modeWaitingRowAged(23)
+        rig.bob1.processor.sync()
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status())
+    }
+
+    @Test
+    fun aModeWaitingRowQueuedInAnEarlierProcessCountsFromTheStartOfThisOne() = runTest {
+        val rig = modeWaitingRowAged(30)
+        rig.bob1.restart() // a new process: nothing remembered, the row is in the database
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "no fetch answered in this process yet")
+        rig.bob1.processor.sync()
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status())
+    }
+
+    @Test
+    fun aRetriedModeWaitingRowNeedsAFreshAnsweredFetch() = runTest {
+        val rig = modeWaitingRowAged(30)
+        rig.bob1.processor.sync()
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status())
+        assertTrue(rig.bob1.outbox.retry("m-1")) // a retried row is new: its age starts at the retry
+        rig.bob1.nowMs += 30 * 3_600_000L
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "the retry starts again: the earlier answer does not count")
+        rig.bob1.processor.sync()
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status())
+    }
+
     // Control messages
 
     @Test

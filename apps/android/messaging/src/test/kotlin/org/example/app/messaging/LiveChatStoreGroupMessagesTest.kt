@@ -69,17 +69,22 @@ class LiveChatStoreGroupMessagesTest {
         val ana = w.device("ana1")
         val s = store(ana)
         w.send("m-1")
+        s.settle()
         assertEquals(DeliveryStatus.Sent, s.status("m-1"))
         w.device("bob1").processor.sync()
         ana.processor.sync()
+        s.settle() // a members hint in that sync starts a group read in the store's own scope; it must finish before the next step
         assertEquals(DeliveryStatus.Sent, s.status("m-1"), "bob only")
         w.device("cat1").processor.sync()
         ana.processor.sync()
+        s.settle() // a members hint in that sync starts a group read in the store's own scope; it must finish before the next step
         assertEquals(DeliveryStatus.Delivered, s.status("m-1"))
         w.device("bob1").receipts.read(chatId, listOf("m-1"))
         w.device("bob1").outbox.flush()
         ana.processor.sync()
+        s.settle() // a members hint in that sync starts a group read in the store's own scope; it must finish before the next step
         assertEquals(DeliveryStatus.Delivered, s.status("m-1"), "cat has not read it")
+        s.settle() // nothing of the store may still write the member list while the test replaces it
         // Cat leaves: the stored list loses her, and bob's read now covers everyone left.
         ana.repo.setGroupMembers(chatId, listOf(GroupMemberRecord("acc-ana", "owner"), GroupMemberRecord("acc-bob", "member")), 9)
         assertEquals(DeliveryStatus.Read, s.status("m-1"))
@@ -201,6 +206,7 @@ class LiveChatStoreGroupMessagesTest {
             scope = scope, fold = { it.lowercase() }, mediaSweep = { },
         )
         for (i in 1..5) w.send("m-$i")
+        s.settle() // the store's own reload (in its scope) also reads receipts; it must be done before the counting starts
         counting.singleCalls = 0
         counting.batchCalls = 0
         s.messages(chatId, null, 50)
