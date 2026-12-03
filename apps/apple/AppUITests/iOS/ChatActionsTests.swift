@@ -78,6 +78,10 @@ final class ChatActionsTests: XCTestCase {
         XCTAssertTrue(button.waitToExist())
         button.tap()
         let reachedNewest = app.staticTexts["Filler message 20"].waitForExistence(timeout: 5)
+        // The chat counters say how the end was reached: `listRebuild` above 0 means the scroll alone did not get there.
+        let countersElement = app.element("chat.debug.counters")
+        let counters: String = countersElement.exists ? String(describing: countersElement.value) : "not found"
+        print("Chat counters after the scroll button: \(counters)")
         if !reachedNewest {
             // Diagnostics for a failed scroll: did the action run, is the button still there, where is the list.
             let tapsValue = String(describing: app.element("chat.debug.scrollTaps").value)
@@ -86,7 +90,7 @@ final class ChatActionsTests: XCTestCase {
             let attachment = XCTAttachment(string: app.debugDescription)
             attachment.lifetime = .keepAlways
             add(attachment)
-            XCTFail("Did not reach the newest message: taps=\(tapsValue) buttonStillShown=\(stillShown) lastFiller=\(lastFiller)")
+            XCTFail("Did not reach the newest message: taps=\(tapsValue) buttonStillShown=\(stillShown) lastFiller=\(lastFiller) counters=\(counters)")
         }
     }
 
