@@ -245,7 +245,8 @@ fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean, loop: Boolean =
         }
     }
     val density = LocalDensity.current
-    val demoScale = 1.12f
+    // Larger than the real chat, as large as keeps "Finally ... in 5?" on one line at 360 dp (the phone is narrower than the pane).
+    val demoScale = if (rounded) 1.04f else 1.12f
     Box(modifier.clip(shape).background(colors.chatWallpaper).clearAndSetSemantics {}) {
         // The conversation: 16 dp from the sides, drawn 12% larger, a little below the middle; if it does not fit, the top is cut.
         Box(
@@ -268,7 +269,7 @@ fun WelcomeChat(modifier: Modifier = Modifier, rounded: Boolean, loop: Boolean =
                             ) {
                                 MessageBubble(
                                     message = m, isOwn = m.senderId == "me", replyTo = null, replyAuthor = null,
-                                    autoDownloads = { false }, onDownload = {},
+                                    autoDownloads = { false }, onDownload = {}, maxWidthFraction = 0.88f,
                                 )
                             }
                         }

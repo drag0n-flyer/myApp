@@ -96,7 +96,7 @@ fun NameScreen(
                 LaunchedEffect(Unit) { if (editing) usernameFocus.requestFocus() }
                 StepField(
                     value = draft.username, onValueChange = onUsername, label = stringResource(R.string.ob_username),
-                    modifier = Modifier.padding(top = 12.dp), focusRequester = usernameFocus,
+                    modifier = Modifier.padding(top = 12.dp), focusRequester = usernameFocus, ltr = true,
                     isError = usernameCheck == UsernameCheck.Taken || usernameCheck == UsernameCheck.Invalid || error.isUsernameFieldError(),
                     keyboardOptions = fieldKeyboard(KeyboardType.Ascii, ImeAction.Done, autoCorrect = false).copy(capitalization = KeyboardCapitalization.None),
                     keyboardActions = KeyboardActions(onDone = { if (ready) onContinue() }),
@@ -143,7 +143,7 @@ private fun UsernameChip(username: String, check: UsernameCheck?, modifier: Modi
     val bad = check == UsernameCheck.Taken || check == UsernameCheck.Invalid
     val tint = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val container = if (bad) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
-    val handle = "@$username"
+    val handle = org.example.app.ui.usernameText(username)
     val state = when {
         check == null -> stringResource(R.string.ob_chip_checking, handle)
         bad -> stringResource(R.string.ob_chip_taken, handle)

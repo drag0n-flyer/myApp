@@ -68,11 +68,12 @@ class LockScreenCallActivity : ComponentActivity() {
 
     private fun answer() {
         val info = call ?: return
-        access.run(info.video) { answerNow(info) }
+        access.run(info.video, answering = true) { answerNow(info, cameraOn = it) }
     }
 
-    private fun answerNow(info: CallInfo) {
+    private fun answerNow(info: CallInfo, cameraOn: Boolean) {
         CallsRuntime.engine?.answer(info.video)
+        if (!cameraOn) CallsRuntime.engine?.setVideo(false)
         startActivity(
             Intent(this, MainActivity::class.java)
                 .putExtra(CallExtras.CALL_ID, info.callId)

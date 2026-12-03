@@ -171,6 +171,8 @@ fun StepField(
     isError: Boolean = false,
     semanticsModifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    /** Text that is always left to right, such as a username. */
+    ltr: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
@@ -191,7 +193,10 @@ fun StepField(
                 .then(semanticsModifier)
                 .semantics { contentDescription = label },
             singleLine = true,
-            textStyle = TextStyle(fontSize = 19.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = TextStyle(
+                fontSize = 19.sp, color = MaterialTheme.colorScheme.onSurface,
+                textDirection = if (ltr) androidx.compose.ui.text.style.TextDirection.Ltr else androidx.compose.ui.text.style.TextDirection.Unspecified,
+            ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,

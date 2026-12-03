@@ -120,6 +120,8 @@ fun MessageBubble(
     groupSlot: Boolean = false,
     /** The sender's name, for the avatar beside the last bubble of their run; null leaves the slot empty. */
     avatarName: String? = null,
+    /** How much of the available width a bubble may take. */
+    maxWidthFraction: Float = MAX_WIDTH_FRACTION,
 ) {
     val content = message.content
     if (content is MessageContent.System) {
@@ -164,7 +166,7 @@ fun MessageBubble(
             }
             Box(
                 Modifier
-                    .capWidth(MAX_WIDTH_FRACTION, MAX_BUBBLE_WIDTH)
+                    .capWidth(maxWidthFraction, MAX_BUBBLE_WIDTH)
                     .drawBehind { if (runFirst) drawTail(fill, isOwn != rtl, TAIL_SIZE.toPx()) },
             ) {
                 // The flash after a jump is a fill and an outline, so it shows on both the own and the other bubble colour.

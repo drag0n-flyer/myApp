@@ -42,7 +42,12 @@ fun IncomingCallScreen(viewModel: CallViewModel, modifier: Modifier = Modifier) 
     IncomingCallContent(
         name = viewModel.contactName(current),
         onDecline = viewModel::decline,
-        onAnswer = { access.access.run(current.isVideoCall) { viewModel.answer(current.isVideoCall) } },
+        onAnswer = {
+            access.access.run(current.isVideoCall, answering = true) { cameraOn ->
+                viewModel.answer(current.isVideoCall)
+                if (!cameraOn) viewModel.videoOff()
+            }
+        },
         modifier = modifier,
         colorKey = current.contactId,
         isVideo = current.isVideoCall,

@@ -61,6 +61,8 @@ data class OnboardingUiState(
     val inviteServer: String? = null,
     /** The Invite field held something that looks like a link but is not an invite link. */
     val notInviteLink: Boolean = false,
+    /** Counts failed server calls; the code screens clear and shake on each one, even two of the same kind in a row. */
+    val failures: Int = 0,
 )
 
 /**
@@ -128,6 +130,28 @@ class OnboardingViewModel(
                 ),
             )
         }
+        ensureUsernameCheck()
+    }
+
+    /**
+     * The username on Name has no answer (the server changed, or the person came back to the step): ask again. An answer is
+     * only ever for the server it came from.
+     */
+    private fun ensureUsernameCheck() {
+        val s = _state.value
+        val name = s.draft.username
+        if (s.step != OnboardingStep.Name || name.isEmpty() || s.usernameCheck != null || usernameJob?.isActive == true) return
+        usernameJob = viewModelScope.launch {
+            val result = lookUp(name)
+            if (_state.value.draft.username != name) return@launch
+            _state.update { it.copy(usernameCheck = result) }
+        }
+    }
+
+    /** The service is now on another server: an earlier answer about a username does not apply to it. */
+    private fun serverChanged() {
+        usernameJob?.cancel()
+        _state.update { it.copy(usernameCheck = null) }
     }
 
     /** Runs [block] with the busy flag set; an [AccountError] becomes the error shown on the step. */
@@ -140,7 +164,7 @@ class OnboardingViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AccountError) {
-                publish { it.copy(error = e) }
+                publish { it.copy(error = e, failures = it.failures + 1) }
             }
         }
     }
@@ -178,11 +202,24 @@ class OnboardingViewModel(
     private fun connectServer(address: ServerAddress) = run {
         val host = address.connectText
         val policy = service.connect(host)
+        serverChanged()
         flow.serverChosen(host, policy.requiresInvite)
         _state.update { it.copy(inviteServer = if (policy.requiresInvite) address.hostPort else null, notInviteLink = false) }
     }
 
-    fun alreadyHaveAccount() { flow.alreadyHaveAccount(); publish { it.copy(error = null) } }
+    fun alreadyHaveAccount() {
+        // After an abandoned "Other server" the link code must be made on the default server.
+        if (isCustomServer()) {
+            run {
+                service.connect(service.defaultServer.host)
+                serverChanged()
+                flow.alreadyHaveAccount()
+            }
+            return
+        }
+        flow.alreadyHaveAccount()
+        publish { it.copy(error = null) }
+    }
     fun noOldDevice() { linkJob?.cancel(); flow.noOldDevice(); publish { it.copy(error = null) } }
 
     fun back() {
@@ -194,14 +231,34 @@ class OnboardingViewModel(
         }
         linkJob?.cancel()
         flow.back()
-        publish { it.copy(error = null, recoveryCodeSent = false, emailEntry = false, notInviteLink = false, inviteServer = if (flow.step == OnboardingStep.Invite || flow.step == OnboardingStep.OtherServer) it.inviteServer else null) }
+        val toWelcome = flow.step == OnboardingStep.Welcome
+        if (toWelcome) usernameJob?.cancel()
+        publish {
+            it.copy(
+                error = null, recoveryCodeSent = false, emailEntry = false, notInviteLink = false,
+                // Back on Invite the chip shows whatever other server the phone is connected to: a typed code goes to that one.
+                inviteServer = when (flow.step) {
+                    OnboardingStep.Invite -> if (isCustomServer()) service.currentServer?.host else null
+                    OnboardingStep.OtherServer -> it.inviteServer
+                    else -> null
+                },
+                // Welcome is the start: nothing typed before it, and no answer about a username, is kept.
+                draft = if (toWelcome) SignUpDraft() else it.draft,
+                usernameCheck = if (toWelcome) null else it.usernameCheck,
+            )
+        }
+        // ... and the default server again.
+        if (toWelcome && isCustomServer()) {
+            viewModelScope.launch {
+                try { service.connect(service.defaultServer.host) } catch (e: AccountError) { return@launch }
+                serverChanged()
+                publish()
+            }
+        }
     }
 
     /** Clears the error shown on the step, once the person edits what it was about. */
     fun clearError() = _state.update { it.copy(error = null, notInviteLink = false) }
-
-    /** An invite link from outside the app (the system opened it): Welcome remembers it and Get started skips Invite. */
-    fun inviteLinkOpened(text: String): Boolean = submitInvite(text)
 
     /** The one field on Invite: a code, an invite link or a server address. False when there was nothing to read. */
     fun submitInvite(text: String): Boolean {
@@ -214,6 +271,7 @@ class OnboardingViewModel(
                 val link = input.link
                 val host = ServerAddress.parse(link.host!!)?.connectText ?: throw AccountError.InvalidServerAddress
                 service.connect(host)
+                serverChanged()
                 service.redeemInvite(link.code)
                 flow.inviteLinkOpened(link)
                 _state.update { it.copy(notInviteLink = false) }
@@ -230,6 +288,7 @@ class OnboardingViewModel(
     /** The server chip on Invite: its remove button goes back to the default server. */
     fun clearInviteServer() = run {
         service.connect(service.defaultServer.host)
+        serverChanged()
         flow.serverCleared()
         _state.update { it.copy(inviteServer = null) }
     }
@@ -312,6 +371,7 @@ class OnboardingViewModel(
      * not allowed (someone was quicker) goes back to Name with the username open and the error under it.
      */
     fun submitEmail() {
+        if (_state.value.busy) return
         val d = _state.value.draft
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
@@ -337,13 +397,17 @@ class OnboardingViewModel(
         }
     }
 
-    fun verifyEmail(code: String) = run {
-        service.verifyEmail(code)
-        flow.emailVerified()
-        // No passkey for this server or phone: the email code is the sign-in, so the passkey step never shows.
-        if (!service.supportsPasskeys) {
-            service.finishSignUpWithEmailCode()
-            flow.passkeySkipped()
+    fun verifyEmail(code: String) {
+        // Two events in one frame must not send the code twice.
+        if (_state.value.busy) return
+        run {
+            service.verifyEmail(code)
+            flow.emailVerified()
+            // No passkey for this server or phone: the email code is the sign-in, so the passkey step never shows.
+            if (!service.supportsPasskeys) {
+                service.finishSignUpWithEmailCode()
+                flow.passkeySkipped()
+            }
         }
     }
 

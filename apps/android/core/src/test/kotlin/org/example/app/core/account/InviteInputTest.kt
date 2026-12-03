@@ -15,6 +15,11 @@ class InviteInputTest {
         assertEquals(InviteInput.Link(InviteLink("home.example.org", "ABCDE-FGH23")), r)
     }
 
+    @Test fun theSchemeIsReadInAnyCase() {
+        val r = InviteInput.parse("HTTPS://home.example.org/invite/abcde-fgh23")
+        assertEquals(InviteInput.Link(InviteLink("home.example.org", "ABCDE-FGH23")), r)
+    }
+
     @Test fun aLinkWithAPortKeepsIt() {
         val r = InviteInput.parse(" https://chat.example.net:8443/invite/ABCDE-FGH23 ")
         assertEquals(InviteInput.Link(InviteLink("chat.example.net:8443", "ABCDE-FGH23")), r)

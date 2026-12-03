@@ -51,15 +51,13 @@ import org.example.app.core.layout.PaneLayout
 import org.example.app.ui.qr.PermissionedQrScanner
 
 /**
- * Shows the screen for the view model's current step; [onFinished] runs once the account is ready. [openedInvite] is an
- * invite link the system opened the app with. From 840 dp the welcome chat stays in a leading pane for the whole sign-up and
+ * Shows the screen for the view model's current step; [onFinished] runs once the account is ready. From 840 dp the welcome chat stays in a leading pane for the whole sign-up and
  * the step sits in the trailing one.
  */
 @Composable
-fun OnboardingHost(vm: OnboardingViewModel, onFinished: () -> Unit, openedInvite: String? = null) {
+fun OnboardingHost(vm: OnboardingViewModel, onFinished: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.step) { if (state.step == OnboardingStep.Done) onFinished() }
-    LaunchedEffect(openedInvite) { if (openedInvite != null) vm.inviteLinkOpened(openedInvite) }
     BackHandler(enabled = state.step != OnboardingStep.Welcome && state.step != OnboardingStep.Done) { vm.back() }
     // The link code is shown from the moment the screen opens, and only while it is the current step.
     // Opening the screen again (rotation) keeps the code that is already there.
@@ -130,7 +128,7 @@ private fun StepContent(state: OnboardingUiState, vm: OnboardingViewModel, showC
             OnboardingStep.OtherServer -> InviteScreen(state.inviteServer, true, state.error, state.notInviteLink, state.busy, vm::submitOtherServer, vm::clearError, vm::clearInviteServer)
             OnboardingStep.Name -> NameScreen(state.draft, state.usernameCheck, state.error, vm::nameChanged, vm::usernameChanged, vm::submitName)
             OnboardingStep.Email -> EmailScreen(state.draft.email, state.error, state.busy, vm::emailChanged, vm::submitEmail)
-            OnboardingStep.VerifyEmail -> VerifyEmailScreen(state.draft.email.trim(), state.error, state.busy, vm::startAgain, vm::back, vm::verifyEmail)
+            OnboardingStep.VerifyEmail -> VerifyEmailScreen(state.draft.email.trim(), state.error, state.busy, vm::startAgain, vm::back, state.failures, vm::verifyEmail)
             OnboardingStep.CreatePasskey -> PasskeyScreen(state.supportsPasskeys, state.error, state.busy, vm::createPasskey, vm::useEmailCodeInstead, vm::startAgain)
             OnboardingStep.LinkDevice -> LinkDeviceScreen(
                 state.serverHost, state.customServer, state.linkCode, state.linkExpired, state.error, state.canCreateAccount,
@@ -138,7 +136,7 @@ private fun StepContent(state: OnboardingUiState, vm: OnboardingViewModel, showC
             )
             OnboardingStep.LostDevice -> LostDeviceScreen(
                 state.recoveryCodeSent, state.emailEntry, state.error, state.busy, vm::signInWithPasskey, vm::useEmailCode,
-                vm::sendRecoveryCode, vm::changeRecoveryEmail, vm::recover, state.supportsPasskeys,
+                vm::sendRecoveryCode, vm::changeRecoveryEmail, vm::recover, state.supportsPasskeys, state.failures,
             )
             OnboardingStep.Done -> {}
         }

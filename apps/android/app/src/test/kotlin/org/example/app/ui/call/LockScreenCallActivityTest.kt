@@ -74,6 +74,25 @@ class LockScreenCallActivityTest {
                 .putExtras(CallExtras.bundle(call)),
         )
 
+    private fun notificationAnswer() {
+        ActivityScenario.launch<IncomingCallActivity>(IncomingCallActivity.intent(context, IncomingCallActivity.ACTION_ANSWER, call)).close()
+    }
+
+    @Test
+    fun theNotificationAnswerWithoutTheMicrophoneDoesNotAnswer() {
+        assertTrue(!IncomingCallActivity.answersWithoutAsking(false))
+        notificationAnswer()
+        assertEquals(emptyList(), engine.log)
+    }
+
+    @Test
+    fun theNotificationAnswerWithTheMicrophoneAnswers() {
+        assertTrue(IncomingCallActivity.answersWithoutAsking(true))
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        notificationAnswer()
+        assertEquals(listOf("answer:false"), engine.log)
+    }
+
     @Test
     fun fullScreenIntentOpensTheLockScreenCallScreen() {
         val pending = CallNotifications.incoming(context, call, fullScreen = true).fullScreenIntent

@@ -166,7 +166,7 @@ class OnboardingViewModelTest {
     @Test
     fun invitePastedAsAppLinkSkipsTheInviteStep() {
         val vm = vm()
-        assertTrue(vm.inviteLinkOpened("https://home.example.org/invite/ABCDE-FGH23"))
+        assertTrue(vm.submitInvite("https://home.example.org/invite/ABCDE-FGH23"))
         assertEquals(OnboardingStep.Welcome, vm.state.value.step)
         vm.getStarted()
         assertEquals(OnboardingStep.Name, vm.state.value.step)
@@ -310,9 +310,9 @@ class OnboardingViewModelTest {
     fun inviteLinkKeepsItsPortAndHostIsChecked() {
         val service = Recording()
         val vm = vm(service)
-        assertTrue(vm.inviteLinkOpened("https://home.example.org:8443/invite/ABCDE-FGH23"))
+        assertTrue(vm.submitInvite("https://home.example.org:8443/invite/ABCDE-FGH23"))
         assertEquals(listOf("home.example.org:8443"), service.connected)
-        assertTrue(!vm.inviteLinkOpened("https://home.example.org/invite/ABCDE-FGH23" + "x".repeat(2100)))
+        assertTrue(!vm.submitInvite("https://home.example.org/invite/ABCDE-FGH23" + "x".repeat(2100)))
     }
 
     @Test
@@ -387,20 +387,175 @@ class OnboardingViewModelTest {
     @Test
     fun aLateAnswerForAnEarlierUsernameEditIsIgnored() {
         val inner = SampleAccountService()
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
         val slow = object : AccountService by inner {
+            // Not cancellable: the stale answer really arrives, after the newer edit.
             override suspend fun checkUsername(name: String): UsernameCheck {
-                if (name == "ashar") { gate.await(); return UsernameCheck.Taken }
+                when (name) {
+                    "ashar" -> kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { first.await() }.let { return UsernameCheck.Available }
+                    "asharr" -> kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { second.await() }.let { return UsernameCheck.Taken }
+                }
                 return inner.checkUsername(name)
             }
         }
         val vm = vm(slow)
         vm.toName()
+        vm.nameChanged("Asha")
         vm.usernameChanged("ashar")
         vm.usernameChanged("asharr")
-        gate.complete(Unit)
+        first.complete(Unit)   // the answer for "ashar" arrives while "asharr" is still being checked
         assertEquals("asharr", vm.state.value.draft.username)
+        assertEquals(null, vm.state.value.usernameCheck)
+        vm.submitName()
+        assertEquals(OnboardingStep.Name, vm.state.value.step)   // Continue stays disabled
+        second.complete(Unit)
+        assertEquals(UsernameCheck.Taken, vm.state.value.usernameCheck)
+    }
+
+    @Test
+    fun continueIsDisabledRightAfterANameEditWhileTheCheckIsPending() {
+        val inner = SampleAccountService()
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : AccountService by inner {
+            override suspend fun checkUsername(name: String): UsernameCheck { gate.await(); return UsernameCheck.Available }
+        }
+        val vm = vm(slow)
+        vm.toName()
+        vm.nameChanged("Asha")
+        assertEquals(null, vm.state.value.usernameCheck)
+        vm.submitName()
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
+        gate.complete(Unit)
         assertEquals(UsernameCheck.Available, vm.state.value.usernameCheck)
+        vm.submitName()
+        assertEquals(OnboardingStep.Email, vm.state.value.step)
+    }
+
+    /** Tracks which server the phone is connected to, as a real service does. */
+    private class Hosts(val needsInvite: Boolean = true, val inner: SampleAccountService = SampleAccountService()) : AccountService by inner {
+        val connected = mutableListOf<String>()
+        private var current: org.example.app.core.settings.ServerPolicy? = null
+        var gate: CompletableDeferred<Unit>? = null
+        /** While true the default server cannot be reached. */
+        var offline = false
+        override val currentServer get() = current
+        override suspend fun connect(host: String): org.example.app.core.settings.ServerPolicy {
+            connected += host
+            if (offline && host == inner.defaultServer.host) throw AccountError.Network
+            val bare = host.removePrefix("http://")
+            val policy = if (bare == inner.defaultServer.host) inner.defaultServer else inner.defaultServer.copy(host = bare, requiresInvite = needsInvite)
+            current = policy
+            return policy
+        }
+        override suspend fun checkUsername(name: String): UsernameCheck {
+            if (current?.host != inner.defaultServer.host) gate?.await()
+            return inner.checkUsername(name)
+        }
+        override suspend fun redeemInvite(code: String) = true
+    }
+
+    @Test
+    fun backToWelcomeForgetsWhatWasTypedAndTheServer() {
+        val service = Hosts(needsInvite = false)
+        val vm = vm(service)
+        vm.otherServer(); vm.submitOtherServer("chat.example.net")
+        vm.nameChanged("Asha"); vm.emailChanged("a@example.com")
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
+        vm.back(); vm.back()
+        assertEquals(OnboardingStep.Welcome, vm.state.value.step)
+        assertEquals(org.example.app.ui.onboarding.SignUpDraft(), vm.state.value.draft)
+        assertEquals(null, vm.state.value.usernameCheck)
+        assertEquals(service.inner.defaultServer.host, service.currentServer?.host)
+        assertTrue(!vm.state.value.customServer)
+    }
+
+    @Test
+    fun iHaveAnAccountAfterAnAbandonedOtherServerLinksOnTheDefaultServer() {
+        val service = Hosts(needsInvite = false)
+        val vm = vm(service)
+        vm.otherServer(); vm.submitOtherServer("chat.example.net")
+        service.offline = true
+        vm.back(); vm.back()
+        // Back at Welcome the default server could not be reached: the phone is still on the other one.
+        assertEquals(OnboardingStep.Welcome, vm.state.value.step)
+        assertEquals("chat.example.net", service.currentServer?.host)
+        service.offline = false
+        vm.alreadyHaveAccount()
+        assertEquals(service.inner.defaultServer.host, service.currentServer?.host)
+        assertEquals(OnboardingStep.LinkDevice, vm.state.value.step)
+        assertTrue(!vm.state.value.customServer)
+    }
+
+    @Test
+    fun anAvailableAnswerFromOneServerNeverEnablesContinueOnAnother() {
+        val service = Hosts(needsInvite = false)
+        val vm = vm(service)
+        vm.toName()                          // default server
+        vm.nameChanged("Asha")
+        assertEquals(UsernameCheck.Available, vm.state.value.usernameCheck)
+        vm.back()                            // Invite
+        service.gate = CompletableDeferred()
+        vm.submitInvite("chat.example.net")  // another server, its check waits
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
+        assertEquals(null, vm.state.value.usernameCheck)
+        vm.submitName()
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
+        service.gate!!.complete(Unit)
+        assertEquals(UsernameCheck.Available, vm.state.value.usernameCheck)
+    }
+
+    @Test
+    fun backToInviteShowsTheChipOfTheServerThePhoneIsConnectedTo() {
+        val service = Hosts()
+        val vm = vm(service)
+        vm.getStarted()
+        assertEquals(OnboardingStep.Invite, vm.state.value.step)
+        vm.submitInvite("https://chat.example.net/invite/ABCDE-FGH23")
+        assertEquals(OnboardingStep.Name, vm.state.value.step)
+        vm.back()
+        assertEquals(OnboardingStep.Invite, vm.state.value.step)
+        assertEquals("chat.example.net", vm.state.value.inviteServer)
+        // Removing the chip goes back to the default server.
+        vm.clearInviteServer()
+        assertEquals(null, vm.state.value.inviteServer)
+        assertEquals(service.inner.defaultServer.host, service.currentServer?.host)
+    }
+
+    @Test
+    fun backToInviteOnTheDefaultServerShowsNoChip() {
+        val vm = vm(Hosts())
+        vm.toName()
+        vm.back()
+        assertEquals(OnboardingStep.Invite, vm.state.value.step)
+        assertEquals(null, vm.state.value.inviteServer)
+    }
+
+    @Test
+    fun theCodeIsSentOnlyOnceWhenTwoEventsComeInOneFrame() {
+        val inner = SampleAccountService()
+        var sent = 0
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : AccountService by inner {
+            override suspend fun verifyEmail(code: String) { sent++; gate.await(); inner.verifyEmail(code) }
+        }
+        val vm = vm(slow)
+        vm.toName(); vm.fillSignUp()
+        vm.verifyEmail(SampleAccountService.SAMPLE_EMAIL_CODE)
+        vm.verifyEmail(SampleAccountService.SAMPLE_EMAIL_CODE)
+        assertEquals(1, sent)
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun twoWrongCodesInARowAreTwoFailures() {
+        val vm = vm()
+        vm.toName(); vm.fillSignUp()
+        vm.verifyEmail("000000")
+        val first = vm.state.value.failures
+        vm.verifyEmail("000000")
+        assertEquals(first + 1, vm.state.value.failures)
+        assertEquals(AccountError.CodeInvalid, vm.state.value.error)
     }
 
     @Test
@@ -420,7 +575,7 @@ class OnboardingViewModelTest {
     @Test
     fun anAbandonedInviteLinkIsForgottenOnBackToWelcome() {
         val vm = vm()   // the default server needs an invite
-        vm.inviteLinkOpened("https://home.example.org/invite/ABCDE-FGH23")
+        vm.submitInvite("https://home.example.org/invite/ABCDE-FGH23")
         vm.getStarted()
         assertEquals(OnboardingStep.Name, vm.state.value.step)
         vm.back()

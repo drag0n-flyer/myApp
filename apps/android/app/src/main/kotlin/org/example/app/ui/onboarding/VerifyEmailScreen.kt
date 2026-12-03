@@ -114,7 +114,8 @@ fun CodeCells(
             }
         }
         BasicTextField(
-            code, { onCode(sixDigits(it)); if (sixDigits(it).length == CODE_LENGTH) onComplete(sixDigits(it)) },
+            // Only the sixth digit sends: a seventh (which changes nothing) must not send the same code again.
+            code, { val digits = sixDigits(it); onCode(digits); if (digits.length == CODE_LENGTH && code.length < CODE_LENGTH) onComplete(digits) },
             Modifier.matchParentSize().focusRequester(focusRequester).onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label; contentType = ContentType.SmsOtpCode },
             enabled = enabled,
@@ -154,15 +155,20 @@ fun VerifyEmailScreen(
     busy: Boolean,
     onStartAgain: () -> Unit = {},
     onChangeEmail: () -> Unit = {},
+    /** Counts failed tries (from the view model): a second wrong code in a row is a new event. */
+    failures: Int = 0,
     onVerify: (String) -> Unit,
 ) {
     var code by rememberSaveable { mutableStateOf("") }
-    var shakeKey by rememberSaveable { mutableStateOf(0) }
+    var shakeKey by remember { mutableStateOf(0) }
+    var handled by rememberSaveable { mutableStateOf(-1) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    // Any error empties the cells so the next six digits are a new try; a wrong code also shakes them.
-    LaunchedEffect(error) {
-        if (error != null) {
+    // Every failed try empties the cells so the next six digits are a new try; a wrong code also shakes them once.
+    // Turning the phone does not replay it: [handled] remembers which failure was already shown.
+    LaunchedEffect(error, failures) {
+        if (error != null && handled != failures) {
+            handled = failures
             code = ""
             if (error == AccountError.CodeInvalid) shakeKey++
             if (error != AccountError.SignupExpired) focus.requestFocus()

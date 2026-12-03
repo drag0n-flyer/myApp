@@ -35,6 +35,30 @@ class CallAccessTest {
         )
     }
 
+    @Test
+    fun answeringAVideoCallWithTheCameraRefusedGoesOnWithTheCameraOff() {
+        assertEquals(
+            CallAccessStep.StartWithoutCamera,
+            CallAccessPolicy.decide(true, microphoneGranted = true, cameraGranted = false, cameraAsked = true, answering = true),
+        )
+        // Not asked yet: ask first, even when answering.
+        assertEquals(CallAccessStep.Ask(CallAccessKind.Camera), CallAccessPolicy.decide(true, true, false, answering = true))
+        // A refused microphone still blocks an answer.
+        assertEquals(
+            CallAccessStep.Blocked(CallAccessKind.Microphone),
+            CallAccessPolicy.decide(true, microphoneGranted = false, cameraGranted = true, microphoneAsked = true, answering = true),
+        )
+    }
+
+    @Test
+    fun answeringWithTheCameraRefusedGivesTheActionCameraOff() {
+        val f = Fake(mic = true, cam = false, answer = false)
+        val seen = mutableListOf<Boolean>()
+        f.access.run(video = true, answering = true) { seen += it }
+        assertEquals(listOf(false), seen)
+        assertEquals(emptyList(), f.blocked)
+    }
+
     private class Fake(var mic: Boolean, var cam: Boolean, val answer: Boolean) {
         val asked = mutableListOf<CallAccessKind>()
         val blocked = mutableListOf<CallAccessKind>()

@@ -30,6 +30,9 @@ sealed interface CallAccessStep {
     /** Everything needed is held: go on with the call. */
     data object Start : CallAccessStep
 
+    /** Answering a video call without the camera: answer with the camera off. No dialog. */
+    data object StartWithoutCamera : CallAccessStep
+
     /** Ask the system for this permission now. */
     data class Ask(val kind: CallAccessKind) : CallAccessStep
 
@@ -48,9 +51,12 @@ object CallAccessPolicy {
         cameraGranted: Boolean,
         microphoneAsked: Boolean = false,
         cameraAsked: Boolean = false,
+        answering: Boolean = false,
     ): CallAccessStep = when {
         !microphoneGranted -> if (microphoneAsked) CallAccessStep.Blocked(CallAccessKind.Microphone) else CallAccessStep.Ask(CallAccessKind.Microphone)
-        video && !cameraGranted -> if (cameraAsked) CallAccessStep.Blocked(CallAccessKind.Camera) else CallAccessStep.Ask(CallAccessKind.Camera)
+        video && !cameraGranted && !cameraAsked -> CallAccessStep.Ask(CallAccessKind.Camera)
+        // A refused camera stops a call being started, but not one being answered: that goes on with the camera off.
+        video && !cameraGranted -> if (answering) CallAccessStep.StartWithoutCamera else CallAccessStep.Blocked(CallAccessKind.Camera)
         else -> CallAccessStep.Start
     }
 }
@@ -65,18 +71,21 @@ class CallAccess(
     private val request: (CallAccessKind, (Boolean) -> Unit) -> Unit,
     private val onBlocked: (CallAccessKind) -> Unit,
 ) {
-    fun run(video: Boolean, action: () -> Unit) = step(video, microphoneAsked = false, cameraAsked = false, action)
+    /** [action] gets whether the camera may be on: false only when answering a video call with the camera refused. */
+    fun run(video: Boolean, answering: Boolean = false, action: (cameraOn: Boolean) -> Unit) =
+        step(video, answering, microphoneAsked = false, cameraAsked = false, action)
 
-    private fun step(video: Boolean, microphoneAsked: Boolean, cameraAsked: Boolean, action: () -> Unit) {
+    private fun step(video: Boolean, answering: Boolean, microphoneAsked: Boolean, cameraAsked: Boolean, action: (Boolean) -> Unit) {
         when (
             val next = CallAccessPolicy.decide(
-                video, isGranted(CallAccessKind.Microphone), isGranted(CallAccessKind.Camera), microphoneAsked, cameraAsked,
+                video, isGranted(CallAccessKind.Microphone), isGranted(CallAccessKind.Camera), microphoneAsked, cameraAsked, answering,
             )
         ) {
-            CallAccessStep.Start -> action()
+            CallAccessStep.Start -> action(true)
+            CallAccessStep.StartWithoutCamera -> action(false)
             is CallAccessStep.Blocked -> onBlocked(next.kind)
             is CallAccessStep.Ask -> request(next.kind) {
-                step(video, microphoneAsked || next.kind == CallAccessKind.Microphone, cameraAsked || next.kind == CallAccessKind.Camera, action)
+                step(video, answering, microphoneAsked || next.kind == CallAccessKind.Microphone, cameraAsked || next.kind == CallAccessKind.Camera, action)
             }
         }
     }

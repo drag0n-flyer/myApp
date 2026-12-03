@@ -48,6 +48,8 @@ fun LostDeviceScreen(
     onChangeEmail: () -> Unit,
     onSignIn: (email: String, code: String) -> Unit,
     supportsPasskeys: Boolean = true,
+    /** Counts failed tries (from the view model): a second wrong code in a row is a new event. */
+    failures: Int = 0,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     val showEmail = emailEntry || !supportsPasskeys
@@ -94,10 +96,12 @@ fun LostDeviceScreen(
         }
     } else {
         var code by rememberSaveable { mutableStateOf("") }
-        var shakeKey by rememberSaveable { mutableStateOf(0) }
+        var shakeKey by remember { mutableStateOf(0) }
+        var handled by rememberSaveable { mutableStateOf(-1) }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        LaunchedEffect(error) {
-            if (error != null) {
+        LaunchedEffect(error, failures) {
+            if (error != null && handled != failures) {
+                handled = failures
                 code = ""
                 if (error == AccountError.CodeInvalid) shakeKey++
                 focus.requestFocus()
