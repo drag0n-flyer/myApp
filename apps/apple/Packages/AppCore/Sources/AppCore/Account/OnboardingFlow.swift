@@ -18,7 +18,7 @@ public enum ServerChoice: Equatable, Sendable {
 }
 
 public enum OnboardingStep: Equatable, Sendable {
-    case welcome, invite, name, email, verifyEmail, createPasskey, done
+    case welcome, invite, otherServer, name, email, verifyEmail, createPasskey, done
     case linkDevice, lostDevice
 }
 
@@ -45,10 +45,16 @@ public struct OnboardingFlow: Sendable {
         go(requiresInvite ? .invite : .name)
     }
 
+    /// "Other server" on the welcome screen: the invite screen in address mode.
+    public mutating func chooseOtherServer() {
+        guard step == .welcome, canCreateAccount else { return }
+        go(.otherServer)
+    }
+
     /// The server and its invite are known and checked (from the welcome screen when an invite link opened
-    /// the app, or from the invite step), or the typed server needs no invite: on to the name.
+    /// the app, or from the invite or other-server step), or the typed server needs no invite: on to the name.
     public mutating func acceptInvite(_ choice: ServerChoice) {
-        guard canCreateAccount, step == .welcome || step == .invite else { return }
+        guard canCreateAccount, step == .welcome || step == .invite || step == .otherServer else { return }
         server = choice
         go(.name)
     }
@@ -111,8 +117,12 @@ public struct OnboardingFlow: Sendable {
     /// How far along the sign-up is, 0...1: this step's place over the steps on this person's path.
     /// `nil` outside the sign-up steps (no bar on the welcome and sign-in screens).
     public func progress(passkeysSupported: Bool) -> Double? {
-        let withInvite = step == .invite || history.contains(.invite)
-        var path: [OnboardingStep] = withInvite ? [.invite] : []
+        var path: [OnboardingStep] = []
+        if step == .otherServer || history.contains(.otherServer) {
+            path.append(.otherServer)
+        } else if step == .invite || history.contains(.invite) {
+            path.append(.invite)
+        }
         path += [.name, .email, .verifyEmail]
         if passkeysSupported { path.append(.createPasskey) }
         guard let i = path.firstIndex(of: step) else { return nil }

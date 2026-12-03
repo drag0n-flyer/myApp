@@ -26,6 +26,56 @@ private let betaLink = InviteLink(host: "chat.example.org", code: "BETA-2026")
     #expect(f.step == .name)
 }
 
+@Test func defaultServerWithoutInvitesNeverReachesTheInviteStep() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.getStarted(requiresInvite: false)
+    f.nameConfirmed()
+    f.accountSubmitted()
+    f.emailVerified()
+    f.passkeyCreated()
+    #expect(f.step == .done)
+    var g = OnboardingFlow(platform: .mac)
+    g.getStarted(requiresInvite: false)
+    g.nameConfirmed()
+    g.back()
+    g.back()
+    #expect(g.step == .welcome)   // no invite step in the history either
+}
+
+@Test func otherServerWithoutInviteGoesToName() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.chooseOtherServer()
+    #expect(f.step == .otherServer)
+    f.acceptInvite(.address("chat.example.org"))
+    #expect(f.step == .name)
+    #expect(f.server == .address("chat.example.org"))
+    f.back()
+    #expect(f.step == .otherServer)
+    f.back()
+    #expect(f.step == .welcome)
+}
+
+@Test func otherServerThatNeedsAnInviteStaysUntilTheCodeIsAccepted() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.chooseOtherServer()
+    // The view keeps the screen (server chip, "Invite code") until the code is accepted.
+    #expect(f.step == .otherServer)
+    f.acceptInvite(.address("chat.example.org"))
+    #expect(f.step == .name)
+    #expect(f.progress(passkeysSupported: true) == 0.4)
+}
+
+@Test func otherServerOnlyFromWelcome() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.getStarted(requiresInvite: false)
+    f.chooseOtherServer()
+    #expect(f.step == .name)
+    var a = OnboardingFlow(platform: .android)
+    a.chooseOtherServer()
+    #expect(a.step == .welcome)
+}
+
+
 @Test func inviteLinkSkipsInviteStep() {
     var f = OnboardingFlow(platform: .iPhone)
     f.acceptInvite(.invite(betaLink))
