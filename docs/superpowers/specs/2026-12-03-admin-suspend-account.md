@@ -68,6 +68,21 @@ it." It keeps all local data, stops retrying fast (retry at most once a minute),
 normal by itself when a request succeeds again. At sign-in the same sentence is shown as the error.
 Strings go in the String Catalog and `strings.xml`.
 
+Rules for the apps (added after the first Android review, 2026-12-03):
+- **Suspended is "not now", never "no".** Inside the app a suspended answer is a transient
+  failure, like being offline. Nothing queued may be failed, dropped or abandoned because of it:
+  outgoing messages, receipts, edits, group creation and other pending group changes, key uploads
+  and attachment uploads all wait and go out after the suspension is lifted. Code that treats a 403
+  as a final rejection must not see a suspended answer as one.
+- The once-a-minute pacing delays requests; it never invents a rejection.
+- A real sign-out signal (401, the device-revoked close code) still signs out and wipes as before,
+  also while the app believes it is suspended. The check that confirms a 401 is not paced.
+- Signing out while suspended works: the app skips the server call it cannot make and wipes local
+  data as a normal sign-out does. The device stays listed on the server.
+- When the suspension is lifted, the app does what it does at session start (push registration
+  included), without a restart.
+- The live socket closes with code 4004 when the account is suspended.
+
 ## Tests (server)
 - Verify: a suspended account's token gives `core.ErrSuspended`; after unsuspend the same token works.
 - An authed route answers 403 `account_suspended` for a suspended account, 401 for an unknown token.
