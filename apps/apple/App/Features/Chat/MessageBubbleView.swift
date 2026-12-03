@@ -347,6 +347,7 @@ struct MessageBubbleView: View {
             .overlay(alignment: .bottomTrailing) {
                 MetaLine(message: message, isMine: isMine, onMedia: false, retry: retry)
             }
+            .readingDirection(of: String(text.characters))
     }
 
     /// "This message was deleted", italic and grey, so the bubble is as wide as the words and the time sits on the same line.

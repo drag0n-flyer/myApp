@@ -437,6 +437,8 @@ struct ComposerView: View {
         .accessibilityIdentifier("chat.voice.preview")
     }
 
+    @ScaledMetric(relativeTo: .title3) private var micSize: CGFloat = 42
+
     @ViewBuilder
     private var micButton: some View {
         let state = session?.state ?? .idle
@@ -445,7 +447,7 @@ struct ComposerView: View {
         let icon = Image(systemName: holding ? "mic.fill" : "mic")
             .font(.title3)
             .foregroundStyle(Color.white)
-            .frame(width: 42, height: 42)
+            .frame(width: micSize, height: micSize)
             .background(Circle().fill(holding ? AppColor.danger : AppColor.accent))
             .scaleEffect(holding ? 1.25 : 1)
             .overlay(alignment: .top) {

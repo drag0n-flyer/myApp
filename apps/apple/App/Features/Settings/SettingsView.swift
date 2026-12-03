@@ -170,14 +170,18 @@ struct SettingsRootList: View {
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: tile * 0.5))
-                    .foregroundStyle(.white)
-                    .frame(width: tile, height: tile)
-                    .background(RoundedRectangle(cornerRadius: tile / 4).fill(color))
-                    .accessibilityHidden(true)
-                Text(title).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            let tileView = Image(systemName: symbol)
+                .font(.system(size: tile * 0.5))
+                .foregroundStyle(.white)
+                .frame(width: tile, height: tile)
+                .background(RoundedRectangle(cornerRadius: tile / 4).fill(color))
+                .accessibilityHidden(true)
+            let titleView = Text(title).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            if stacked {
+                // The tile above, the words below across the full width, so they wrap by word.
+                VStack(alignment: .leading, spacing: 6) { tileView; titleView }
+            } else {
+                HStack(spacing: 12) { tileView; titleView }
             }
             if !stacked { Spacer(minLength: 8) }
             trailing()

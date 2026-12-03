@@ -36,26 +36,29 @@ struct ChatRowView: View {
         HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
             Avatar(name: name, colorKey: chat.contactID ?? chat.id, size: avatarSize)
             VStack(alignment: .leading, spacing: 3) {
-                let nameLayout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-                nameLayout {
+                if typeSize.isAccessibilitySize {
                     Text(name)
                         .font(.headline.weight(.semibold))
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
-                    Text(time)
-                        .font(.caption)
-                        .foregroundStyle(unreadAccent ? AppColor.accent : AppColor.textSecondary)
-                        .fixedSize()
-                }
-                let bottom = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
-                bottom {
+                        .lineLimit(2)
                     previewLine
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
-                    indicators
+                    HStack(spacing: 8) {
+                        timeLabel
+                        Spacer(minLength: 6)
+                        indicators
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(name)
+                            .font(.headline.weight(.semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 6)
+                        timeLabel
+                    }
+                    HStack(alignment: .center, spacing: 4) {
+                        previewLine
+                        Spacer(minLength: 6)
+                        indicators
+                    }
                 }
             }
         }
@@ -64,6 +67,13 @@ struct ChatRowView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private var timeLabel: some View {
+        Text(time)
+            .font(.caption)
+            .foregroundStyle(unreadAccent ? AppColor.accent : AppColor.textSecondary)
+            .fixedSize()
     }
 
     @ViewBuilder private var previewLine: some View {
@@ -167,29 +177,38 @@ struct PreviewText: View {
     var sender: String?
 
     var body: some View {
-        HStack(spacing: 4) {
+        Group {
             if message?.fromBlockedSender == true {
                 // Nothing of a blocked member's message shows in the list.
                 Text("Message from a blocked contact")
-            } else {
-                if let sender { Text("\(sender):") }
-                if let symbol {
-                    Image(systemName: symbol.name).foregroundStyle(symbol.color)
+            } else if case .system(let event)? = message?.content {
+                HStack(spacing: 4) {
+                    if let sender { Text("\(sender):") }
+                    SystemEventText(event: event)
                 }
-                previewLabel
+            } else {
+                // One run of text, so the sender's name never separates from the words and wraps with them.
+                inlineText.readingDirection(of: message?.previewText ?? "")
             }
         }
         .font(.subheadline)
         .foregroundStyle(AppColor.textSecondary)
     }
 
+    private var inlineText: Text {
+        var out = Text(verbatim: "")
+        if let sender { out = out + Text("\(sender): ") }
+        if let symbol {
+            out = out + Text(Image(systemName: symbol.name)).foregroundColor(symbol.color) + Text(verbatim: " ")
+        }
+        return out + previewLabel
+    }
+
     /// Localized text for the content kinds that carry fixed wording; everything else uses `previewText`.
-    @ViewBuilder
-    private var previewLabel: some View {
+    private var previewLabel: Text {
         switch message?.content {
         case .deleted: Text("This message was deleted").italic()
         case .unsupported: Text("Update \(AppBrand.name) to see this message")
-        case .system(let event): SystemEventText(event: event)
         default: Text(message?.previewText ?? "")
         }
     }

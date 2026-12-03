@@ -33,7 +33,7 @@ final class MacScreenshotTourTests: XCTestCase {
         }
         // Settings is its own window (⌘,): take that window alone, then two of its pages.
         app.typeKey(",", modifierFlags: .command)
-        let settings = app.windows.element(boundBy: 1)
+        let settings = app.windows.containing(.any, identifier: "settings.profile").firstMatch
         if settings.waitForExistence(timeout: 8) {
             tour.attach(settings.screenshot(), as: "settings-window")
             if tourTap(app.element("settings.profile"), timeout: 4) { tour.attach(settings.screenshot(), as: "settings-account") }
@@ -57,7 +57,7 @@ final class MacScreenshotTourTests: XCTestCase {
         if tourTap(app.element("chatlist.row.chat-riya"), timeout: 4), tourTap(app.element("chat.header")),
            app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("dark-chat-info") }
         app.typeKey(",", modifierFlags: .command)
-        let settings = app.windows.element(boundBy: 1)
+        let settings = app.windows.containing(.any, identifier: "settings.profile").firstMatch
         if settings.waitForExistence(timeout: 8) { tour.attach(settings.screenshot(), as: "dark-settings-window") }
         tour.finish()
     }
