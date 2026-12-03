@@ -1526,7 +1526,8 @@ class LiveChatStore(
     private suspend fun <T> groupChange(block: suspend () -> T): T {
         if (closed.get()) throw GroupChangeFailed(GroupChangeFailed.Reason.Other)
         try {
-            return block().also { requestFlush(); reload() }
+            // Room refuses the main thread, and the group screens call this from there.
+            return withContext(kotlinx.coroutines.Dispatchers.IO) { block().also { requestFlush(); reload() } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: GroupChangeFailed) {

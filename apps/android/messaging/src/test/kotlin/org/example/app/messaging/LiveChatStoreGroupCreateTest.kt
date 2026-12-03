@@ -78,6 +78,38 @@ class LiveChatStoreGroupCreateTest {
     }
 
     @Test
+    fun renamingAGroupNeverTouchesTheDatabaseOnTheCallingThread() = runTest {
+        val w = GroupWorld.trio()
+        val d = w.device("ana1")
+        val callers = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        val spy = object : org.example.app.messaging.ports.Repository by d.repo {
+            override fun <T> transaction(body: () -> T): T { callers += Thread.currentThread(); return d.repo.transaction(body) }
+        }
+        val s = LiveChatStore(
+            device = d.me, mls = d.mls, server = d.api, repo = spy, lock = d.lock, clock = d.clock, conversations = d.manager,
+            inbox = d.processor, membership = d.membership, sealer = d.sealer(), escrow = d.escrow,
+            readReceiptsEnabled = { true }, maxAttachmentBytes = 1234L,
+            dirs = MediaDirs(tmp("blob"), tmp("open"), tmp("temp")),
+            social = object : SocialPort {
+                override suspend fun lookUpUser(username: String) = null
+                override suspend fun block(accountId: String) = Unit
+                override suspend fun unblock(accountId: String) = Unit
+                override suspend fun report(accountId: String, conversationId: String?, messages: List<ReportedLine>) = Unit
+            },
+            scope = scope,
+        )
+        val made = s.createGroup(listOf("acc-bob", "acc-cat"), "Book club", null)
+        s.settle()
+        callers.clear()
+        val caller = Thread.currentThread()
+        s.renameGroup(made.chatId, "Renamed")
+        s.settle()
+        assertEquals("Renamed", s.chats.value.single { it.id == made.chatId }.title)
+        assertTrue(callers.isNotEmpty())
+        assertTrue(callers.none { it === caller }, "a group change ran its database work on the calling (main) thread")
+    }
+
+    @Test
     fun failuresAreMappedToReasons() = runTest {
         val w = GroupWorld.trio()
         val s = store(w.device("ana1"))
