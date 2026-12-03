@@ -329,11 +329,14 @@ struct MessageBubbleView: View {
     /// text, and the meta is drawn over it at the bottom trailing corner. It wraps to its own line only when the last
     /// line is full.
     private func textWithMeta(_ text: AttributedString) -> some View {
-        var gap = 7
-        if isMine { gap += 4 }
-        if message.editedAt != nil { gap += 6 }
-        if message.disappears { gap += 3 }
-        var spacer = AttributedString(" " + String(repeating: "\u{00A0}", count: gap))
+        // The gap is set in the meta's own font and holds the same words, so the time never covers the text.
+        var filler = "\u{00A0}\u{00A0}"
+        if message.editedAt != nil { filler += "edited\u{00A0}" }
+        if message.disappears { filler += "\u{00A0}\u{00A0}\u{00A0}" }
+        filler += message.sentAt.formatted(.dateTime.hour().minute())
+        if isMine { filler += "\u{00A0}\u{2713}\u{2713}" }
+        var spacer = AttributedString(filler)
+        spacer.swiftUI.font = .caption2
         spacer.swiftUI.foregroundColor = Color.clear
         return Text(text + spacer)
             .font(.body)

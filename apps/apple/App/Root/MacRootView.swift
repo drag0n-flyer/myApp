@@ -40,6 +40,7 @@ struct MacRootView: View {
         // Menu commands (MainCommands): the model counts up, this view acts. The lock cover removes this view, so
         // nothing here runs while locked, and the model checks the rule again before it counts.
         .onChange(of: selectedChatID) { _, id in model.onScreenChatID = id }
+        .onChange(of: section) { _, now in if now != .chats { detailPath = [] } }
         .onChange(of: model.requestedSection) { _, requested in
             guard let requested else { return }
             section = requested
@@ -167,7 +168,7 @@ struct MacRootView: View {
     }
 
     @ViewBuilder private var detailRoot: some View {
-        if let id = selectedChatID {
+        if section == .chats, let id = selectedChatID {
             ChatView(chatID: id, model: model) { detailPath.append($0) }
                 .id(id)
         } else {
@@ -220,7 +221,7 @@ private struct MacRail: View {
             Spacer(minLength: 0)
             #if DEBUG
             // Test hook: an invisible strip above Settings that rings the sample incoming call.
-            Button { model.simulateIncomingCall() } label: { Color.clear.frame(width: 44, height: 10) }
+            Button { model.simulateIncomingCall() } label: { Color.clear.frame(width: 44, height: 10).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Simulate incoming call")
                 .accessibilityIdentifier("mac.simulateIncoming")

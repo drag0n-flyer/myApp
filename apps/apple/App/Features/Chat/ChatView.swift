@@ -143,7 +143,7 @@ struct ChatView: View {
                             .accessibilityIdentifier("chat.menu.search")
                         Button("Chat info", systemImage: "info.circle") { open(.info(chatID: chatID)) }
                             .accessibilityIdentifier("chat.menu.info")
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Label("More", systemImage: "ellipsis.circle") }
                         .accessibilityLabel("More")
                         .accessibilityIdentifier("chat.menu")
                 }

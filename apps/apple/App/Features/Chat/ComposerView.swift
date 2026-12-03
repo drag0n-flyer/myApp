@@ -170,6 +170,11 @@ struct ComposerView: View {
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            #endif
             .accessibilityLabel("Attach")
             .expectsReturn(when: pickerOpen)
             .photosPicker(isPresented: $showPhotos, selection: $photoItems, maxSelectionCount: SendPlan.maxItems,
