@@ -18,31 +18,34 @@ struct WelcomeView: View {
     // MARK: Phone
 
     /// The chat takes 58% of the screen height and gives way first when the bottom block needs room (large text).
+    /// The chat has the higher priority but a capped height; the bottom block keeps its own height, and the two
+    /// spacers share what is left, which centres the block under the chat.
     private var phoneScreen: some View {
         GeometryReader { proxy in
             let heroHeight: CGFloat = proxy.size.height * 0.58
             VStack(spacing: 0) {
                 WelcomeChatView(roundedBottom: true)
                     .frame(maxHeight: heroHeight)
-                bottomBlock
                     .layoutPriority(1)
+                Spacer(minLength: 12)
+                bottomBlock
+                Spacer(minLength: 12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(.background)
     }
 
-    /// Name, line and buttons, centred in the space under the chat.
+    /// Name, line and buttons at their own height.
     private var bottomBlock: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 12)
             identity
             actions
                 .padding(.top, 28)
-            Spacer(minLength: 12)
         }
         .padding(.horizontal, 22)
         .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var identity: some View {
