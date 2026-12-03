@@ -1,5 +1,15 @@
 package org.example.app.ui.chatlist
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -108,6 +118,7 @@ fun ChatRow(
         modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
     }
     val unread = row.unreadCount > 0 || row.markedUnread
+    val reduce = rememberReduceMotion()
     val scheme = MaterialTheme.colorScheme
     val name = row.name.ifEmpty { stringResource(if (row.isGroup) R.string.group_untitled else R.string.group_someone) }
     Column(
@@ -151,9 +162,15 @@ fun ChatRow(
                             modifier = Modifier.size(16.dp), tint = scheme.onSurfaceVariant,
                         )
                     }
-                    if (unread) {
-                        if (row.muted || row.pinned) Spacer(Modifier.width(6.dp))
-                        if (row.unreadCount > 0) UnreadBadge(row.unreadCount, muted = row.muted) else UnreadDot(muted = row.muted)
+                    // The count it shows while it leaves: the last one, so the badge never turns into a dot on the way out.
+                    val lastCount = remember { intArrayOf(0) }
+                    if (row.unreadCount > 0) lastCount[0] = row.unreadCount
+                    val shownCount = if (row.unreadCount > 0) row.unreadCount else if (row.markedUnread) 0 else lastCount[0]
+                    AnimatedVisibility(visible = unread, enter = Motion.popIn(reduce), exit = Motion.popOut(reduce)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (row.muted || row.pinned) Spacer(Modifier.width(6.dp))
+                            if (shownCount > 0) UnreadBadge(shownCount, muted = row.muted) else UnreadDot(muted = row.muted)
+                        }
                     }
                 }
             }
@@ -163,19 +180,36 @@ fun ChatRow(
     }
 }
 
-/** The second line: typing, the draft, or [preview] with a tick (my last message) or a type icon (photo, voice, call). */
+/** The second line: typing, the draft, or [preview] with a tick (my last message) or a type icon (photo, voice, call). Changes between them cross-fade. */
 @Composable
 private fun PreviewLine(row: ChatRowModel, preview: String, unread: Boolean) {
+    val reduce = rememberReduceMotion()
+    Crossfade(previewKind(row), animationSpec = Motion.quick(reduce), label = "previewLine") { kind ->
+        PreviewContent(row, kind, preview, unread)
+    }
+}
+
+/** Which of the three second lines a row shows. */
+internal enum class PreviewKind { Typing, Draft, Last }
+
+internal fun previewKind(row: ChatRowModel): PreviewKind = when {
+    row.typing -> PreviewKind.Typing
+    row.draft != null -> PreviewKind.Draft
+    else -> PreviewKind.Last
+}
+
+@Composable
+private fun PreviewContent(row: ChatRowModel, kind: PreviewKind, preview: String, unread: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val draft = row.draft
-    if (row.typing) {
+    if (kind == PreviewKind.Typing) {
         val typingText = when {
             row.typers.size == 1 -> stringResource(R.string.group_typing_one, row.typers[0] ?: stringResource(R.string.group_someone))
             row.typers.size > 1 -> stringResource(R.string.group_typing_many, row.typers.size)
             else -> stringResource(R.string.signal_typing)
         }
         Text(typingText, maxLines = 1, overflow = TextOverflow.Ellipsis, color = scheme.primary, fontSize = 15.sp)
-    } else if (draft != null) {
+    } else if (kind == PreviewKind.Draft && draft != null) {
         val label = stringResource(R.string.chat_draft_label)
         val red = scheme.error
         // The word Draft in the error colour, then the text, on one line.
@@ -192,14 +226,18 @@ private fun PreviewLine(row: ChatRowModel, preview: String, unread: Boolean) {
         val status = row.lastStatus
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (status != null && !row.previewFromMe) {
-                val (icon, tint, label) = when (status) {
-                    DeliveryStatus.Sending -> Triple(R.drawable.ic_schedule, scheme.onSurfaceVariant, R.string.delivery_sending)
-                    DeliveryStatus.Sent -> Triple(R.drawable.ic_check, scheme.onSurfaceVariant, R.string.delivery_sent)
-                    DeliveryStatus.Delivered -> Triple(R.drawable.ic_done_all, scheme.onSurfaceVariant, R.string.delivery_delivered)
-                    DeliveryStatus.Read -> Triple(R.drawable.ic_done_all, appColors().tickRead, R.string.delivery_read)
-                    DeliveryStatus.Failed -> Triple(R.drawable.ic_warning, scheme.error, R.string.chat_not_sent)
+                val reduce = rememberReduceMotion()
+                // The tick cross-fades when the message goes from sending to sent to delivered to read.
+                Crossfade(status, animationSpec = Motion.quick(reduce), label = "previewTick") { s ->
+                    val (icon, tint, label) = when (s) {
+                        DeliveryStatus.Sending -> Triple(R.drawable.ic_schedule, scheme.onSurfaceVariant, R.string.delivery_sending)
+                        DeliveryStatus.Sent -> Triple(R.drawable.ic_check, scheme.onSurfaceVariant, R.string.delivery_sent)
+                        DeliveryStatus.Delivered -> Triple(R.drawable.ic_done_all, scheme.onSurfaceVariant, R.string.delivery_delivered)
+                        DeliveryStatus.Read -> Triple(R.drawable.ic_done_all, appColors().tickRead, R.string.delivery_read)
+                        DeliveryStatus.Failed -> Triple(R.drawable.ic_warning, scheme.error, R.string.chat_not_sent)
+                    }
+                    Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(18.dp), tint = tint)
                 }
-                Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(18.dp), tint = tint)
                 Spacer(Modifier.width(4.dp))
             }
             if (glyph != null) {
@@ -225,20 +263,38 @@ fun UnreadDot(muted: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.semantics { contentDescription = description }.size(12.dp).background(if (muted) scheme.outline else scheme.primary, CircleShape))
 }
 
-/** The unread count in a pill: accent, or neutral for a muted chat. */
+/** True when the count grew: the new number rolls in from below and the old one leaves upwards; false rolls the other way. */
+internal fun badgeRollsUp(old: Int, new: Int): Boolean = new > old
+
+/** The unread count in a pill: accent, or neutral for a muted chat. A new number rolls in. */
 @Composable
 fun UnreadBadge(count: Int, muted: Boolean, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.unread_badge, count)
     val scheme = MaterialTheme.colorScheme
+    val reduce = rememberReduceMotion()
     Box(
         modifier.semantics { contentDescription = description }.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
             .background(if (muted) scheme.outline else scheme.primary, CircleShape).padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            if (count > 99) "99+" else count.toString(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            color = if (muted) scheme.surface else scheme.onPrimary,
-        )
+        AnimatedContent(
+            targetState = count,
+            transitionSpec = {
+                val direction = if (badgeRollsUp(initialState, targetState)) 1 else -1
+                if (reduce) {
+                    fadeIn(Motion.quick(true)) togetherWith fadeOut(Motion.exit(true))
+                } else {
+                    (slideInVertically(Motion.quick()) { direction * it } + fadeIn(Motion.quick())) togetherWith
+                        (slideOutVertically(Motion.exit()) { -direction * it } + fadeOut(Motion.exit()))
+                }
+            },
+            label = "badgeCount",
+        ) { n ->
+            Text(
+                if (n > 99) "99+" else n.toString(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                color = if (muted) scheme.surface else scheme.onPrimary,
+            )
+        }
     }
 }
 

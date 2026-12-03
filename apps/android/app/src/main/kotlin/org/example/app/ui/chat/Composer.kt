@@ -1,5 +1,24 @@
 package org.example.app.ui.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import org.example.app.ui.theme.Haptics
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.pressScale
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -110,6 +129,7 @@ fun Composer(
     allowBlankSend: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
+    val reduce = rememberReduceMotion()
     val recordingPhase = (voice.state as? CaptureState.Recording)?.phase
     LaunchedEffect(voice.state is CaptureState.Recording) {
         if (voice.state is CaptureState.Recording) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -155,7 +175,14 @@ fun Composer(
         onTextChange(cut)
     }
     Column(modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
-        if (bar != null) ReplyEditBar(bar, onCloseBar)
+        // The reply or edit bar slides up from behind the composer and back; it keeps its last text while it leaves.
+        val lastBar = remember { arrayOf(bar) }
+        if (bar != null) lastBar[0] = bar
+        AnimatedVisibility(
+            visible = bar != null,
+            enter = slideInVertically(Motion.standard(reduce)) { it } + expandVertically(Motion.standard(reduce), expandFrom = Alignment.Bottom) + fadeIn(Motion.standard(reduce)),
+            exit = slideOutVertically(Motion.exit(reduce)) { it } + shrinkVertically(Motion.exit(reduce), shrinkTowards = Alignment.Bottom) + fadeOut(Motion.exit(reduce)),
+        ) { lastBar[0]?.let { ReplyEditBar(it, onCloseBar) } }
         if (preview != null) {
             LinkPreviewCardView(preview, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), onRemove = onRemovePreview)
         }
@@ -174,7 +201,8 @@ fun Composer(
                 HoldBar(locked, across, Modifier.weight(1f))
             } else {
                 // The field is one rounded pill: attach at its start, the camera at its end while it is empty.
-                Surface(shape = RoundedCornerShape(24.dp), color = appColors().bubbleIn, shadowElevation = 1.dp, modifier = Modifier.weight(1f)) {
+                // The field grows line by line: its height follows the text instead of jumping.
+                Surface(shape = RoundedCornerShape(24.dp), color = appColors().bubbleIn, shadowElevation = 1.dp, modifier = Modifier.weight(1f).animateContentSize(Motion.quick(reduce))) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         val showingPanel = panel && !toKeyboard
                         IconButton(
@@ -219,7 +247,12 @@ fun Composer(
                         IconButton(onClick = { panel = false; toKeyboard = false; sheet = true }, enabled = enabled) {
                             Icon(painterResource(R.drawable.ic_attach), contentDescription = stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (text.isBlank() && showCamera) {
+                        // The camera slides away once there is text, and comes back when the field is empty.
+                        AnimatedVisibility(
+                            visible = text.isBlank() && showCamera,
+                            enter = expandHorizontally(Motion.standard(reduce)) + fadeIn(Motion.standard(reduce)),
+                            exit = shrinkHorizontally(Motion.exit(reduce)) + slideOutHorizontally(Motion.exit(reduce)) { it / 2 } + fadeOut(Motion.exit(reduce)),
+                        ) {
                             IconButton(onClick = { onAttach(AttachChoice.Camera) }, enabled = enabled) {
                                 Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.attach_camera), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -227,15 +260,28 @@ fun Composer(
                     }
                 }
             }
-            if (text.isNotBlank() || allowBlankSend) {
-                FilledIconButton(
-                    onClick = { onSend(text) }, enabled = enabled, modifier = Modifier.size(48.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-                ) {
-                    Icon(painterResource(R.drawable.ic_send), contentDescription = stringResource(R.string.send))
+            // The microphone and the send button turn into each other: one scales and fades out as the other scales and fades in.
+            AnimatedContent(
+                targetState = text.isNotBlank() || allowBlankSend,
+                transitionSpec = {
+                    if (reduce) fadeIn(Motion.quick(true)) togetherWith fadeOut(Motion.exit(true))
+                    else (scaleIn(Motion.pop(), initialScale = 0.5f) + fadeIn(Motion.quick())) togetherWith
+                        (scaleOut(Motion.exit(), targetScale = 0.5f) + fadeOut(Motion.exit()))
+                },
+                label = "sendOrMic",
+            ) { sending ->
+                if (sending) {
+                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    FilledIconButton(
+                        onClick = { Haptics.send(haptic); onSend(text) }, enabled = enabled, interactionSource = press,
+                        modifier = Modifier.size(48.dp).pressScale(press, 0.94f),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_send), contentDescription = stringResource(R.string.send))
+                    }
+                } else {
+                    MicButton(enabled, voice, onRecordVoice) { across = it }
                 }
-            } else {
-                MicButton(enabled, voice, onRecordVoice) { across = it }
             }
         }
         if (panel && locked == null && voice.state !is CaptureState.Preview) {

@@ -1,5 +1,11 @@
 package org.example.app.ui.chat
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,8 +89,18 @@ internal fun MessageMenuPopup(
     val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
     val positioner = remember(region, alignEnd, margin) { MessageMenuPositioner(region, alignEnd, margin) }
     val configuration = LocalConfiguration.current
+    val reduce = rememberReduceMotion()
+    // The menu grows out of the message it belongs to (a spring), starting from the bubble's edge.
+    val grow = remember { Animatable(if (reduce) 1f else 0.6f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, Motion.pop(reduce)) }
     Popup(popupPositionProvider = positioner, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Surface(
+            modifier = Modifier.graphicsLayer {
+                scaleX = grow.value
+                scaleY = grow.value
+                alpha = ((grow.value - 0.6f) / 0.4f).coerceIn(0f, 1f)
+                transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, 0.5f)
+            },
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainer,
             shadowElevation = 8.dp,

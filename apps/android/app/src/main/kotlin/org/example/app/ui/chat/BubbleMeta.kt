@@ -1,5 +1,13 @@
 package org.example.app.ui.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -86,17 +94,31 @@ fun BubbleMeta(parts: MetaParts, modifier: Modifier = Modifier, color: Color = a
             Icon(painterResource(R.drawable.ic_timer), contentDescription = parts.timerLabel, tint = color, modifier = Modifier.size(TIMER_SIZE))
         }
         Text(parts.text, style = TIME_STYLE, color = color, maxLines = 1, overflow = TextOverflow.Clip)
-        if (parts.tick != null) {
-            val icon = when (parts.tick) {
-                DeliveryStatus.Sending -> R.drawable.ic_schedule
-                DeliveryStatus.Sent -> R.drawable.ic_check
-                else -> R.drawable.ic_done_all
+        val tick = parts.tick
+        if (tick != null) {
+            val reduce = rememberReduceMotion()
+            // Clock, one tick, two ticks, blue: each change is a quick cross-fade with a small pop.
+            AnimatedContent(
+                targetState = tick,
+                transitionSpec = { tickTransition(reduce) },
+                label = "tick",
+            ) { status ->
+                val icon = when (status) {
+                    DeliveryStatus.Sending -> R.drawable.ic_schedule
+                    DeliveryStatus.Sent -> R.drawable.ic_check
+                    else -> R.drawable.ic_done_all
+                }
+                val tint = if (status == DeliveryStatus.Read) appColors().tickRead else color
+                Icon(painterResource(icon), contentDescription = parts.tickLabel, tint = tint, modifier = Modifier.size(TICK_SIZE))
             }
-            val tint = if (parts.tick == DeliveryStatus.Read) appColors().tickRead else color
-            Icon(painterResource(icon), contentDescription = parts.tickLabel, tint = tint, modifier = Modifier.size(TICK_SIZE))
         }
     }
 }
+
+/** The change from one tick to the next: the new one fades in with a small pop while the old one fades out. */
+internal fun tickTransition(reduce: Boolean): ContentTransform =
+    if (reduce) fadeIn(Motion.quick(true)) togetherWith fadeOut(Motion.exit(true))
+    else (fadeIn(Motion.quick()) + scaleIn(Motion.pop(), initialScale = 0.6f)) togetherWith fadeOut(Motion.exit())
 
 /** Width of [BubbleMeta] for [parts], so text can leave room for it on its last line. */
 @Composable

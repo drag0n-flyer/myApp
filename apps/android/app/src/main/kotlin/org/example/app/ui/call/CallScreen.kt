@@ -1,5 +1,11 @@
 package org.example.app.ui.call
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalHapticFeedback
+import org.example.app.ui.theme.Haptics
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
@@ -155,6 +161,9 @@ fun CallScreen(
         val call by viewModel.call.collectAsStateWithLifecycle()
         val current = call ?: return@CallTheme
         var showData by rememberSaveable { mutableStateOf(false) }
+        val reduce = rememberReduceMotion()
+        val haptic = LocalHapticFeedback.current
+        val fade = remember { Animatable(1f) }
         CallBackHandler(onMinimise)
         val surface by CallVideo.surface.collectAsStateWithLifecycle()
         val camera = CameraGate(viewModel, current, surface, cameraAccess ?: rememberSystemCameraAccess())
@@ -171,16 +180,21 @@ fun CallScreen(
                     }
                 }
             }
-            // A finished call stays up for a moment so the last banner can be read.
+            // A finished call stays up for a moment so the last banner can be read, then fades out over 200 ms.
             LaunchedEffect(current.isEnded) {
                 if (current.isEnded) {
-                    delay(2_000)
+                    Haptics.ended(haptic)
+                    delay(2_000L - Motion.STANDARD_MS)
+                    fade.animateTo(0f, Motion.standard(reduce))
                     viewModel.dismissEnded()
                 }
             }
+            // The call went from connecting to connected: one tap.
+            val connected = current.phase == CallPhase.Active
+            LaunchedEffect(connected) { if (connected) Haptics.connected(haptic) }
         }
 
-        Box(modifier.fillMaxSize().background(CallBackdrop).consumeTouches()) {
+        Box(modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(CallBackdrop).consumeTouches()) {
             val landscape = isLandscape()
             val controls: @Composable (Boolean) -> Unit = { vertical ->
                 CallControls(
@@ -219,7 +233,7 @@ fun CallScreen(
                         )
                         Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(viewModel.contactName(current), style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
-                            Text(statusText(current), style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.8f))
+                            StatusLine(current.phase, statusText(current), MaterialTheme.typography.titleSmall, Color.White.copy(alpha = 0.8f))
                         }
                     } else {
                         AudioStage(current, viewModel.contactName(current), modeText(viewModel, current), compact = landscape)
@@ -283,9 +297,9 @@ private fun AudioStage(call: CallState, name: String, modeText: String, compact:
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Avatar(name, size = 144.dp, modifier = Modifier.padding(bottom = 8.dp), colorKey = colorKey)
+        Box(Modifier.padding(bottom = 8.dp).ringingRings(call.phase == CallPhase.Ringing)) { Avatar(name, size = 144.dp, colorKey = colorKey) }
         Text(name, style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
-        Text(statusText(call), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
+        StatusLine(call.phase, statusText(call), MaterialTheme.typography.titleMedium, Color.White.copy(alpha = 0.7f))
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val quality = keyString(call.quality.titleKey)
             val a11y = stringResource(R.string.call_network_a11y, quality)
