@@ -44,13 +44,13 @@ class NotificationsScreenTest {
     @Test
     fun fullScreenRowOnlyWhenNotAllowed() {
         launch(true)
-        rule.onNodeWithText("Show incoming calls over the lock screen").assertDoesNotExist()
+        rule.onNodeWithText("Full-screen incoming calls").assertDoesNotExist()
     }
 
     @Test
     fun fullScreenRowOpensSystemPage() {
         launch(false)
-        rule.onNodeWithText("Show incoming calls over the lock screen").performClick()
+        rule.onNodeWithText("Full-screen incoming calls").performClick()
         assertEquals(1, opened)
     }
 }

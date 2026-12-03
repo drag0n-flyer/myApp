@@ -91,7 +91,7 @@ class PrivacyAppLockTest {
     @Test fun withoutAScreenLockTheSwitchIsDisabledWithTheReason() {
         val auth = SampleDeviceAuth(available = false)
         show(auth)
-        rule.onNodeWithText("Set a screen lock in your phone's settings first.").assertIsDisplayed()
+        rule.onNodeWithText("Set a screen lock first.").assertIsDisplayed()
         rule.onNodeWithText("App lock").assertIsNotEnabled()
         rule.onNodeWithText("App lock").performClick()
         assertEquals(0, auth.requests)

@@ -504,9 +504,9 @@ class ChatScreenActionsTest {
     @Test
     fun theRequestBarExplainsWhoThisIsAndWhatReportDoes() {
         launch(sampleWith(listOf(m(1)), isRequest = true))
-        rule.onNodeWithText("This person isn't in your contacts. Their calls won't ring until you accept.").assertIsDisplayed()
+        rule.onNodeWithText("Not in your contacts. Calls won't ring until you accept.").assertIsDisplayed()
         rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("The last 10 messages will be sent to the server admin.").assertIsDisplayed()
+        rule.onNodeWithText("The last 10 messages go to the server admin.").assertIsDisplayed()
     }
 
     @Test
@@ -516,7 +516,7 @@ class ChatScreenActionsTest {
         launch(store)
         rule.onNodeWithText("Block").performClick()
         rule.onAllNodes(hasText("Block"))[1].performClick()
-        rule.onNodeWithText("Something went wrong on the server. Try again later.").assertIsDisplayed()
+        rule.onNodeWithText("Server problem. Try again later.").assertIsDisplayed()
         assertEquals(0, blocks)
         rule.onNodeWithText("Accept").assertIsDisplayed()
     }

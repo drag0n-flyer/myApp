@@ -10,11 +10,9 @@
 
     <!-- Call data modes (:core DataModeInfo, DataModePolicy) -->
     <string name="mode_auto">Auto</string>
-    <string name="mode_auto_subtitle">Best your network allows</string>
     <string name="mode_ultra_low">Ultra-low</string>
-    <string name="mode_ultra_low_subtitle">Voice only, smallest data</string>
+    <string name="mode_ultra_low_subtitle">Voice only</string>
     <string name="mode_data_saver">Data saver</string>
-    <string name="mode_data_saver_subtitle">Clear voice, low data</string>
     <string name="mode_balanced">Balanced</string>
     <string name="mode_high">High quality</string>
     <string name="note_limited_by_server">Limited by your server</string>
@@ -22,7 +20,7 @@
 
     <!-- Hide my IP address in calls (:core IPHiding) -->
     <string name="ip_hiding_never">Never</string>
-    <string name="ip_hiding_never_subtitle">Fastest; the other person may see your IP</string>
+    <string name="ip_hiding_never_subtitle">Others may see your IP</string>
     <string name="ip_hiding_non_contacts">With people not in my contacts</string>
     <string name="ip_hiding_non_contacts_subtitle">Recommended</string>
     <string name="ip_hiding_always">Always</string>
@@ -36,14 +34,14 @@
     <!-- Call quality and banners (:core CallEngine) -->
     <string name="call_quality_good">Good</string>
     <string name="call_quality_weak">Weak</string>
-    <string name="call_banner_video_lowered">Weak network: video lowered to save your voice quality</string>
+    <string name="call_banner_video_lowered">Weak network. Video lowered.</string>
     <string name="call_banner_audio_only">Switched to audio only</string>
     <string name="call_banner_reconnecting">Reconnecting…</string>
     <string name="call_banner_connection_lost">Call ended: connection lost</string>
 
     <!-- Chat info only (:core ChatEncryption) -->
     <string name="chat_info_encryption_end_to_end">End-to-end encrypted</string>
-    <string name="chat_info_encryption_server_readable">Not end-to-end encrypted: the server admin can read this chat</string>
+    <string name="chat_info_encryption_server_readable">The server admin can read this chat</string>
 
     <!-- Chat list previews and system lines (:core Message.preview) -->
     <string name="preview_voice">Voice message %1$s</string>
@@ -60,7 +58,7 @@
     <string name="system_device_removed_you">You removed a device</string>
     <string name="system_device_removed">%1$s removed a device</string>
     <string name="system_safety_number_changed">Safety number changed</string>
-    <string name="system_messages_paused">Messages in this chat are paused. Open chat info for details.</string>
+    <string name="system_messages_paused">Messages paused. See chat info.</string>
     <string name="system_timer_set_you_day">You set messages to disappear after 1 day</string>
     <string name="system_timer_set_you_week">You set messages to disappear after 7 days</string>
     <string name="system_timer_set_you_quarter">You set messages to disappear after 90 days</string>
@@ -130,7 +128,7 @@
     <string name="media_add_caption">Add a caption</string>
     <string name="media_cancel_upload">Cancel upload</string>
     <string name="media_video_too_big">This video is too big to send.</string>
-    <string name="media_too_many">You can send up to 10 photos and videos at a time.</string>
+    <string name="media_too_many">Too many. Send up to 10 at a time.</string>
     <string name="media_play_video">Play video</string>
     <string name="video_with_length">Video · %1$s</string>
     <string name="media_save">Save</string>
@@ -152,12 +150,12 @@
     <string name="delivery_delivered">Delivered</string>
     <string name="delivery_read">Read</string>
     <string name="reply_to">Reply to %1$s</string>
-    <string name="cannot_open_message">This message could not be opened</string>
-    <string name="sending_paused_hint">Sending is paused. Open chat info for details.</string>
+    <string name="cannot_open_message">Couldn\'t open this message</string>
+    <string name="sending_paused_hint">Sending paused</string>
 
     <!-- Chat info -->
     <string name="info_disappearing">Disappearing messages</string>
-    <string name="info_disappearing_explainer">New messages disappear from this chat after the time you choose. People can still copy or photograph them.</string>
+    <string name="info_disappearing_explainer">Others can still copy or screenshot messages.</string>
     <string name="timer_off">Off</string>
     <string name="timer_day">1 day</string>
     <string name="timer_week">7 days</string>
@@ -170,16 +168,16 @@
     <string name="info_mute">Mute</string>
     <string name="info_unmute">Unmute</string>
     <string name="info_mute_notifications">Mute notifications</string>
-    <string name="info_block_body">They won\'t be able to message or call you.</string>
+    <string name="info_block_body">They can\'t message or call you.</string>
     <plurals name="contacts_count">
         <item quantity="one">%d contact</item>
         <item quantity="other">%d contacts</item>
     </plurals>
-    <string name="info_mismatch">The server\'s settings for this chat don\'t match the ones it started with. Sending is paused to keep your messages private.</string>
+    <string name="info_mismatch">Sending paused: the server changed this chat\'s settings.</string>
     <string name="info_verified">Verified</string>
     <string name="info_verify">Verify</string>
-    <string name="info_members_unreadable">Can\'t check the devices in this chat right now, so the safety number is hidden.</string>
-    <string name="verify_explainer">Compare these numbers with %1$s in person or over a call. If they match, mark the chat as verified.</string>
+    <string name="info_members_unreadable">Safety number hidden. Can\'t check devices now.</string>
+    <string name="verify_explainer">Compare these numbers with %1$s in person or on a call.</string>
     <string name="verify_mark">Mark as verified</string>
     <string name="info_report">Report</string>
     <string name="info_block">Block %1$s</string>
@@ -263,7 +261,7 @@
     <string name="ob_perm_camera_allow">Allow camera</string>
     <string name="ob_perm_camera_denied">Camera access is off. Turn it on in Settings to scan.</string>
     <string name="ob_perm_camera_settings">Open Settings</string>
-    <string name="qr_camera_unavailable">The camera isn\'t available right now. Close other apps that use it and try again.</string>
+    <string name="qr_camera_unavailable">Can\'t open the camera. Try again.</string>
 
     <string name="link_title">Link this device</string>
     <string name="link_message">Open %1$s on your other phone, go to Settings, Linked devices, Link a device, and scan this code.</string>
@@ -283,7 +281,7 @@
     <string name="link_dont_approve">Don\'t approve</string>
     <string name="link_scan_title">Scan the code on your new device</string>
     <string name="link_confirm_title">Confirm it\'s you</string>
-    <string name="link_confirm_subtitle">Approving a device needs your fingerprint or face.</string>
+    <string name="link_confirm_subtitle">To approve a new device</string>
     <string name="platform_iphone">iPhone</string>
     <string name="platform_mac">Mac</string>
     <string name="platform_android">Android</string>
@@ -315,8 +313,8 @@
     <string name="err_passkey_unavailable">Passkeys can\'t be used here. Use an email code instead.</string>
     <string name="err_passkey_temporary">Something went wrong with your passkey. Please try again.</string>
     <string name="err_biometrics">Couldn\'t confirm it\'s you. Check your fingerprint or face and try again.</string>
-    <string name="err_network">Can\'t reach the server. Check your connection and try again.</string>
-    <string name="err_server">Something went wrong on the server. Try again later.</string>
+    <string name="err_network">No connection. Try again.</string>
+    <string name="err_server">Server problem. Try again later.</string>
 
     <!-- Call screens -->
     <string name="call_connecting">Connecting…</string>
@@ -327,8 +325,8 @@
     <string name="call_declined">Call declined</string>
     <string name="call_no_answer">No answer</string>
     <string name="call_answered_elsewhere">Answered on another device</string>
-    <string name="status_suspended">This account is suspended on this server. Contact the person who runs it.</string>
-    <string name="err_account_suspended">This account is suspended on this server. Contact the person who runs it.</string>
+    <string name="status_suspended">Account suspended. Contact the server owner.</string>
+    <string name="err_account_suspended">Account suspended. Contact the server owner.</string>
     <string name="call_failed">Call failed</string>
     <string name="call_unavailable">Calls aren\'t available on this server.</string>
     <string name="call_unavailable_ok">OK</string>
@@ -346,9 +344,9 @@
     <string name="call_remote_video">Video from the other person</string>
     <string name="call_self_video">Your video</string>
     <string name="call_camera_off">Camera access is off. Turn it on in Settings.</string>
-    <string name="call_camera_unavailable">The camera isn\'t available right now. The call continues with audio.</string>
+    <string name="call_camera_unavailable">Can\'t use the camera. Audio only for now.</string>
     <string name="call_data_sheet_title">Data for this call</string>
-    <string name="call_data_sheet_footer">This call only · audio, both directions, estimated</string>
+    <string name="call_data_sheet_footer">This call only. Sizes are estimates.</string>
     <string name="data_size_kb">%1$s KB</string>
     <string name="data_size_mb">%1$s MB</string>
     <string name="call_data_used">≈ %1$s used</string>
@@ -370,8 +368,7 @@
     <string name="calls_call_back">Call %1$s</string>
     <string name="calls_new">New call</string>
     <string name="calls_new_title">Call someone</string>
-    <string name="calls_new_empty">Add a contact to start calling</string>
-    <string name="calls_empty_hint">Tap New call to call one of your contacts.</string>
+    <string name="calls_new_empty">No contacts yet</string>
     <string name="calls_audio_with">Audio call with %1$s</string>
     <string name="calls_video_with">Video call with %1$s</string>
 
@@ -387,7 +384,7 @@
     <string name="invite_message">Join me on %1$s: %2$s</string>
     <string name="add_username">Username</string>
     <string name="add_submit">Add</string>
-    <string name="add_not_found">No one with that username on this server.</string>
+    <string name="add_not_found">No one with that username.</string>
     <string name="add_scan">Scan QR code</string>
     <string name="add_paste_link">Paste link</string>
     <string name="add_paste_link_hint">Link</string>
@@ -395,10 +392,10 @@
     <string name="add_invite_link">Invite with a link</string>
     <string name="add_make_link_busy">Making a link</string>
     <string name="my_qr_title">My QR code</string>
-    <string name="my_qr_description">Your QR code. Someone who scans it can add you.</string>
-    <string name="my_qr_footer">Anyone who scans this code can add you as a contact.</string>
+    <string name="my_qr_description">Your QR code</string>
+    <string name="my_qr_footer">Anyone who scans this can add you.</string>
     <string name="my_qr_share">Share</string>
-    <string name="my_qr_needs_username">Choose a username first, then your code and link will be here.</string>
+    <string name="my_qr_needs_username">Choose a username to get your code.</string>
     <string name="scan_link_title">Scan QR code</string>
     <string name="link_confirm_message">Add %1$s to your contacts?</string>
     <string name="link_confirm_unknown">Couldn\'t add this person. Try again.</string>
@@ -406,13 +403,13 @@
     <string name="link_other_server">This link is for a different server.</string>
     <string name="link_own">This is your own link.</string>
     <string name="link_expired">This link has expired. Ask for a new one.</string>
-    <string name="link_rate_limited">Too many tries. Wait a moment and try again.</string>
-    <string name="link_failed">Couldn\'t open the link. Check your connection and try again.</string>
-    <string name="link_too_many">You have too many unused links. Wait for one to expire.</string>
-    <string name="link_make_failed">Couldn\'t make a link. Check your connection and try again.</string>
+    <string name="link_rate_limited">Too many tries. Try again later.</string>
+    <string name="link_failed">Couldn\'t open the link. Try again.</string>
+    <string name="link_too_many">Too many unused links. Wait for one to expire.</string>
+    <string name="link_make_failed">Couldn\'t make a link. Try again.</string>
     <string name="link_problem_ok">OK</string>
     <string name="requests_title">Message requests</string>
-    <string name="requests_footer">People not in your contacts land here. They can\'t ring you until you accept.</string>
+    <string name="requests_footer">Their calls won\'t ring until you accept.</string>
     <string name="requests_empty">No message requests</string>
 
     <!-- Settings -->
@@ -445,20 +442,20 @@
     <string name="profile_remove_photo">Remove photo</string>
     <string name="profile_photo_choose">Choose a photo</string>
     <string name="profile_photo_take">Take a photo</string>
-    <string name="profile_photo_error">Couldn\'t use that photo. Try a different one.</string>
+    <string name="profile_photo_error">Couldn\'t use that photo. Try another.</string>
     <string name="profile_name_error">Couldn\'t save your name. Try again.</string>
     <string name="profile_sign_out">Sign out</string>
-    <string name="profile_sign_out_confirm">Sign out of this device? Your messages on this device will be removed.</string>
+    <string name="profile_sign_out_confirm">Messages on this device are removed.</string>
     <string name="profile_signing_out">Signing out</string>
     <string name="profile_deleting">Deleting account</string>
     <string name="profile_delete">Delete account</string>
     <string name="profile_delete_title">Delete your account?</string>
-    <string name="profile_delete_confirm">Delete your account? Your messages on this device are erased and can\'t be recovered.</string>
+    <string name="profile_delete_confirm">Your account and messages are deleted for good.</string>
     <string name="profile_delete_footer">Deletes your account and your messages on this server. This can\'t be undone.</string>
     <string name="settings_licenses">Open-source licenses</string>
     <string name="licenses_title">Open-source licenses</string>
     <string name="licenses_load_failed">Couldn\'t load the licenses.</string>
-    <string name="licenses_pending">The full license text is added with this component\'s first release.</string>
+    <string name="licenses_pending">License text comes with its first release.</string>
     <string name="settings_server_connected">Connected</string>
 
     <!-- Privacy -->
@@ -468,13 +465,13 @@
     <string name="privacy_messages">Messages</string>
     <string name="privacy_read_receipts">Read receipts</string>
     <string name="privacy_link_previews">Link previews</string>
-    <string name="privacy_link_previews_footer">To make a preview, your device contacts the website, which learns your IP address.</string>
+    <string name="privacy_link_previews_footer">Websites you preview see your IP address.</string>
     <string name="link_preview_remove">Remove preview</string>
     <string name="link_preview_open">Open link</string>
     <string name="privacy_typing">Typing indicator</string>
     <string name="privacy_typing_footer">Others can see when you are typing. If you turn this off, you won\'t see it for others either.</string>
     <string name="privacy_online">Online and last seen</string>
-    <string name="privacy_online_footer">Others can see when you were last in the app. If you turn this off, you won\'t see it for others either.</string>
+    <string name="privacy_online_footer">If you hide yours, you can\'t see others\'.</string>
     <string name="signal_typing">typing…</string>
     <string name="signal_online">online</string>
     <string name="signal_last_seen">last seen %1$s</string>
@@ -486,7 +483,7 @@
     <!-- App lock. Arguments: the app name (app_name). -->
     <string name="applock_title">App lock</string>
     <string name="applock_subtitle">Ask for your fingerprint, face or screen lock to open %1$s</string>
-    <string name="applock_needs_screen_lock">Set a screen lock in your phone\'s settings first.</string>
+    <string name="applock_needs_screen_lock">Set a screen lock first.</string>
     <string name="applock_after">Lock after</string>
     <string name="applock_immediately">Immediately</string>
     <string name="applock_1_minute">1 minute</string>
@@ -511,7 +508,7 @@
     <string name="audio_standard">Standard</string>
     <string name="audio_standard_subtitle">Built-in noise reduction</string>
     <string name="audio_enhanced">Enhanced</string>
-    <string name="audio_enhanced_subtitle">Stronger noise removal, uses a little more battery</string>
+    <string name="audio_enhanced_subtitle">Uses more battery</string>
     <string name="audio_off">Off</string>
     <string name="audio_off_subtitle">No noise reduction</string>
 
@@ -524,8 +521,8 @@
     <string name="notif_none">No push service set up</string>
     <string name="notif_google">Google</string>
     <string name="notif_unifiedpush">UnifiedPush</string>
-    <string name="notif_full_screen">Show incoming calls over the lock screen</string>
-    <string name="notif_full_screen_subtitle">Allow it in your phone\'s settings so calls can fill the screen</string>
+    <string name="notif_full_screen">Full-screen incoming calls</string>
+    <string name="notif_full_screen_subtitle">Not allowed</string>
 
     <!-- Linked devices -->
     <string name="devices_active_now">Active now</string>
@@ -554,14 +551,14 @@
     <string name="delete">Delete</string>
     <string name="try_again">Try again</string>
     <string name="folders_delete_title">Delete this folder?</string>
-    <string name="folders_delete_body">%1$s will be removed. Your chats stay where they are.</string>
+    <string name="folders_delete_body">Chats in it aren\'t deleted.</string>
     <string name="devices_load_failed">Couldn\'t load your devices</string>
     <string name="devices_remove_failed">Couldn\'t remove the device. Try again.</string>
     <string name="username_format">\@%1$s</string>
     <string name="server_address">Address</string>
     <string name="server_status">Status</string>
     <string name="server_connected">Connected</string>
-    <string name="server_footer">Switching to another server doesn\'t move your contacts or chats.</string>
+    <string name="server_footer">Switching servers doesn\'t move contacts or chats.</string>
     <string name="account_unavailable_message">Can\'t open your account right now</string>
     <string name="account_unavailable_retry">Try again</string>
 
@@ -599,8 +596,8 @@
     <string name="chat_request_accept">Accept</string>
     <string name="chat_request_block">Block</string>
     <string name="chat_request_report">Report</string>
-    <string name="chat_request_explainer">This person isn\'t in your contacts. Their calls won\'t ring until you accept.</string>
-    <string name="report_body">The last 10 messages will be sent to the server admin.</string>
+    <string name="chat_request_explainer">Not in your contacts. Calls won\'t ring until you accept.</string>
+    <string name="report_body">The last 10 messages go to the server admin.</string>
 
     <!-- Media in a chat -->
     <string name="media_couldnt_download">Couldn\'t download</string>
@@ -615,9 +612,9 @@
     <string name="voice_play">Play recording</string>
     <string name="voice_send">Send voice message</string>
     <string name="media_no_app">No app can open this file.</string>
-    <string name="media_camera_off">Camera access is off. Turn it on in Settings to take photos.</string>
-    <string name="media_mic_off">Microphone access is off. Turn it on in Settings to record voice messages.</string>
-    <string name="media_mic_unavailable">The microphone isn\'t available right now. Close other apps that use it and try again.</string>
+    <string name="media_camera_off">Camera access is off. Turn it on in Settings.</string>
+    <string name="media_mic_off">Microphone access is off. Turn it on in Settings.</string>
+    <string name="media_mic_unavailable">Can\'t use the microphone. Try again.</string>
     <string name="media_record_failed">Couldn\'t record the voice message.</string>
     <string name="media_file_unreadable">Couldn\'t read that file.</string>
     <string name="media_file_too_big">That file is too big to send.</string>
@@ -631,7 +628,7 @@
     <string name="chat_action_mark_unread">Mark as unread</string>
     <string name="chat_row_delete">Delete chat</string>
     <string name="chat_delete_title">Delete this chat?</string>
-    <string name="chat_delete_body">Its messages and media are removed from this device only. Other people keep their copy.</string>
+    <string name="chat_delete_body">Removed from this device only.</string>
     <string name="chat_marked_unread">Marked as unread</string>
     <string name="archived_row">Archived</string>
     <string name="archive_empty">No archived chats</string>
@@ -654,7 +651,7 @@
     <string name="group_change_owner_must_transfer">Choose a new owner before you leave.</string>
     <string name="group_change_forbidden">You can\'t do that in this group.</string>
     <string name="group_change_full">This group is full.</string>
-    <string name="group_change_not_found">This person or group can\'t be found.</string>
+    <string name="group_change_not_found">Person or group not found.</string>
     <string name="system_group_added">%1$s added %2$s</string>
     <string name="system_group_added_by_you">You added %1$s</string>
     <string name="system_group_added_plain">%1$s was added</string>
@@ -703,7 +700,7 @@
     <string name="group_member_actions">Actions for %1$s</string>
     <string name="group_add_members">Add members</string>
     <string name="group_add_confirm">Add</string>
-    <string name="group_add_none">Everyone you know is already in this group.</string>
+    <string name="group_add_none">Everyone\'s already here</string>
     <string name="group_add_room">You can add up to %1$d more people.</string>
     <string name="group_act_make_admin">Make admin</string>
     <string name="group_act_remove_admin">Remove as admin</string>
@@ -712,21 +709,20 @@
     <string name="group_act_message">Message</string>
     <string name="group_act_safety_number">View safety number</string>
     <string name="group_make_owner_title">Make %1$s the owner?</string>
-    <string name="group_make_owner_body">You will become an admin. Only the owner can change who is an admin.</string>
-    <string name="group_remove_title">Remove %1$s?</string>
-    <string name="group_remove_body">They will no longer be in this group.</string>
+    <string name="group_make_owner_body">You\'ll become an admin.</string>
+    <string name="group_remove_title">Remove %1$s from this group?</string>
     <string name="group_edit_name">Edit group name</string>
     <string name="group_save">Save</string>
     <string name="group_mute">Mute</string>
     <string name="group_leave">Leave group</string>
     <string name="group_leave_title">Leave this group?</string>
-    <string name="group_leave_body">You will stop getting its messages. What is here stays on this device until you delete the chat.</string>
+    <string name="group_leave_body">You won\'t get new messages. Old ones stay here.</string>
     <string name="group_leave_owner_title">Choose a new owner before you leave.</string>
     <string name="group_no_longer">You\'re no longer in this group</string>
     <string name="group_delete_chat">Delete chat</string>
     <string name="group_delete_title">Delete this chat?</string>
-    <string name="group_delete_body">Its messages are removed from this device.</string>
-    <string name="group_change_failed">Couldn\'t change the group. Check your connection and try again.</string>
+    <string name="group_delete_body">Removed from this device only.</string>
+    <string name="group_change_failed">Couldn\'t change the group. Try again.</string>
     <string name="group_photo_label">Group photo</string>
     <string name="group_photo_add">Add photo</string>
 </resources>

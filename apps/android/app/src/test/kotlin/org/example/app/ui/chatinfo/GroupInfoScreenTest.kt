@@ -169,7 +169,7 @@ class GroupInfoScreenTest {
         launch()
         rule.onNodeWithContentDescription("Actions for Arjun").performClick()
         rule.onNodeWithText("Remove from group").performClick()
-        rule.onNodeWithText("Remove Arjun?").assertIsDisplayed()
+        rule.onNodeWithText("Remove Arjun from this group?").assertIsDisplayed()
         assertEquals(GroupRole.Member, sample.chat(chatId)!!.group!!.roleOf("arjun"))
         rule.onAllNodesWithText("Remove from group").onLast().performClick()
         rule.waitForIdle()

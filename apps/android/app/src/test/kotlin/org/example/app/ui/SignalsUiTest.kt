@@ -136,7 +136,7 @@ class SignalsUiTest {
         rule.onNodeWithText("Typing indicator").assertIsDisplayed()
         rule.onNodeWithText("Online and last seen").assertIsDisplayed()
         rule.onNodeWithText("Others can see when you are typing. If you turn this off, you won't see it for others either.").assertIsDisplayed()
-        rule.onNodeWithText("Others can see when you were last in the app. If you turn this off, you won't see it for others either.").assertIsDisplayed()
+        rule.onNodeWithText("If you hide yours, you can't see others'.").assertIsDisplayed()
         rule.onNodeWithText("Typing indicator").performClick()
         rule.waitForIdle()
         assertEquals(false, store.settings.value.typingIndicator)

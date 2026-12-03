@@ -382,7 +382,6 @@ fun GroupInfoScreen(
         AlertDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text(stringResource(R.string.group_remove_title, nameOf(id))) },
-            text = { Text(stringResource(R.string.group_remove_body)) },
             confirmButton = { TextButton(onClick = { removeTarget = null; change { store.removeMember(chatId, id) } }) { Text(stringResource(R.string.group_act_remove)) } },
             dismissButton = { TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.cancel)) } },
         )

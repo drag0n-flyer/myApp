@@ -15,7 +15,13 @@ class StringBudgetTest {
     private val allowKeys: Set<String> = emptySet()
 
     /** Removed by onboarding v2 (ui2/android-onboarding-2); delete this set when that lands. */
-    private fun isTemporarilyAllowed(key: String) = key.startsWith("ob_")
+    private fun isTemporarilyAllowed(key: String) = key.startsWith("ob_") || key in onboardingKeys || key in settingsKeys
+
+    /** Removed by onboarding v2 (ui2/android-onboarding-2): onboarding-only strings that builder rewrites. */
+    private val onboardingKeys = setOf("link_message", "link_warning", "err_invalid_address")
+
+    /** Removed with the Privacy layout rebuild (settings builder, copy deck table 2). */
+    private val settingsKeys = setOf("privacy_typing_footer")
 
     private fun lengths(file: File): Map<String, Int> {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)

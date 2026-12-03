@@ -82,6 +82,6 @@ class ChatFoldersScreenTest {
         rule.onNodeWithText("Delete this folder?").assertIsDisplayed()
         tester.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("Delete this folder?").assertIsDisplayed()
-        rule.onNodeWithText("Work will be removed.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Chats in it aren't deleted.").assertIsDisplayed()
     }
 }

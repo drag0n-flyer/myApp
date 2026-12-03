@@ -63,7 +63,7 @@ class DisappearingMessagesTest {
         rule.onNodeWithText("Off").assertIsDisplayed()
         rule.onNodeWithText("Disappearing messages").performClick()
         for (choice in listOf("Off", "1 day", "7 days", "90 days")) rule.onAllNodesWithText(choice).onLast().assertIsDisplayed()
-        rule.onNodeWithText("New messages disappear from this chat after the time you choose. People can still copy or photograph them.").assertIsDisplayed()
+        rule.onNodeWithText("Others can still copy or screenshot messages.").assertIsDisplayed()
     }
 
     @Test fun choosingSevenDaysSetsTheTimerOnceAndTheRowShowsIt() {
