@@ -102,6 +102,13 @@ class Outbox(
 
     // Queue
 
+    /** Drops the remembered sync count of rows that left the outbox outside [flush] (cancelled, swept, chat removed). */
+    fun forget(ids: Collection<String>) {
+        for (id in ids) queuedAtSync.remove(id)
+    }
+
+    internal fun remembers(id: String): Boolean = queuedAtSync.containsKey(id)
+
     /**
      * Stores the message as `sending` and adds its outbox row, in one transaction. Text is cut at 4096 grapheme
      * clusters here, the last place before it leaves. Throws [IllegalArgumentException] over the 64 KiB backstop.

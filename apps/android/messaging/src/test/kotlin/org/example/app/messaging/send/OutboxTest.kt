@@ -288,6 +288,8 @@ class OutboxTest {
     @Test
     fun aModeWaitingRowOnASuspendedAccountIsNotFailedByAge() = runTest {
         val rig = modeWaitingRowAged(30)
+        rig.bob1.processor.sync() // one full answered fetch BEFORE the suspension: the row alone would now fail
+        assertTrue(rig.bob1.processor.okSyncs > 0)
         rig.server.suspended = true
         rig.bob1.processor.syncCollecting() // the server refuses the fetch
         rig.bob1.outbox.flush()
@@ -298,6 +300,30 @@ class OutboxTest {
         rig.bob1.processor.sync() // answered, and the mode message is not there
         rig.bob1.outbox.flush()
         assertEquals("failed", rig.status(), "now it is something the server said")
+    }
+
+    @Test
+    fun aModeWaitingRowIsOnlyFailedByAFetchAnsweredAfterItWasQueued() = runTest {
+        val rig = Rig("server_readable").start()
+        rig.ana1.manager.create("acc-bob")
+        rig.bob1.processor.sync(maxItems = 1) // the Welcome only
+        rig.server.dropPending("acc-bob/bob1") // the mode message never comes
+        rig.bob1.processor.sync() // a full answered fetch, before the row exists
+        rig.bob1.outbox.enqueue(text("m-1"), "acc-ana")
+        rig.bob1.nowMs = NOW + 30 * 3_600_000L
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "the only answer came before it was queued")
+        rig.bob1.processor.sync()
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status())
+    }
+
+    @Test
+    fun forgetDropsTheRememberedSyncOfRowsThatLeftOutsideFlush() = runTest {
+        val rig = modeWaitingRowAged(1)
+        assertTrue(rig.bob1.outbox.remembers("m-1"))
+        rig.bob1.outbox.forget(listOf("m-1"))
+        assertFalse(rig.bob1.outbox.remembers("m-1"))
     }
 
     @Test
