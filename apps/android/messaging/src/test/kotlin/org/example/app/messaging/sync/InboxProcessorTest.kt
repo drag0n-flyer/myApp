@@ -212,6 +212,35 @@ class InboxProcessorTest {
     }
 
     @Test
+    fun onlyAFetchThatReadToTheEndOfTheInboxCountsAsAnswered() = runTest {
+        val (rig, record) = joinedRig()
+        for (i in 1..3) rig.ana1.send(record, ContentEnvelope.Text("m-$i", NOW + i, "t$i"))
+        val before = rig.bob1.processor.okSyncs
+        rig.bob1.processor.sync(maxItems = 0) // no request is made at all
+        assertEquals(before, rig.bob1.processor.okSyncs, "a fetch that asked for nothing proves nothing")
+        rig.bob1.processor.sync(maxItems = 1) // stopped by its own limit with more behind it
+        assertEquals(before, rig.bob1.processor.okSyncs, "a fetch cut short by its limit proves nothing")
+        rig.server.failNextInboxReads = 1
+        rig.bob1.processor.syncCollecting()
+        assertEquals(before, rig.bob1.processor.okSyncs, "a failed fetch proves nothing")
+        rig.bob1.processor.sync() // reads the rest and finds the end
+        assertEquals(before + 1, rig.bob1.processor.okSyncs)
+    }
+
+    @Test
+    fun aFetchWhoseDrainLeftARowPendingDoesNotCountAsAnswered() = runTest {
+        val (rig, record) = joinedRig()
+        rig.ana1.send(record, ContentEnvelope.Text("m-1", NOW, "one"))
+        val before = rig.bob1.processor.okSyncs
+        rig.bob1.mls.failProcess = { MlsException.Storage("disk") }
+        rig.bob1.processor.sync() // fetched to the end, but the row could not be processed yet
+        assertEquals(before, rig.bob1.processor.okSyncs, "something fetched is still unprocessed: the mode message may be in it")
+        rig.bob1.mls.failProcess = null
+        rig.bob1.processor.sync()
+        assertEquals(before + 1, rig.bob1.processor.okSyncs, "everything fetched is processed now")
+    }
+
+    @Test
     fun temporaryEngineErrorStopsWithoutPlaceholder() = runTest {
         val (rig, record) = joinedRig()
         rig.ana1.send(record, ContentEnvelope.Text("m-1", NOW, "one"))

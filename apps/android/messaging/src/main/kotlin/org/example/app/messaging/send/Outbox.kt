@@ -150,7 +150,9 @@ class Outbox(
         // A row still holding the placeholder of an attachment that has not uploaded must never go out as it is.
         val stored = repo.message(messageId)?.let { ContentCodec.decode(it.envelope) }
         if (stored != null && stored.isPlaceholder()) return false
-        return repo.requeueSend(messageId, clock.now())
+        if (!repo.requeueSend(messageId, clock.now())) return false
+        queuedAtSync[messageId] = syncOk() // a retry starts again: an earlier answer says nothing about it
+        return true
     }
 
     /** `at + ttl` of a content message, null for everything else. */
@@ -185,7 +187,10 @@ class Outbox(
                 for (item in repo.dueOutboxHeads(clock.now())) {
                     if (item.chatId in blocked) continue
                     try {
-                        if (process(item)) progressed = true else blocked += item.chatId
+                        if (process(item)) {
+                            queuedAtSync.remove(item.messageId)
+                            progressed = true
+                        } else blocked += item.chatId
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
