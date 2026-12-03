@@ -289,6 +289,10 @@ jobs:
     if: needs.changes.outputs.app == 'true' && (github.ref == 'refs/heads/main' || github.event_name != 'push')
     runs-on: macos-26
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -296,18 +300,23 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: No test-only libraries in the app
+        if: matrix.shard == 1
         run: apps/apple/scripts/check-test-only-libs.sh
       - name: Release config check (reports only)
+        if: matrix.shard == 1
         continue-on-error: true
         run: python3 scripts/check-release-config.py --allow-missing --placeholder-brand-ok --filtering-pending
-      - name: iPhone UI tests
+      - name: iPhone UI tests (shard ${{ matrix.shard }} of 3)
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 3
         run: apps/apple/scripts/test-ios.sh
       - name: Keep test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-ui-xcresult
-          path: ${{ runner.temp }}/ios-ui.xcresult
+          name: ios-ui-xcresult-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ios-ui-${{ matrix.shard }}.xcresult
 
   macos:
     needs: changes
