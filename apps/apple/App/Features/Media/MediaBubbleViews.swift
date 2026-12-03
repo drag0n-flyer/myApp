@@ -199,10 +199,11 @@ struct VoiceMessageView: View {
     var canDownload = true
     let download: () -> Void
 
-    private let bars: [CGFloat] = [6, 12, 18, 9, 15, 7, 13, 17, 8, 11, 5, 14]
-
     private var isCurrent: Bool { player?.playingMessageID == messageID }
     private var progress: Double { isCurrent ? (player?.progress ?? 0) : 0 }
+    private var clockLabel: String {
+        isCurrent ? VoiceSelection.elapsedText(progress: progress, duration: duration) : Message.clockText(duration)
+    }
     private var failedToPlay: Bool { player?.failedMessageIDs.contains(messageID) == true }
 
     var body: some View {
@@ -212,15 +213,14 @@ struct VoiceMessageView: View {
                 Text("Couldn't download").font(.caption)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    ProgressView(value: progress)
-                        .tint(AppColor.accent)
-                        .accessibilityHidden(true)
-                    Text(isCurrent ? VoiceSelection.elapsedText(progress: progress, duration: duration) : Message.clockText(duration))
+                    VoiceWaveform(seed: messageID, progress: progress)
+                    Text(clockLabel)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(AppColor.textSecondary)
+                        .contentTransition(.numericText())
+                        .motion(Motion.quick, value: clockLabel)
                         .accessibilityHidden(true)
                 }
-                .frame(minWidth: 110)
                 // Always there (not only while playing): 1×, 1.5×, 2×, kept for the next note.
                 if let player {
                     Button { player.cycleRate() } label: {
@@ -260,12 +260,11 @@ struct VoiceMessageView: View {
             .accessibilityIdentifier("chat.voice.play.\(messageID)")
         case .notDownloaded where !canDownload:
             circle(systemName: "play.fill")
-                .opacity(0.5)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Play voice message"))
                 .accessibilityValue(Text(Message.clockText(duration)))
         case .notDownloaded, .failed:
-            Button(action: download) { circle(systemName: state == .failed ? "arrow.clockwise" : "arrow.down") }
+            Button(action: download) { circle(systemName: state == .failed ? "arrow.clockwise" : "arrow.down", fill: AppColor.textSecondary) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(state == .failed ? Text("Try again") : Text("Download"))
                 .accessibilityValue(Text(Message.clockText(duration)))
@@ -279,12 +278,58 @@ struct VoiceMessageView: View {
         }
     }
 
-    private func circle(systemName: String) -> some View {
+    private func circle(systemName: String, fill: Color = AppColor.accent) -> some View {
         Image(systemName: systemName)
             .font(.body)
+            .contentTransition(.symbolEffect(.replace))
+            .motion(Motion.quick, value: systemName)
             .frame(width: 38, height: 38)
-            .background(Circle().fill(AppColor.accent))
+            .background(Circle().fill(fill))
             .foregroundStyle(.white)
+    }
+}
+
+/// The bars of a voice message: the played part in the accent colour, the rest faint. There is no waveform in
+/// the file, so the heights come from the message id with the same rule as Android (same message, same bars).
+private struct VoiceWaveform: View {
+    let seed: String
+    let progress: Double
+
+    private static let count = 36
+
+    /// Bar heights from 0.2 to 1.0: Java's String hash, then the same linear generator as Android.
+    static func shape(seed: String) -> [CGFloat] {
+        var hash: UInt32 = 0
+        for unit in seed.utf16 { hash = hash &* 31 &+ UInt32(unit) }
+        var h = UInt64(hash)
+        var out: [CGFloat] = []
+        for _ in 0..<count {
+            h = (h &* 1103515245 &+ 12345) & 0x7FFFFFFF
+            let f = Double((h >> 8) % 100) / 100
+            out.append(CGFloat(0.2 + 0.8 * f))
+        }
+        return out
+    }
+
+    private var played: Int {
+        let clamped = min(max(progress, 0), 1)
+        return Int((clamped * Double(Self.count) + 0.5).rounded(.down))
+    }
+
+    var body: some View {
+        let heights = Self.shape(seed: seed)
+        let playedCount = played
+        HStack(spacing: 2) {
+            ForEach(0..<Self.count, id: \.self) { index in
+                Capsule()
+                    .fill(index < playedCount ? AppColor.accent : AppColor.textSecondary.opacity(0.4))
+                    .frame(minWidth: 1, maxWidth: 3)
+                    .frame(height: 22 * heights[index])
+            }
+        }
+        .frame(height: 22)
+        .motion(Motion.quick, value: playedCount)
+        .accessibilityHidden(true)
     }
 }
 

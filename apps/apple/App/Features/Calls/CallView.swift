@@ -47,7 +47,7 @@ struct CallView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 12)
-                .animation(.default, value: call.banner)
+                .motion(Motion.standard, value: call.banner)
                 // Labelled on the button itself: after the full-screen frame, the element would span the
                 // screen and a tap on its centre would miss the button. The glass sits behind the button, not
                 // in its label: inside the label (iOS 26 glass effect) the tap never reached the button.
@@ -172,6 +172,8 @@ private struct AudioStage: View {
             Text(statusText)
                 .font(.title3.monospacedDigit())
                 .foregroundStyle(call.isEnded ? AppColor.danger : Color.secondary)
+                .contentTransition(.numericText())
+                .motion(Motion.quick, value: statusText)
                 .accessibilityLabel(Text(statusAccessibility))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { pills }

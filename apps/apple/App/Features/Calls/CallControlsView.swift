@@ -27,6 +27,8 @@ struct CallControlsView: View {
         }
         .padding(.vertical, 8)
         .frame(maxWidth: 420)
+        .tickWhen(call.phase == .active, .success)
+        .tickWhen(call.isEnded)
     }
 
     @ViewBuilder private var firstRow: some View {
@@ -51,14 +53,18 @@ struct CallControlsView: View {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.title2)
+                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: 56, height: 56)
                     .background(Circle().fill(tint ?? (isOn ? Color.white : Color.white.opacity(0.18))))
                     .foregroundStyle(isOn && tint == nil ? Color.black : Color.white)
+                    .motion(Motion.quick, value: symbol)
+                    .motion(Motion.quick, value: isOn)
                 Text(title).font(.caption2).foregroundStyle(.white)
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle())
+        .tickOnChange(of: isOn)
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(isOn && tint == nil ? "On" : ""))
         .accessibilityAddTraits(isOn ? .isSelected : [])

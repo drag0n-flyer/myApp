@@ -97,6 +97,7 @@ struct ChatRowView: View {
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             }
         }
+        .motion(Motion.standard, value: isTyping)
     }
 
     private var indicators: some View {
@@ -115,8 +116,11 @@ struct ChatRowView: View {
                     .frame(minWidth: 22, minHeight: 22)
                     .background(Capsule().fill(chat.muted ? AppColor.textSecondary : AppColor.accent))
                     .fixedSize()
+                    .contentTransition(.numericText())
+                    .transition(Motion.pop)
             }
         }
+        .motion(Motion.spring, value: chat.unreadCount)
         .foregroundStyle(AppColor.textSecondary)
     }
 
@@ -158,6 +162,7 @@ private struct DeliveryTick: View {
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(color)
+        .motion(Motion.quick, value: status)
         .accessibilityHidden(true)
     }
 
