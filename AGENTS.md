@@ -5,8 +5,8 @@ Rules for every coding agent (Claude, Codex) working in this repository.
 ## Read first
 - [GOAL.md](GOAL.md): product goal, decisions, roadmap. Section 16 holds the AI-development rules below in full.
 - [UI design](docs/superpowers/specs/2026-10-27-app-ui-design.md) and its [mockups](docs/superpowers/specs/mockups/).
-- [UI build plan](docs/superpowers/plans/2026-10-27-app-ui-sample-data.md): work task by task, in order.
-- [Server design](docs/superpowers/specs/2026-10-27-server-design.md) and [server plan](docs/superpowers/plans/2026-10-27-go-server.md): work task by task, in order.
+- [Server design](docs/superpowers/specs/2026-10-27-server-design.md): the server decisions.
+- [Messenger UI overhaul](docs/superpowers/specs/2026-12-03-messenger-ui-overhaul.md), [onboarding v2](docs/superpowers/specs/2026-12-03-onboarding-v2-and-text.md) and the [copy deck](docs/superpowers/specs/2026-12-03-copy-deck.md): the current UI references.
 
 Decisions in these documents were made by the project owner. Do not change them on your own; ask.
 

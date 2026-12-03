@@ -1,5 +1,5 @@
 # The only place versions live. Only libraries from the approved dependency table
-# (docs/superpowers/plans/2026-10-28-android-client.md) may appear here.
+# the Android client design (docs/superpowers/specs/2026-10-28-android-client-design.md) may appear here.
 # Pinned to the newest stable release on 2026-10-28 that compiles against compileSdk 36
 # (androidx core, lifecycle, navigation, compose and okhttp 5.5 need compileSdk 37 and are held back).
 

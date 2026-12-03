@@ -1,6 +1,6 @@
 # Admin Dashboard Design
 
-**Status:** draft for owner review. **Owner request (2026-10-28):** "build one admin dashboard, in server binary it run, no fullstack, only static files". **Builds on:** [server design](2026-10-27-server-design.md) §3–§9, [GOAL.md](../../../GOAL.md) §6–7 and §16. **Plan:** [2026-10-28-admin-dashboard.md](../plans/2026-10-28-admin-dashboard.md).
+**Status:** draft for owner review. **Owner request (2026-10-28):** "build one admin dashboard, in server binary it run, no fullstack, only static files". **Builds on:** [server design](2026-10-27-server-design.md) §3–§9, [GOAL.md](../../../GOAL.md) §6–7 and §16. **Plan:** the admin dashboard plan (removed 2026-12-03; see git history).
 
 This request moves "an admin web UI" out of the server design's §1 "Out" list. The admin CLI stays, and the dashboard adds no ability that the CLI or the database does not already give the operator, with one exception: device revocation and account deletion by the operator (§6.3).
 
