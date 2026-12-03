@@ -26,12 +26,13 @@ public enum MainSection: Sendable { case chats, calls, contacts }
 public enum MainCommand: CaseIterable, Sendable {
     case newChat, search, nextChat, previousChat, chatInfo, toggleMute, archive, lockNow
     case showChats, showCalls, showContacts
+    case newGroup, markUnread, deleteChat
 
     public func isEnabled(locked: Bool, signedIn: Bool, hasOpenChat: Bool, lockOn: Bool) -> Bool {
         guard signedIn, !locked else { return false }
         switch self {
-        case .newChat, .search, .nextChat, .previousChat, .showChats, .showCalls, .showContacts: return true
-        case .chatInfo, .toggleMute, .archive: return hasOpenChat
+        case .newChat, .newGroup, .search, .nextChat, .previousChat, .showChats, .showCalls, .showContacts: return true
+        case .chatInfo, .toggleMute, .archive, .markUnread, .deleteChat: return hasOpenChat
         case .lockNow: return lockOn
         }
     }
@@ -46,6 +47,9 @@ public enum MainCommand: CaseIterable, Sendable {
         case .toggleMute: MainCommandShortcut(key: "m", modifiers: [.command, .shift])
         case .archive: MainCommandShortcut(key: "a", modifiers: [.control, .command])
         case .lockNow: MainCommandShortcut(key: "l", modifiers: [.control, .command])
+        case .newGroup: MainCommandShortcut(key: "n", modifiers: [.command, .shift])
+        case .markUnread: MainCommandShortcut(key: "u", modifiers: [.control, .command])
+        case .deleteChat: MainCommandShortcut(key: "\u{7F}", modifiers: [.command, .shift])
         case .showChats: MainCommandShortcut(key: "1", modifiers: [.command])
         case .showCalls: MainCommandShortcut(key: "2", modifiers: [.command])
         case .showContacts: MainCommandShortcut(key: "3", modifiers: [.command])
