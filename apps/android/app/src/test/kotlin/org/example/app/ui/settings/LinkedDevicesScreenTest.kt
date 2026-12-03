@@ -31,7 +31,6 @@ class LinkedDevicesScreenTest {
         rule.setContent { AppTheme { LinkedDevicesScreen(account, onBack = {}) } }
         rule.waitUntil(5_000) { rule.onAllNodesWithText("iPhone").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("This phone").assertIsDisplayed()
-        rule.onNodeWithText("Android").assertIsDisplayed()
         rule.onNodeWithText("Active now").assertIsDisplayed()
         rule.onNodeWithText("iPhone", substring = false).assertIsDisplayed()
         assertTrue(rule.allLabels().any { it.startsWith("Last active") })

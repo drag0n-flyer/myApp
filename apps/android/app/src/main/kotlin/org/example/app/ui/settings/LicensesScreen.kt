@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,12 +57,14 @@ fun LicensesScreen(book: OssBook, onBack: () -> Unit, modifier: Modifier = Modif
     val open = book.components.firstOrNull { it.id == openId }
     if (open == null) {
         SettingsPage(stringResource(R.string.licenses_title), onBack, modifier) {
-            items(book.components, key = { it.id }) { c ->
-                ListItem(
-                    modifier = Modifier.clickable { openId = c.id },
-                    headlineContent = { Text(c.name) },
-                    supportingContent = { Text("${c.version} · ${c.license}") },
-                )
+            cardItem {
+                for (c in book.components) row {
+                    SettingsItem(
+                        c.name,
+                        Modifier.clickable(role = Role.Button) { openId = c.id },
+                        subtitle = "${c.version} · ${c.license}", chevron = true,
+                    )
+                }
             }
         }
     } else {

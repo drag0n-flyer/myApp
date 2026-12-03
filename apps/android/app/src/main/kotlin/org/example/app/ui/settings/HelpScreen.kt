@@ -28,11 +28,13 @@ fun HelpScreen(version: String, serverHost: String, onBack: () -> Unit, modifier
         items(helpTopics, key = { it.question }) { topic ->
             Column {
                 SectionHeader(stringResource(topic.question))
-                Text(stringResource(topic.answer), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                SettingsCard { row { Text(stringResource(topic.answer), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) } }
             }
         }
         item { SectionHeader(stringResource(R.string.help_about)) }
-        item { ListItem(headlineContent = { Text(stringResource(R.string.help_version)) }, trailingContent = { Text(version) }) }
-        item { ListItem(headlineContent = { Text(stringResource(R.string.settings_server)) }, trailingContent = { Text(serverHost) }) }
+        cardItem {
+            row { SettingsItem(stringResource(R.string.help_version), value = version) }
+            row { SettingsItem(stringResource(R.string.settings_server), value = serverHost) }
+        }
     }
 }

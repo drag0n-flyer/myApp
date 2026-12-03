@@ -192,7 +192,7 @@ fun GroupInfoScreen(
         return
     }
 
-    Scaffold(modifier = modifier, topBar = { InfoBar(onBack) }) { padding ->
+    Scaffold(modifier = modifier, containerColor = org.example.app.ui.theme.appColors().groupedBackground, topBar = { InfoBar(onBack) }) { padding ->
         val sorted = remember(info.members, locale, profiles) { MemberOrder.sorted(info.members, ::nameOf, locale) }
         LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             item {
@@ -402,6 +402,7 @@ fun GroupInfoScreen(
 @Composable
 private fun InfoBar(onBack: () -> Unit) {
     TopAppBar(
+        colors = org.example.app.ui.theme.groupedBarColors(),
         title = { Text(stringResource(R.string.info_title)) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back)) } },
     )
