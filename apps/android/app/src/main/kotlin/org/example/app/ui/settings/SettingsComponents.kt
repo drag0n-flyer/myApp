@@ -54,7 +54,7 @@ fun SectionHeader(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)),
+        modifier = Modifier.padding(PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp)),
     )
 }
 
@@ -80,10 +80,11 @@ fun RadioRow(title: String, subtitle: String?, selected: Boolean, onSelect: () -
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     ListItem(
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
         headlineContent = { Text(title) },
+        supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
 }
@@ -98,7 +99,7 @@ fun <T> ChoiceRow(title: String, choices: List<Choice<T>>, selected: T, onSelect
     ListItem(
         modifier = Modifier.clickable(onClickLabel = title, role = Role.Button) { open = true },
         headlineContent = { Text(title) },
-        trailingContent = { Text(current, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        supportingContent = { Text(current) },
     )
     if (open) {
         AlertDialog(

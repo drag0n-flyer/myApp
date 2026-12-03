@@ -36,7 +36,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
 import org.example.app.R
 import org.example.app.core.account.ConnectionStatus
@@ -45,21 +49,21 @@ import org.example.app.ui.usernameText
 import org.example.app.ui.Avatar
 
 /** The pages the Settings tab opens. */
-enum class SettingsPage(val route: String, @StringRes val title: Int, @DrawableRes val icon: Int) {
-    Server("settings/server", R.string.settings_server, R.drawable.ic_settings),
-    LinkedDevices("settings/devices", R.string.settings_linked_devices, R.drawable.ic_contacts),
-    Privacy("settings/privacy", R.string.settings_privacy, R.drawable.ic_lock),
-    DataStorage("settings/data", R.string.settings_data, R.drawable.ic_download),
-    Notifications("settings/notifications", R.string.settings_notifications, R.drawable.ic_bell),
-    ChatFolders("settings/folders", R.string.settings_folders, R.drawable.ic_inbox),
-    CallsAudio("settings/audio", R.string.settings_calls_audio, R.drawable.ic_mic),
-    Licenses("settings/licenses", R.string.settings_licenses, R.drawable.ic_key);
+enum class SettingsPage(val route: String, @StringRes val title: Int, @DrawableRes val icon: Int, @StringRes val subtitle: Int) {
+    Privacy("settings/privacy", R.string.settings_privacy, R.drawable.ic_lock, R.string.settings_privacy_sub),
+    ChatFolders("settings/folders", R.string.settings_chats, R.drawable.ic_chats, R.string.settings_chats_sub),
+    Notifications("settings/notifications", R.string.settings_notifications, R.drawable.ic_bell, R.string.settings_notifications_sub),
+    DataStorage("settings/data", R.string.settings_data, R.drawable.ic_data_usage, R.string.settings_data_sub),
+    CallsAudio("settings/audio", R.string.settings_calls_audio, R.drawable.ic_volume_up, R.string.settings_calls_audio_sub),
+    LinkedDevices("settings/devices", R.string.settings_linked_devices, R.drawable.ic_link, R.string.settings_devices_sub),
+    Server("settings/server", R.string.settings_server, R.drawable.ic_server, R.string.settings_server_sub),
+    Licenses("settings/licenses", R.string.settings_licenses, R.drawable.ic_file, R.string.settings_licenses_sub);
 
     companion object {
-        /** The mockup's groups: account rows, then preferences, then the about row. */
+        /** Preferences first, then devices and server, then the about row. The Account row above them opens the profile. */
         val groups: List<List<SettingsPage>> = listOf(
-            listOf(Server, LinkedDevices),
-            listOf(Privacy, DataStorage, Notifications, ChatFolders, CallsAudio),
+            listOf(Privacy, ChatFolders, Notifications, DataStorage, CallsAudio),
+            listOf(LinkedDevices, Server),
             listOf(Licenses),
         )
     }
@@ -79,69 +83,46 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings)) }, scrollBehavior = scroll) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings), fontWeight = FontWeight.SemiBold) }, scrollBehavior = scroll) },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 val profile = stringResource(R.string.settings_profile)
-                SettingsGroup {
-                    ListItem(
-                        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = profile, role = Role.Button, onClick = onOpenProfile),
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = { Avatar(me.displayName, size = 64.dp, colorKey = me.id) },
-                        headlineContent = { Text(me.displayName, style = MaterialTheme.typography.titleLarge) },
-                        supportingContent = { Text(usernameText(me.username)) },
-                        trailingContent = { Chevron() },
-                    )
-                }
+                ListItem(
+                    modifier = Modifier.fillMaxWidth().clickable(onClickLabel = profile, role = Role.Button, onClick = onOpenProfile).padding(vertical = 8.dp),
+                    leadingContent = { Avatar(me.displayName, size = 64.dp, colorKey = me.id) },
+                    headlineContent = { Text(me.displayName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(usernameText(me.username), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingContent = { Chevron() },
+                )
             }
-            for (group in SettingsPage.groups) item(key = group.first().name) {
-                SettingsGroup {
-                    group.forEachIndexed { index, page ->
-                        if (index > 0) HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        val title = stringResource(page.title)
-                        ListItem(
-                            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = title, role = Role.Button) { onOpen(page) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            leadingContent = { IconTile(page.icon) },
-                            headlineContent = { Text(title) },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    when (page) {
-                                        SettingsPage.Server -> Text(serverHost, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        SettingsPage.LinkedDevices -> Text(linkedDevices.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        else -> {}
-                                    }
-                                    Chevron()
-                                }
-                            },
-                        )
+            item {
+                SettingsRow(R.drawable.ic_person, stringResource(R.string.settings_account), stringResource(R.string.settings_account_sub), onClick = onOpenProfile)
+            }
+            for (group in SettingsPage.groups) {
+                item(key = "divider-" + group.first().name) { HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+                items(group, key = { it.name }) { page ->
+                    val sub = when (page) {
+                        SettingsPage.Server -> serverHost
+                        SettingsPage.LinkedDevices -> pluralStringResource(R.plurals.settings_devices_count, linkedDevices, linkedDevices)
+                        else -> stringResource(page.subtitle)
                     }
+                    SettingsRow(page.icon, stringResource(page.title), sub) { onOpen(page) }
                 }
             }
         }
     }
 }
 
-/** A rounded card holding one group of rows, as in the approved mockup's grouped list. */
+/** One row of the settings list: a plain icon, the title, a one-line summary, no card. */
 @Composable
-internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) { Column(content = content) }
-}
-
-/** The small tinted square that carries a row's icon. */
-@Composable
-internal fun IconTile(@DrawableRes icon: Int) {
-    Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-    }
+internal fun SettingsRow(@DrawableRes icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
+        leadingContent = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp)) },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    )
 }
 
 @Composable

@@ -53,7 +53,7 @@ fun EditNameForm(current: String, onSave: (String) -> Unit, onCancel: () -> Unit
         Text(stringResource(R.string.profile_edit_name), style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(
             field, { field = it },
-            modifier = Modifier.focusRequester(focus),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
             label = { Text(stringResource(R.string.ob_name)) },
             supportingText = {
                 Text(
@@ -65,7 +65,8 @@ fun EditNameForm(current: String, onSave: (String) -> Unit, onCancel: () -> Unit
             },
             isError = length > DisplayNameRule.MAX,
             singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { accepted?.let(onSave) }),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }

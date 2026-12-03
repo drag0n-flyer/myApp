@@ -31,7 +31,7 @@ fun PasskeyScreen(supportsPasskeys: Boolean, error: AccountError?, busy: Boolean
                 }
             },
         ) {
-            Icon(painterResource(R.drawable.ic_key), contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            HeroIcon(R.drawable.ic_key)
             AccountErrorText(error)
         }
     } else {
@@ -40,7 +40,7 @@ fun PasskeyScreen(supportsPasskeys: Boolean, error: AccountError?, busy: Boolean
             message = stringResource(R.string.ob_passkey_unavailable),
             footer = { if (expired) StartAgainButton(onStartAgain) else PrimaryButton(stringResource(R.string.ob_continue), onUseEmailCode, busy = busy) },
         ) {
-            Icon(painterResource(R.drawable.ic_key), contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            HeroIcon(R.drawable.ic_key)
             AccountErrorText(error)
         }
     }

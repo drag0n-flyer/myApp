@@ -85,6 +85,12 @@ fun LinkedDevicesScreen(
         items(devices, key = { it.id }) { device ->
             val name = device.name
             ListItem(
+                leadingContent = {
+                    Icon(
+                        painterResource(if (device.platform == DevicePlatform.Mac) R.drawable.ic_settings else R.drawable.ic_phone),
+                        contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
                 headlineContent = { Text(name) },
                 supportingContent = {
                     Column {
@@ -107,7 +113,8 @@ fun LinkedDevicesScreen(
         item {
             val label = stringResource(R.string.devices_link)
             ListItem(
-                headlineContent = { Text(label) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                headlineContent = { Text(label, color = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = onLinkDevice),
             )
         }
