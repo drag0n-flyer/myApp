@@ -265,6 +265,8 @@ class LiveChatStore(
     @Volatile private var contactRows: Map<String, ContactRecord> = emptyMap()
     override val me: Contact get() = meContact
     override val meState: StateFlow<Contact> = meFlow.asStateFlow()
+    /** The own contact row last given to [setMyDisplayName] until its write has landed; guarded by [reloadLock]. */
+    private var ownRowPending: ContactRecord? = null
     override val myStoredName: String get() = contactRows[device.accountId]?.displayName.orEmpty()
 
     // Declared before `init`, whose first reload reads them.
@@ -365,7 +367,12 @@ class LiveChatStore(
     private val showRead get() = readReceiptsEnabled()
 
     private fun reload() = synchronized(reloadLock) {
-        val rows = runCatching { repo.contacts() }.getOrDefault(emptyList())
+        // The own row's latest name may still be waiting to be written: it wins over what the database has now, so a
+        // reload between two name writes cannot show (or keep) the older one.
+        val pendingOwn = ownRowPending
+        val rows = runCatching { repo.contacts() }.getOrDefault(emptyList()).let { read ->
+            if (pendingOwn == null) read else read.filter { it.accountId != pendingOwn.accountId } + pendingOwn
+        }
         contactRows = rows.associateBy { it.accountId }
         loadProfiles()
         contactRows[device.accountId]?.let { meFlow.value = Contact(it.accountId, org.example.app.core.profile.DisplayNameRule.forDisplay(it.displayName, "").ifEmpty { "You" }, it.username) }
@@ -642,7 +649,8 @@ class LiveChatStore(
         val row = contactRows[device.accountId] ?: runCatching { repo.contact(device.accountId) }.getOrNull()
             ?: ContactRecord(device.accountId, meContact.username, name, false, nowMs())
         val updated = row.copy(displayName = name)
-        write(reload = false) { runCatching { repo.upsertContact(updated) } }
+        ownRowPending = updated
+        write(reload = false) { runCatching { repo.upsertContact(updated) }; synchronized(reloadLock) { if (ownRowPending === updated) ownRowPending = null } }
         contactRows = contactRows + (device.accountId to updated)
         meFlow.value = Contact(device.accountId, name.ifEmpty { "You" }, meContact.username)
     }
