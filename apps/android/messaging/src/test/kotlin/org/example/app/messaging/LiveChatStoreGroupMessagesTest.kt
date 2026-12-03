@@ -206,6 +206,7 @@ class LiveChatStoreGroupMessagesTest {
             scope = scope, fold = { it.lowercase() }, mediaSweep = { },
         )
         for (i in 1..5) w.send("m-$i")
+        s.settle() // the store's own reload (in its scope) also reads receipts; it must be done before the counting starts
         counting.singleCalls = 0
         counting.batchCalls = 0
         s.messages(chatId, null, 50)

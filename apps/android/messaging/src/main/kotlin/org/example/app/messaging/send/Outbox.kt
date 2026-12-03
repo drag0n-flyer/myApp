@@ -85,11 +85,20 @@ class Outbox(
     private val escrow: EscrowSealer?,
     private val syncOnce: suspend () -> Unit,
     private val readReceiptsEnabled: () -> Boolean,
+    /** How many inbox fetches in this process the server has answered (`InboxProcessor.okSyncs`). */
+    private val syncOk: () -> Long = { 0L },
+    /** True while the account is suspended (the client's own signal, the one its 60 s gate uses). */
+    private val accountSuspended: () -> Boolean = { false },
     private val fold: (String) -> String = { it.lowercase(Locale.ROOT) },
     private val onEscrowRejected: () -> Unit = {},
     private val log: (String) -> Unit = { System.err.println(it) },
 ) : ControlSender {
     private val flushing = Mutex()
+
+    /** [syncOk] when each row was queued in this process; a row from an earlier process counts from 0. */
+    private val queuedAtSync = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** [syncOk] when the account was last seen suspended: a sync must answer after that too. */
+    @Volatile private var suspendedAtSync = 0L
 
     // Queue
 
@@ -119,6 +128,7 @@ class Outbox(
             expiresAt = expiryOf(limited), caption = caption,
             linkPreview = (limited as? ContentEnvelope.Text)?.lp?.let(ContentCodec::linkPreviewJson),
         )
+        queuedAtSync[limited.id] = syncOk()
         repo.enqueueSend(message, OutboxRecord(limited.id, chatId, data, 0, now))
     }
 
@@ -131,6 +141,7 @@ class Outbox(
         val now = clock.now()
         val envelope = make(UUID.randomUUID().toString().lowercase(), now)
         val limited = if (envelope is ContentEnvelope.Edit) envelope.copy(t = TextLimit.truncate(envelope.t)) else envelope
+        queuedAtSync[limited.id] = syncOk()
         repo.enqueue(OutboxRecord(limited.id, chatId, ContentCodec.encode(limited), 0, now))
     }
 
@@ -212,10 +223,19 @@ class Outbox(
         return when (attempt(envelope, item.chatId, item.messageId, stored)) {
             Outcome.Sent -> true.also { repo.completeSend(item.messageId, "sent") }
             Outcome.Failed -> true.also { repo.completeSend(item.messageId, "failed") }
-            Outcome.Waiting -> false
+            Outcome.Waiting -> { // a suspended answer
+                suspendedAtSync = syncOk()
+                false
+            }
             Outcome.WaitingForMode -> {
-                // The chat's mode never arrived: held, but not for ever. (A suspended account is Waiting: never by age.)
-                if (clock.now() - queuedAt > MAX_AGE_MS) {
+                // The chat's mode has not arrived: held, but not for ever. It fails by age only when the server has
+                // answered an inbox fetch since the row was queued (and since the account was last suspended), so
+                // that "the mode message is not there" is something the server said and not a guess; never while
+                // the account is suspended, when nothing can arrive.
+                val synced = syncOk()
+                if (accountSuspended()) {
+                    suspendedAtSync = synced
+                } else if (clock.now() - queuedAt > MAX_AGE_MS && synced > maxOf(queuedAtSync[item.messageId] ?: 0L, suspendedAtSync)) {
                     repo.completeSend(item.messageId, "failed")
                     return true
                 }

@@ -164,6 +164,8 @@ class LiveChatStore(
     onEscrowRejected: () -> Unit = {},
     /** How long an upload waits before it asks again while the account is suspended ("not now", never "no"). */
     private val suspendedRetryMs: Long = 60_000L,
+    /** True while the account is suspended (the client's signal). */
+    private val accountSuspended: () -> Boolean = { false },
 ) : ChatStore, CallSignalSealer by sealer {
 
     /** Messages made one after the other keep their order, and the time never runs ahead of the device clock for long. */
@@ -171,7 +173,8 @@ class LiveChatStore(
 
     val outbox = Outbox(
         device, mls, server, repo, lock, storeClock, conversations, escrow, syncOnce = { inbox.sync() },
-        readReceiptsEnabled = readReceiptsEnabled, fold = fold, onEscrowRejected = onEscrowRejected,
+        readReceiptsEnabled = readReceiptsEnabled, syncOk = { inbox.okSyncs }, accountSuspended = accountSuspended,
+        fold = fold, onEscrowRejected = onEscrowRejected,
     )
     val receipts = Receipts(outbox, readReceiptsEnabled)
     val downloader = Downloader(server, dirs.blobDir, dirs.openDir, maxAttachmentBytes)

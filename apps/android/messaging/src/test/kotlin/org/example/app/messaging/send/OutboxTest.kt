@@ -272,28 +272,51 @@ class OutboxTest {
         assertNotNull(rig.posted("m-1").single().escrow)
     }
 
-    @Test
-    fun aRowWaitingForTheModeMessageFailsAfter24HoursButNotBefore() = runTest {
+    /** A bob who has the Welcome but not the chat's mode message, with one queued text; the clock is [hours] later. */
+    private suspend fun modeWaitingRowAged(hours: Long): Rig {
         val rig = Rig("server_readable").start()
         rig.ana1.manager.create("acc-bob")
-        rig.bob1.processor.sync(maxItems = 1) // the mode message never arrives
+        rig.bob1.processor.sync(maxItems = 1) // the Welcome only; the mode message is still waiting
         rig.bob1.outbox.enqueue(text("m-1"), "acc-ana")
-        rig.bob1.nowMs = NOW + 23 * 3_600_000L
+        rig.bob1.nowMs = NOW + hours * 3_600_000L
+        return rig
+    }
+
+    private fun Rig.status() = bob1.repo.message("m-1")?.status
+
+    @Test
+    fun aModeWaitingRowOnASuspendedAccountIsNotFailedByAge() = runTest {
+        val rig = modeWaitingRowAged(30)
+        rig.server.suspended = true
+        rig.bob1.processor.syncCollecting(maxItems = 0) // a sync that was refused: no answer from the server
         rig.bob1.outbox.flush()
-        assertEquals("sending", rig.bob1.repo.message("m-1")?.status, "under a day: still waiting")
-        rig.bob1.nowMs = NOW + 24 * 3_600_000L + 1
+        assertEquals("sending", rig.status(), "suspended: held however old it is")
+        rig.server.suspended = false
         rig.bob1.outbox.flush()
-        assertEquals("failed", rig.bob1.repo.message("m-1")?.status, "over a day waiting for the mode: failed")
+        assertEquals("sending", rig.status(), "just lifted, no sync has answered since: still held")
     }
 
     @Test
-    fun aSuspendedRowNeverFailsByAge() = runTest {
-        val (rig, _) = joined()
-        rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
-        rig.server.suspended = true
-        rig.ana1.nowMs = NOW + 30 * 3_600_000L
-        rig.ana1.outbox.flush()
-        assertEquals("sending", rig.ana1.repo.message("m-1")?.status, "suspended for more than a day: still waiting")
+    fun aModeWaitingRowWithNoSuccessfulSyncInThisProcessIsNotFailedByAge() = runTest {
+        val rig = modeWaitingRowAged(30) // a phone that was off for more than a day and starts offline
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status(), "nothing has been asked of the server yet: still held")
+    }
+
+    @Test
+    fun aModeWaitingRowOlderThan24HoursIsFailedOnceASyncHasAnswered() = runTest {
+        val rig = modeWaitingRowAged(30)
+        rig.bob1.processor.sync(maxItems = 0) // a sync the server answered
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.status())
+    }
+
+    @Test
+    fun aModeWaitingRowUnder24HoursStaysAfterASyncHasAnswered() = runTest {
+        val rig = modeWaitingRowAged(23)
+        rig.bob1.processor.sync(maxItems = 0)
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.status())
     }
 
     // Control messages

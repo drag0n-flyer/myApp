@@ -68,6 +68,13 @@ class InboxProcessor(
     /** Receives each drain's results as one batch, before [onApplied] (the delivered receipts: one per chat per batch). */
     var onBatch: (suspend (List<AppliedResult>) -> Unit)? = null
 
+    /**
+     * How many fetches in this process the server answered. A message that waits for something the inbox should bring
+     * (the chat's mode) may only be given up on after one of these has come after it was queued.
+     */
+    @Volatile var okSyncs: Long = 0L
+        private set
+
     private sealed interface Step {
         data class Done(val applied: AppliedResult?) : Step
         /** Not processed and not dropped (a busy engine, a failed write, a network error): the raw row stays. */
@@ -100,6 +107,7 @@ class InboxProcessor(
         fetchSection.withLock {
             try {
                 fetch(maxItems) { fetched = it }
+                okSyncs += 1
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

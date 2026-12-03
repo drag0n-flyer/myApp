@@ -137,6 +137,7 @@ class LiveSession(
         stageSource = { source, into -> PickedFiles.stage(context, source, into) },
         mediaSweep = { MediaCache.sweep(context) },
         onEscrowRejected = { escrowKeys.invalidate() },
+        accountSuspended = { client.suspended.value },
     )
 
     /** What a push shows (D7). */
