@@ -22,6 +22,8 @@ struct ChatListView: View {
     @State private var path: [ChatRoute] = []
     @State private var showingNewChat = false
     @State private var linkFromNewChat: URL?
+    /// The compose button hides while the list scrolls down and shows again on scroll up (iOS 18 and later).
+    @State private var composeHidden = false
 
     var body: some View {
         // Switching layouts rebuilds the views below, so `path` is the only state carried over (the chat's scroll
@@ -110,7 +112,8 @@ struct ChatListView: View {
     // MARK: List
 
     private func listColumn(selectedChatID: String? = nil, open: @escaping (ChatRoute) -> Void) -> some View {
-        ChatListContent(model: model, selectedChatID: selectedChatID, newChat: { showingNewChat = true }, open: open)
+        ChatListContent(model: model, selectedChatID: selectedChatID, newChat: { showingNewChat = true }, open: open,
+                        composeHidden: $composeHidden)
             .navigationTitle("Chats")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -129,6 +132,11 @@ struct ChatListView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingNewChat = true } label: { Image(systemName: "square.and.pencil") }
+                        .opacity(composeHidden ? 0 : 1)
+                        .scaleEffect(composeHidden ? 0.6 : 1)
+                        .disabled(composeHidden)
+                        .accessibilityHidden(composeHidden)
+                        .motion(Motion.standard, value: composeHidden)
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chatlist.compose")
                 }
@@ -211,6 +219,8 @@ struct ChatListContent: View {
     /// The "Start a chat" button of the empty list.
     var newChat: (() -> Void)?
     let open: (ChatRoute) -> Void
+    /// Set while the list scrolls down (iPhone, iOS 18 and later); the screen hides its compose button.
+    var composeHidden: Binding<Bool>?
     @State private var showingPinLimit = false
     /// The Groups chip: All chats, only the groups. (Not a stored folder.)
     @State private var groupsOnly = false
@@ -218,6 +228,12 @@ struct ChatListContent: View {
     private var visibleChats: [Chat] {
         let chats = model.chats(in: model.selectedFolder, matching: model.chatListQuery)
         return groupsOnly ? chats.filter { ChatID.isGroup($0.id) } : chats
+    }
+
+    /// No chat yet and the first connection is still being made: grey placeholder rows show instead of "No chats yet".
+    private var isLoadingFirstTime: Bool {
+        !model.isSampleData && !model.isUITesting && model.connectionStatus == .connecting
+            && model.chats(in: .all).isEmpty && model.archivedChats.isEmpty && model.chatListQuery.isEmpty
     }
 
     /// Folder chips and the connection banner, right under the title.
@@ -259,7 +275,11 @@ struct ChatListContent: View {
                     .accessibilityIdentifier("chatlist.archived")
             }
 
-            if model.chats(in: .all).isEmpty, model.archivedChats.isEmpty, model.chatListQuery.isEmpty {
+            if isLoadingFirstTime {
+                ForEach(0..<8, id: \.self) { _ in PlaceholderChatRow() }
+                    .listRowSeparator(.hidden)
+                    .accessibilityHidden(true)
+            } else if model.chats(in: .all).isEmpty, model.archivedChats.isEmpty, model.chatListQuery.isEmpty {
                 ContentUnavailableView {
                     Label("No chats yet", systemImage: "bubble.left.and.bubble.right")
                 } actions: {
@@ -299,6 +319,7 @@ struct ChatListContent: View {
                                 myID: model.chatStore.me.id)
                 }
                 .buttonStyle(.plain)
+                .hoverHighlight()
                 // The separator starts at the text, not under the photo.
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 64 }
                 .listRowSeparatorTint(AppColor.divider)
@@ -309,6 +330,11 @@ struct ChatListContent: View {
             }
         }
         .listStyle(.plain)
+        // A chat that jumps to the top slides there; rows come and go with a fade.
+        .motion(Motion.standard, value: visibleChats.map(\.id))
+        #if os(iOS)
+        .modifier(HideOnScrollDown(hidden: composeHidden))
+        #endif
         #if os(macOS)
         .safeAreaInset(edge: .top, spacing: 0) { chipsBar.background(.bar) }
         #endif
@@ -317,3 +343,50 @@ struct ChatListContent: View {
         }
     }
 }
+
+/// Grey rows that stand where chats will be while the first connection is made. The pulse stops with Reduce Motion.
+private struct PlaceholderChatRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle().fill(Color.primary.opacity(0.12)).frame(width: 52, height: 52)
+            VStack(alignment: .leading, spacing: 8) {
+                RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.12)).frame(width: 140, height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.08)).frame(height: 12)
+            }
+        }
+        .redacted(reason: .placeholder)
+        .opacity(dim ? 0.5 : 1)
+        .animation(reduceMotion ? nil : Animation.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: dim)
+        .onAppear { if !reduceMotion { dim = true } }
+        .padding(.vertical, 6)
+        .accessibilityIdentifier("chatlist.placeholder")
+    }
+}
+
+#if os(iOS)
+/// Sets `hidden` while the list scrolls down and clears it on scroll up. Writes only when the value changes, so a
+/// scroll costs one comparison a frame. Before iOS 18 (no scroll geometry callback) and under UI tests it does nothing.
+private struct HideOnScrollDown: ViewModifier {
+    let hidden: Binding<Bool>?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let hidden, !Motion.isUITesting {
+            content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { old, new in
+                let next: Bool
+                if new < 16 { next = false }
+                else if new - old > 4 { next = true }
+                else if old - new > 4 { next = false }
+                else { return }
+                if hidden.wrappedValue != next { hidden.wrappedValue = next }
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif

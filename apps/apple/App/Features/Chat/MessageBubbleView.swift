@@ -106,6 +106,10 @@ struct MessageBubbleView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     /// A blocked member's message is collapsed until the person shows it (this device, this screen only).
     @State private var revealed = false
+    #if os(macOS)
+    /// The Mac pointer is over the bubble.
+    @State private var hovered = false
+    #endif
 
     private static let avatarSize: CGFloat = 28
 
@@ -208,6 +212,32 @@ struct MessageBubbleView: View {
         }
     }
 
+    private var isDeleted: Bool {
+        if case .deleted = message.content { return true }
+        return false
+    }
+
+    #if os(macOS)
+    /// The pointer is over the bubble: a small menu button shows the same actions as the context menu.
+    @ViewBuilder private var hoverMenu: some View {
+        if hovered, !isDeleted, !actions.isEmpty {
+            Menu { menu } label: {
+                Image(systemName: "chevron.down.circle.fill")
+                    .symbolRenderingMode(.hierarchical)
+                    .font(.body)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .padding(3)
+            .transition(.opacity)
+            .accessibilityLabel(Text("Message actions"))
+            .accessibilityIdentifier("chat.hoverMenu.\(message.id)")
+        }
+    }
+    #endif
+
     private var bubbleShape: BubbleShape {
         BubbleShape(tail: !run.joinsAbove, tailOnRight: onRight)
     }
@@ -241,7 +271,14 @@ struct MessageBubbleView: View {
             bubbleShape.stroke(AppColor.accent, lineWidth: 3).opacity(isHighlighted ? 1 : 0)
         }
         .motion(Motion.standard, value: isHighlighted)
+        // A message deleted for everyone shrinks to the "deleted" bubble instead of jumping.
+        .motion(Motion.standard, value: isDeleted)
         .contentShape(bubbleShape)
+        #if os(macOS)
+        .overlay(alignment: onRight ? .topLeading : .topTrailing) { hoverMenu }
+        .onHover { hovered = $0 }
+        .motion(Motion.quick, value: hovered)
+        #endif
         .contextMenu { menu }
         .swipeToReply(enabled: actions.contains(.reply)) { perform(.reply) }
     }
