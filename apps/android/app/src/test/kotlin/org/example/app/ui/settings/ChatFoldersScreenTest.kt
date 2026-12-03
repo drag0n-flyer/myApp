@@ -32,7 +32,6 @@ class ChatFoldersScreenTest {
         rule.onNodeWithText("All").assertIsDisplayed()
         rule.onNodeWithText("Unread").assertIsDisplayed()
         rule.onNodeWithText("Work").assertIsDisplayed()
-        rule.onNodeWithText("All and Unread are always there.").assertIsDisplayed()
     }
 
     @Test
@@ -82,6 +81,6 @@ class ChatFoldersScreenTest {
         rule.onNodeWithText("Delete this folder?").assertIsDisplayed()
         tester.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("Delete this folder?").assertIsDisplayed()
-        rule.onNodeWithText("Work will be removed.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Chats in it aren't deleted.").assertIsDisplayed()
     }
 }

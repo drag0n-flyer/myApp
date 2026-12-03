@@ -1,239 +1,126 @@
 import AppCore
 import SwiftUI
 
-/// What the person typed on Create account. Kept here so "Start again" returns with the fields filled.
-@MainActor @Observable final class SignUpDraft {
-    var name = ""
-    var username = ""
-    var email = ""
-}
-
-/// Hosts the sign-up steps in a navigation stack. Back is a toolbar button; the flow keeps its own history.
+/// Hosts the sign-up steps. Phone: one column, the step fills the screen. Mac and iPad width (840 or more): two
+/// panes, the live chat on the leading side for the whole sign-up and the step on the trailing side.
+/// The flow keeps its own history; Back asks it to go one step.
 struct OnboardingView: View {
     @Bindable var model: AppModel
     @State private var draft = SignUpDraft()
+    /// Which way the step slides; set to `false` just before a Back so the outgoing step leaves the right way.
+    @State private var forward = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Width from which the two-pane layout is used (the Mac window is always at least 820 wide).
+    private static let wideWidth: CGFloat = 840
+    private static let chatPaneWidth: CGFloat = 380
 
     var body: some View {
+        #if os(macOS)
         NavigationStack {
-            step
-                .toolbar {
-                    if model.onboarding.step != .welcome {
-                        ToolbarItem(placement: backPlacement) {
-                            Button("Back", systemImage: "chevron.backward") {
-                                withAnimation { model.onboarding.back() }
-                            }
-                            .accessibilityIdentifier("onboarding.back")
-                        }
-                    }
-                }
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar(model.onboarding.step == .welcome ? .hidden : .automatic, for: .navigationBar)
-                #endif
+            layout
+                .navigationTitle(windowTitle)
         }
-        #if os(macOS)
-        .frame(minWidth: 560, minHeight: 520)
-        #endif
-        .animation(.default, value: model.onboarding.step)
-    }
-
-    private var backPlacement: ToolbarItemPlacement {
-        #if os(macOS)
-        .navigation
+        .frame(minWidth: 820, minHeight: 540)
         #else
-        .topBarLeading
+        layout
         #endif
     }
 
-    @ViewBuilder private var step: some View {
+    private var layout: some View {
+        GeometryReader { proxy in
+            let wide: Bool = isWide(width: proxy.size.width)
+            stage(wide: wide)
+        }
+    }
+
+    private func isWide(width: CGFloat) -> Bool {
+        #if os(macOS)
+        return true
+        #else
+        return width >= Self.wideWidth
+        #endif
+    }
+
+    @ViewBuilder private func stage(wide: Bool) -> some View {
+        if wide {
+            HStack(spacing: 0) {
+                WelcomeChatView(roundedBottom: false, loops: false)
+                    .frame(width: Self.chatPaneWidth)
+                stepArea(wide: true)
+            }
+        } else {
+            stepArea(wide: false)
+        }
+    }
+
+    private func stepArea(wide: Bool) -> some View {
+        ZStack {
+            currentStep
+                .id(model.onboarding.step)
+                .transition(stepTransition)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.onboarding.step)
+        .onChange(of: model.onboarding.step) { _, _ in forward = true }
+        .environment(\.onboardingWide, wide)
+        .environment(\.onboardingBack, { goBack() })
+        .environment(\.onboardingProgress, progress)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.background)
+        .clipped()
+    }
+
+    private var stepTransition: AnyTransition {
+        reduceMotion ? .opacity : .onboardingSlide(forward: forward)
+    }
+
+    private var progress: Double? {
+        model.onboarding.progress(passkeysSupported: model.account.supportsPasskeys)
+    }
+
+    @ViewBuilder private var currentStep: some View {
         switch model.onboarding.step {
-        case .welcome: WelcomeView(model: model)
-        case .joinServer: JoinServerView(model: model)
-        case .inviteCode: InviteCodeView(model: model)
-        case .createAccount: CreateAccountView(model: model, draft: draft)
-        case .verifyEmail: VerifyEmailView(model: model)
+        case .welcome: WelcomeView(model: model, draft: draft)
+        case .invite: InviteView(model: model, draft: draft)
+        case .otherServer: InviteView(model: model, draft: draft, addressMode: true)
+        case .name: NameView(model: model, draft: draft)
+        case .email: EmailView(model: model, draft: draft)
+        case .verifyEmail: VerifyEmailView(model: model, draft: draft)
         case .createPasskey: PasskeyView(model: model)
-        case .permissions: PermissionsView(model: model)
         case .linkDevice: LinkDeviceView(model: model)
         case .lostDevice: LostDeviceView(model: model)
         case .done: EmptyView()
         }
     }
-}
 
-/// Widest the content gets; wider windows centre it.
-let onboardingColumnWidth: CGFloat = 460
+    // MARK: Back
 
-private struct OnboardingHeader: View {
-    let title: LocalizedStringKey
-    let message: LocalizedStringKey?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-            if let message {
-                Text(message).foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// The primary action at the bottom of the column, secondary actions beside it (Mac) or under it (iPhone).
-private struct OnboardingActions<Primary: View, Secondary: View>: View {
-    @ViewBuilder let primary: Primary
-    @ViewBuilder let secondary: Secondary
-
-    var body: some View {
-        #if os(macOS)
-        HStack {
-            secondary.controlSize(.large)
-            Spacer()
-            primary
-                .buttonStyle(.borderedProminent)
-                .tint(AppColor.accent)
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .frame(maxWidth: onboardingColumnWidth)
-        .frame(maxWidth: .infinity)
-        #else
-        VStack(spacing: 8) {
-            // Flexible sizing stretches the button itself; a frame alone would only widen its hit area.
-            primary
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 14))
-                .tint(AppColor.accent)
-                .controlSize(.large)
-                .flexibleButtonWidth()
-            secondary.controlSize(.large)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
-        .frame(maxWidth: onboardingColumnWidth)
-        .frame(maxWidth: .infinity)
-        #endif
-    }
-}
-
-/// Title, message, free-form content, and the actions: the layout every step without fields shares.
-struct OnboardingPage<Content: View, Primary: View, Secondary: View>: View {
-    let title: LocalizedStringKey
-    var message: LocalizedStringKey?
-    let content: Content
-    let primary: Primary
-    let secondary: Secondary
-
-    init(title: LocalizedStringKey, message: LocalizedStringKey? = nil,
-         @ViewBuilder content: () -> Content, @ViewBuilder primary: () -> Primary,
-         @ViewBuilder secondary: () -> Secondary) {
-        self.title = title
-        self.message = message
-        self.content = content()
-        self.primary = primary()
-        self.secondary = secondary()
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                OnboardingHeader(title: title, message: message)
-                content
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .frame(maxWidth: onboardingColumnWidth)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            OnboardingActions(primary: { primary }, secondary: { secondary })
-        }
-        #if os(macOS)
-        .navigationTitle(title)
-        #endif
-    }
-}
-
-extension OnboardingPage where Secondary == EmptyView {
-    init(title: LocalizedStringKey, message: LocalizedStringKey? = nil,
-         @ViewBuilder content: () -> Content, @ViewBuilder primary: () -> Primary) {
-        self.init(title: title, message: message, content: content, primary: primary, secondary: { EmptyView() })
-    }
-}
-
-/// Same layout with the content in a grouped form: use `Section`s with footers for help text and errors.
-struct OnboardingFormPage<Content: View, Primary: View, Secondary: View>: View {
-    let title: LocalizedStringKey
-    var message: LocalizedStringKey?
-    let content: Content
-    let primary: Primary
-    let secondary: Secondary
-
-    init(title: LocalizedStringKey, message: LocalizedStringKey? = nil,
-         @ViewBuilder content: () -> Content, @ViewBuilder primary: () -> Primary,
-         @ViewBuilder secondary: () -> Secondary) {
-        self.title = title
-        self.message = message
-        self.content = content()
-        self.primary = primary()
-        self.secondary = secondary()
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                OnboardingHeader(title: title, message: message)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            content
-        }
-        .formStyle(.grouped)
-        .frame(maxWidth: onboardingColumnWidth)
-        .frame(maxWidth: .infinity)
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            OnboardingActions(primary: { primary }, secondary: { secondary })
-        }
-        #if os(macOS)
-        .navigationTitle(title)
-        #endif
-    }
-}
-
-extension OnboardingFormPage where Secondary == EmptyView {
-    init(title: LocalizedStringKey, message: LocalizedStringKey? = nil,
-         @ViewBuilder content: () -> Content, @ViewBuilder primary: () -> Primary) {
-        self.init(title: title, message: message, content: content, primary: primary, secondary: { EmptyView() })
-    }
-}
-
-/// A primary button label that shows a progress indicator while a request runs. Disable the button too.
-struct BusyLabel: View {
-    let title: LocalizedStringKey
-    let busy: Bool
-
-    var body: some View {
-        ZStack {
-            Text(title).opacity(busy ? 0 : 1)
-            if busy { ProgressView() }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-    }
-}
-
-extension View {
-    /// Stretches a bordered button to the column's width where the system can (iOS 26 and later);
-    /// earlier systems keep the button sized to its label.
-    @ViewBuilder func flexibleButtonWidth() -> some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            buttonSizing(.flexible)
-        } else {
-            frame(maxWidth: .infinity)
+    /// One step back. The slide direction is set first and the move follows on the next turn, so the step that
+    /// leaves is already drawn with the reverse transition.
+    private func goBack() {
+        guard model.onboarding.step != .welcome else { return }
+        forward = false
+        Task { @MainActor in
+            model.onboarding.back()
         }
     }
+
+
+    // MARK: Window title (Mac)
+
+    #if os(macOS)
+    private var windowTitle: String {
+        switch model.onboarding.step {
+        case .welcome: AppBrand.name
+        case .invite: String(localized: "Your invite")
+        case .otherServer: String(localized: "Your server")
+        case .name: String(localized: "What's your name?")
+        case .email: String(localized: "Your email")
+        case .verifyEmail: String(localized: "Enter the code")
+        case .createPasskey: String(localized: "No password")
+        case .linkDevice, .lostDevice: String(localized: "Sign in")
+        case .done: AppBrand.name
+        }
+    }
+    #endif
 }

@@ -7,11 +7,11 @@ extension IPHiding {
         }
     }
 
-    public var subtitle: String {
+    public var subtitle: String? {
         switch self {
-        case .never: "Fastest; the other person may see your IP"
+        case .never: "Others may see your IP"
         case .nonContacts: "Recommended"
-        case .always: "Calls may be slightly slower"
+        case .always: nil
         }
     }
 

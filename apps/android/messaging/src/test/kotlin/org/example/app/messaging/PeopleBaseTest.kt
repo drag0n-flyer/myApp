@@ -338,6 +338,15 @@ class PeopleBaseTest {
         assertTrue(st.searchMessages("findable", 5).isEmpty())
     }
 
+    @Test fun sweepExpiredForgetsTheOutboxRowsItRemoved() = runTest {
+        val s = setup()
+        val st = store(s.bob)
+        st.outbox.enqueue(ContentEnvelope.Text("q", NOW, "queued", ttl = 100), "acc-ana")
+        assertTrue(st.outbox.remembers("q"))
+        assertEquals(listOf("q"), st.sweepExpired(NOW + 100_000))
+        assertFalse(st.outbox.remembers("q"))
+    }
+
     // Profile through the store
 
     @Test fun chatStoreSavesAndReadsProfiles() = runTest {

@@ -110,7 +110,6 @@ struct SettingsRootList: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.me.displayName).font(.title3.weight(.semibold)).lineLimit(3)
                         Text("@\(model.me.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(2)
-                        Text("Tap to edit your profile").font(.caption).foregroundStyle(AppColor.textSecondary)
                     }
                 }
                 .padding(.vertical, 6)
@@ -313,8 +312,6 @@ struct ProfileView: View {
                     .foregroundStyle(AppColor.danger)
                     .disabled(model.accountAction != nil)
                     .accessibilityIdentifier("profile.delete")
-            } footer: {
-                Text("Deletes your account and your messages on this server. This can't be undone.")
             }
             AccountErrorText(error: deleteError)
         }
@@ -344,16 +341,16 @@ struct ProfileView: View {
                 }
             }
         } message: {
-            Text("Sign out of this device? Your messages on this device will be removed.")
+            Text("Messages on this device are removed.")
         }
         .alert(signOutError == .noConnection ? Text("No connection") : Text("Couldn't sign out"),
                isPresented: Binding(get: { signOutError != nil }, set: { if !$0 { signOutError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             if signOutError == .noConnection {
-                Text("Connect to the internet and try again. Nothing was removed from this device.")
+                Text("Nothing was removed. Try again.")
             } else {
-                Text("Something went wrong on the server. Try again later.")
+                Text("Server problem. Try again later.")
             }
         }
         .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -361,7 +358,7 @@ struct ProfileView: View {
                 Task { deleteError = await model.deleteAccount() }
             }
         } message: {
-            Text("Delete your account? Your messages on this device are erased and can't be recovered.")
+            Text("Your account and messages are deleted for good.")
         }
     }
 }
@@ -380,7 +377,7 @@ struct ServerInfoView: View {
                     .accessibilityIdentifier("server.status")
                 }
             } footer: {
-                Text("Switching to another server doesn't move your contacts or chats.")
+                Text("Switching servers doesn't move contacts or chats.")
             }
         }
         .formStyle(.grouped)
@@ -405,16 +402,9 @@ struct NotificationSettingsForm: View {
     var body: some View {
         Form {
             Section {
-                Label("New messages and calls reach you when \(AppBrand.name) is closed.", systemImage: "bell.badge")
-            } header: {
-                Text("How alerts work")
-            }
-            Section {
                 Button("Open notification settings", systemImage: "gearshape") { openNotificationSettings() }
                     .formRowButton()
                     .accessibilityIdentifier("notifications.open")
-            } footer: {
-                Text("Sounds, banners, badges and previews are set in the system settings.")
             }
         }
         .formStyle(.grouped)
@@ -489,13 +479,13 @@ struct HelpView: View {
     var body: some View {
         Form {
             Section("Calls use too much data?") {
-                Text("Settings → Storage and data → Limit on mobile data. You can also tap Data during a call.")
+                Text("Set a limit in Storage and data, or tap Data in a call.")
             }
             Section("Can't hear the other person clearly?") {
-                Text("Turn on Voice Isolation in Settings → Calls & Audio.")
+                Text("Turn on Voice Isolation in Calls & Audio.")
             }
             Section("Lost your phone?") {
-                Text("Sign in again with your passkey or your email. A new device starts with empty history unless you link it from a device that still has your messages.")
+                Text("Sign in with passkey or email. Old messages need a backup.")
             }
             Section("About") {
                 LabeledContent("Version", value: version)

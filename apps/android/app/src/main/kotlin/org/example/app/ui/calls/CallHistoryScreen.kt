@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.mutableStateOf
@@ -141,7 +142,7 @@ fun CallHistoryScreen(
                             Icon(painterResource(R.drawable.ic_call), contentDescription = null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Text(stringResource(if (missedOnly) R.string.calls_empty_missed else R.string.calls_empty), style = MaterialTheme.typography.titleMedium)
-                        if (!missedOnly) Text(stringResource(R.string.calls_empty_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        if (!missedOnly) Button(onClick = { picking = true }) { Text(stringResource(R.string.calls_new)) }
                     }
                 }
             }

@@ -94,8 +94,10 @@ fun ChatInfoScreen(
 
     Scaffold(
         modifier = modifier,
+        containerColor = org.example.app.ui.theme.appColors().groupedBackground,
         topBar = {
             TopAppBar(
+                colors = org.example.app.ui.theme.groupedBarColors(),
                 title = { Text(stringResource(R.string.info_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back)) }
@@ -278,7 +280,7 @@ internal fun InfoAction(@androidx.annotation.DrawableRes icon: Int, label: Strin
     androidx.compose.material3.Surface(
         modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = org.example.app.ui.theme.appColors().groupedCard,
     ) {
         Column(Modifier.defaultMinSize(minHeight = 64.dp).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -293,7 +295,7 @@ internal fun InfoSection(modifier: Modifier = Modifier, content: @Composable Col
     androidx.compose.material3.Surface(
         modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = org.example.app.ui.theme.appColors().groupedCard,
     ) { Column(content = content) }
 }
 

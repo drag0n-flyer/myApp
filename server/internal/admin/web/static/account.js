@@ -12,7 +12,7 @@ const PLATFORMS = { iphone: "iPhone", mac: "Mac", android: "Android" };
 
 async function signOutDevice(acc, dev, button) {
   const ok = await confirmDialog(
-    "Sign out " + dev.name + " from " + acc.username + "? That device is signed out now and has to sign in again.",
+    "Sign out " + dev.name + "? It must sign in again.",
     null,
     { title: "Sign out this device", confirmLabel: "Sign out device", danger: true },
   );
@@ -33,7 +33,7 @@ async function deleteAccount(acc, button) {
   const select = el("select", { id: "delete-reason" }, REASONS.map(([v, l]) => el("option", { value: v }, l)));
   const extra = el("div", { className: "field" }, el("label", { for: "delete-reason" }, "Reason"), select);
   const ok = await confirmDialog(
-    "This deletes the account " + acc.username + " and all its devices. It cannot be undone.",
+    "Delete " + acc.username + " and all its devices? This can't be undone.",
     acc.username,
     { title: "Delete account", confirmLabel: "Delete account", extra, danger: true },
   );
@@ -55,7 +55,7 @@ async function suspendAccount(acc, button) {
   const select = el("select", { id: "suspend-reason" }, REASONS.map(([v, l]) => el("option", { value: v }, l)));
   const extra = el("div", { className: "field" }, el("label", { for: "suspend-reason" }, "Reason"), select);
   const ok = await confirmDialog(
-    acc.username + " will not be able to use this server until you lift the suspension. Nothing is deleted: devices, keys and chats stay, and messages wait for them. Devices that are connected now are disconnected.",
+    acc.username + " can't use the server until you lift this. Nothing is deleted.",
     null,
     { title: "Suspend account", confirmLabel: "Suspend account", extra, danger: true },
   );
@@ -75,7 +75,7 @@ async function suspendAccount(acc, button) {
 
 async function liftSuspension(acc, button) {
   const ok = await confirmDialog(
-    acc.username + " will be able to use this server again, on the same devices, with no new sign-in.",
+    acc.username + " can use the server again, on the same devices.",
     null,
     { title: "Lift suspension", confirmLabel: "Lift suspension" },
   );
@@ -108,7 +108,7 @@ function render(acc) {
         "section",
         { className: "panel suspended-notice", role: "status" },
         el("h2", {}, "Suspended since " + formatTime(acc.suspendedAt)),
-        el("p", {}, "This account cannot use the server. Its devices, keys and chats are kept."),
+        el("p", {}, "Can't use the server. Nothing is deleted."),
         el("div", { className: "actions start" }, lift),
       ),
     );
@@ -127,7 +127,7 @@ function render(acc) {
   );
   const devPanel = el("section", { className: "panel flush" }, el("h2", { className: "panel-title", id: "devices-title" }, "Devices"));
   if (devices.length === 0) {
-    devPanel.appendChild(emptyState("No devices", "This account is not signed in anywhere.", "server"));
+    devPanel.appendChild(emptyState("No devices", "Not signed in anywhere", "server"));
   } else {
     const body = devices.map((d) => {
       const b = el("button", { type: "button", className: "secondary", "aria-label": "Sign out this device: " + d.name }, "Sign out");
@@ -145,7 +145,7 @@ function render(acc) {
         "section",
         { className: "panel" },
         el("h2", {}, "Suspend account"),
-        el("p", { className: "muted" }, "Stops this account from using the server. Nothing is deleted, and you can lift it later."),
+        el("p", { className: "muted" }, "Nothing is deleted. You can lift it later."),
         el("div", { className: "actions start" }, sus),
       ),
     );
@@ -157,7 +157,7 @@ function render(acc) {
       "section",
       { className: "panel danger-zone" },
       el("h2", {}, "Delete account"),
-      el("p", { className: "muted" }, "Deleting an account removes it and its devices for good. You will be asked to type the username."),
+      el("p", { className: "muted" }, "Removes it and its devices for good."),
       el("div", { className: "actions start" }, del),
     ),
   );
@@ -167,14 +167,14 @@ async function load() {
   try {
     render(await api("GET", "/admin/api/accounts/" + encodeURIComponent(id)));
   } catch (err) {
-    showError(root, err.status === 404 ? Object.assign(err, { message: "That account does not exist." }) : err, load);
+    showError(root, err.status === 404 ? Object.assign(err, { message: "No such account." }) : err, load);
   }
 }
 
 await ready;
 if (!id) {
   clear(root);
-  notice("No account was chosen. Go back to the account search.", true);
+  notice("No account chosen.", true);
 } else {
   await load();
 }

@@ -88,7 +88,7 @@ struct SendPreviewView: View {
     }
 
     private var refusalTitle: LocalizedStringKey {
-        refusal == .tooMany ? "You can send up to 10 at a time." : "This video is too big to send."
+        refusal == .tooMany ? "Send up to 10 at a time." : "This video is too big to send."
     }
 
     private func trySend() {

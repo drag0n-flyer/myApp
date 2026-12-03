@@ -125,7 +125,40 @@ data class AppColors(
     val bubbleMeta: Color,
     val tickRead: Color,
     val danger: Color,
+    /** Page behind grouped cards (settings and info pages) and the card fill on it. Dark keeps the page colour. */
+    val groupedBackground: Color = Color(0xFFF2F5F3),
+    val groupedCard: Color = Color(0xFFFFFFFF),
+    val tiles: SettingsTileColors = SettingsTileColors.Light,
 )
+
+/**
+ * Fill colours of the rounded icon tiles on the Settings list, one per iPhone row colour. Each is dark enough for a
+ * white icon (at least 3:1) in its theme; the dark set is a little deeper and calmer so the tiles do not glare.
+ */
+data class SettingsTileColors(
+    val blue: Color,
+    val green: Color,
+    val indigo: Color,
+    val orange: Color,
+    val purple: Color,
+    val red: Color,
+    val teal: Color,
+    val pink: Color,
+    val gray: Color,
+) {
+    companion object {
+        val Light = SettingsTileColors(
+            blue = Color(0xFF0A6EE8), green = Color(0xFF248A3D), indigo = Color(0xFF5856D6), orange = Color(0xFFC96A00),
+            purple = Color(0xFFA24BD3), red = Color(0xFFE5342B), teal = Color(0xFF17808F), pink = Color(0xFFD82350),
+            gray = Color(0xFF7A7A80),
+        )
+        val Dark = SettingsTileColors(
+            blue = Color(0xFF2B6FCF), green = Color(0xFF2E8A47), indigo = Color(0xFF5654C4), orange = Color(0xFFB8680F),
+            purple = Color(0xFF9150BD), red = Color(0xFFC9423A), teal = Color(0xFF1C7F8C), pink = Color(0xFFC0325A),
+            gray = Color(0xFF6B6B72),
+        )
+    }
+}
 
 object AppColorsDefaults {
     val Light = AppColors(
@@ -145,6 +178,9 @@ object AppColorsDefaults {
         bubbleMeta = Color(0xFF93A19B),
         tickRead = Color(0xFF53BDEB),
         danger = Color(0xFFF2706A),
+        groupedBackground = Color(0xFF0F1614),
+        groupedCard = Color(0xFF1C2623),
+        tiles = SettingsTileColors.Dark,
     )
 }
 

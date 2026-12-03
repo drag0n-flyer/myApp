@@ -40,7 +40,7 @@ struct AddByLinkSection: View {
                 Text("That isn't a link for a person.").foregroundStyle(AppColor.danger)
             } else if let linkFailure {
                 Text(linkFailure == .tooMany
-                     ? "You have too many unused links. Wait for one to expire."
+                     ? "Too many unused links. Wait for one to expire."
                      : "Couldn't make a link. Try again.")
                     .foregroundStyle(AppColor.danger)
                     .accessibilityIdentifier("addcontact.invitelink.error")
@@ -119,7 +119,7 @@ private struct InviteLinkSheet: View {
         NavigationStack {
             VStack(spacing: 16) {
                 Image(systemName: "link.circle.fill").font(.system(size: 64)).foregroundStyle(.tint).accessibilityHidden(true)
-                Text("Your link is ready. It works once and lasts 7 days.")
+                Text("Link ready. Works once, for 7 days.")
                     .multilineTextAlignment(.center)
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                     .buttonStyle(.borderedProminent)

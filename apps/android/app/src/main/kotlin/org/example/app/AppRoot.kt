@@ -59,6 +59,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.compose.foundation.layout.Box
+import org.example.app.core.calls.DataModePolicy
+import org.example.app.ui.keyString
 import org.example.app.core.calls.CallPhase
 import org.example.app.core.calls.SimulatedCallEngine
 import org.example.app.ui.call.CallScreen
@@ -86,7 +88,6 @@ import kotlinx.coroutines.withContext
 import org.example.app.ui.nav.MainTab
 import org.example.app.ui.nav.MainTabs
 import org.example.app.ui.nav.PaneChats
-import org.example.app.ui.nav.TabPlaceholder
 import org.example.app.ui.onboarding.LinkApprovalFlow
 import org.example.app.ui.onboarding.LinkApprovalViewModel
 import org.example.app.ui.onboarding.OnboardingHost
@@ -99,6 +100,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import org.example.app.ui.lock.PlatformDeviceAuth
 import org.example.app.ui.lock.SampleDeviceAuth
 import org.example.app.ui.theme.AppTheme
+import org.example.app.ui.contacts.inviteLinkFor
+import org.example.app.ui.settings.AppearanceScreen
+import org.example.app.ui.settings.HelpScreen
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -178,7 +183,8 @@ fun AppRoot(
     startWithOnboarding: Boolean? = null,
     deviceAuth: DeviceAuth = defaultDeviceAuth(graph),
 ) {
-    AppTheme {
+    val appearance by graph.settingsStore.appearance.collectAsStateWithLifecycle()
+    AppTheme(darkTheme = appearance.isDark(isSystemInDarkTheme())) {
         // An account that cannot be read right now is not a signed-out one: ask again, never onboard over it.
         var accountState by remember { mutableStateOf(graph.accountState) }
         if (startWithOnboarding == null && accountState == AccountState.Unavailable) {
@@ -456,19 +462,25 @@ fun AppRoot(
                         CallHistoryScreen(vm, onCall = callVm::start)
                     } else if (tab == MainTab.Contacts) {
                         val context = LocalContext.current
+                        val me by graph.chatStore.meState.collectAsStateWithLifecycle()
                         ContactsScreen(
-                            graph.chatStore, graph.inviteUrl,
+                            graph.chatStore, inviteLinkFor(graph.inviteUrl, graph.serverPolicy.host, me.username),
                             onOpenChat = { openChat.value(it, null) },
                             onAddContact = { nav.navigate(ADD_CONTACT) },
                             onInvite = { shareInvite(context, it, graph.appLock::expectReturn) },
                             onNewGroup = { nav.navigate(NEW_GROUP) },
                         )
-                    } else if (tab == MainTab.Settings) {
+                    } else {
                         var devices by remember { mutableIntStateOf(0) }
                         LaunchedEffect(Unit) { devices = runCatching { graph.accountService.devices().size }.getOrDefault(0) }
-                        SettingsScreen(graph.chatStore.meState.collectAsStateWithLifecycle().value, graph.serverPolicy.host, devices, onOpen = { nav.navigate(it.route) }, onOpenProfile = { nav.navigate(PROFILE) })
-                    } else {
-                        TabPlaceholder(tab)
+                        val connection by graph.connectionStatus.collectAsStateWithLifecycle()
+                        val userSettings by graph.settingsStore.settings.collectAsStateWithLifecycle()
+                        val dataLabel = keyString(DataModePolicy.stripLabelKey(graph.serverPolicy, userSettings.call, graph.network))
+                        SettingsScreen(
+                            graph.chatStore.meState.collectAsStateWithLifecycle().value, graph.serverPolicy.host, devices,
+                            onOpen = { nav.navigate(it.route) }, onOpenProfile = { nav.navigate(PROFILE) },
+                            connection = connection, dataLabel = dataLabel,
+                        )
                     }
                 }
                 }
@@ -601,6 +613,12 @@ fun AppRoot(
             composable(SettingsPage.DataStorage.route) { DataStorageScreen(graph.settingsStore, graph.serverPolicy, onBack = { nav.popBackStack() }) }
             composable(SettingsPage.ChatFolders.route) { ChatFoldersScreen(graph.chatStore, onBack = { nav.popBackStack() }) }
             composable(SettingsPage.CallsAudio.route) { CallsAudioScreen(graph.settingsStore, onBack = { nav.popBackStack() }) }
+            composable(SettingsPage.Appearance.route) { AppearanceScreen(graph.settingsStore, onBack = { nav.popBackStack() }) }
+            composable(SettingsPage.Help.route) {
+                val appContext = LocalContext.current
+                val version = remember { runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull().orEmpty() }
+                HelpScreen(version, graph.serverPolicy.host, onBack = { nav.popBackStack() })
+            }
             composable(SettingsPage.Licenses.route) { LicensesScreen(onBack = { nav.popBackStack() }) }
             composable(SettingsPage.Notifications.route) {
                 val context = LocalContext.current

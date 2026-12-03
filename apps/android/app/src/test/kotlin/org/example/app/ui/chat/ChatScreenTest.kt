@@ -149,9 +149,9 @@ class ChatScreenTest {
     }
 
     @Test
-    fun composerHasNoEmojiButton() {
+    fun composerHasAnEmojiButton() {
         launch(storeWith(photoAndVoice))
-        rule.onNodeWithContentDescription("Emoji").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Emoji").assertIsDisplayed()
     }
 
     @Test
@@ -203,7 +203,7 @@ class ChatScreenTest {
     @Test
     fun pausedChatDisablesSending() {
         launch(storeWith(listOf(msg("1", "riya", MessageContent.Text("hi"))), modeMismatch = true))
-        rule.onNodeWithText("Sending is paused. Open chat info for details.").assertIsDisplayed()
+        rule.onNodeWithText("Sending paused").assertIsDisplayed()
     }
 
     private fun noEncryptionWords(enc: ChatEncryption) {

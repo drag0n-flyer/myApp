@@ -43,7 +43,7 @@ object DataModePolicy {
     fun sheetOptions(server: ServerPolicy, settings: CallSettings, network: NetworkType, inCall: ModePreference?): List<DataSheetOption> {
         val selected = inCall ?: settings.callDataMode
         val auto = DataSheetOption(
-            ModePreference.Auto, "mode_auto", "mode_auto_subtitle", null, null,
+            ModePreference.Auto, "mode_auto", null, null, null,
             isEnabled = true, isSelected = selected == ModePreference.Auto,
         )
         val modes = DataMode.entries.map { mode ->

@@ -115,6 +115,9 @@ class FakeDeliveryServer(var defaultMode: String = "e2ee") {
 
     fun pending(identity: String): List<InboxItem> = synchronized(lock) { inboxes[identity].orEmpty().toList() }
 
+    /** Empties a device's inbox without delivering it (the server answers an empty inbox). */
+    fun dropPending(identity: String) = synchronized(lock) { inboxes[identity]?.clear(); Unit }
+
     /** Puts an item into a device's inbox directly (a server that lies about the sender, a re-delivery). */
     fun inject(identity: String, make: (cursor: Long) -> InboxItem): InboxItem = synchronized(lock) {
         cursor += 1

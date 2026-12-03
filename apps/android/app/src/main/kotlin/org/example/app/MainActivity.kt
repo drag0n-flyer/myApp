@@ -1,6 +1,15 @@
 package org.example.app
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import androidx.activity.SystemBarStyle
+import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.flow.drop
+import org.example.app.ui.theme.Appearance
+import org.example.app.ui.theme.BaselineDark
+import org.example.app.ui.theme.BaselineLight
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -39,6 +48,7 @@ class MainActivity : FragmentActivity() {
         // UI tests on sample data can start with the lock on (the sample has no real data to protect).
         if (graph.sampleData && intent.getBooleanExtra(EXTRA_APP_LOCK, false)) graph.settingsStore.update { it.copy(appLock = true) }
         keepWindowSecureWhileLockIsOn()
+        followAppearance()
         // Held while locked: AppRoot follows it once after the unlock.
         chatIdFrom(intent)?.let { graph.requestedChat.value = it }
         // A recreation (rotation) gets the same intent again: that link was already taken.
@@ -46,6 +56,24 @@ class MainActivity : FragmentActivity() {
         // UI tests and screenshots on sample data can start at the welcome screen instead of the chats.
         val onboarding = graph.sampleData && intent.getBooleanExtra(EXTRA_ONBOARDING, false)
         setContent { AppRoot(graph, startWithOnboarding = if (onboarding) true else null) }
+    }
+
+    /**
+     * The window behind the first frame and the system bars follow the Appearance choice, so a Dark choice on a light
+     * phone (or the reverse) does not flash the wrong colour. Set before the first frame, then kept in step.
+     */
+    private fun followAppearance() {
+        fun apply(choice: Appearance) {
+            val phoneDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val dark = choice.isDark(phoneDark)
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+            )
+            window.setBackgroundDrawable(ColorDrawable((if (dark) BaselineDark else BaselineLight).background.toArgb()))
+        }
+        apply(graph.settingsStore.appearance.value)
+        lifecycleScope.launch { graph.settingsStore.appearance.drop(1).collect(::apply) }
     }
 
     /** Recents and screenshots show nothing while app lock is on: FLAG_SECURE, set before the first frame and kept in step. */

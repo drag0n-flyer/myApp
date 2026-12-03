@@ -33,13 +33,13 @@ class ChatInfoScreenTest {
     fun endToEndChatSaysSo() {
         launch(storeWith(messages, ChatEncryption.EndToEnd))
         rule.onNodeWithText("End-to-end encrypted").assertIsDisplayed()
-        rule.onNodeWithText("Not end-to-end encrypted: the server admin can read this chat").assertDoesNotExist()
+        rule.onNodeWithText("The server admin can read this chat").assertDoesNotExist()
     }
 
     @Test
     fun serverReadableChatSaysSo() {
         launch(storeWith(messages, ChatEncryption.ServerReadable))
-        rule.onNodeWithText("Not end-to-end encrypted: the server admin can read this chat").assertIsDisplayed()
+        rule.onNodeWithText("The server admin can read this chat").assertIsDisplayed()
         rule.onNodeWithText("End-to-end encrypted").assertDoesNotExist()
     }
 
@@ -59,7 +59,7 @@ class ChatInfoScreenTest {
         sample.setVerified(true, "chat-riya")
         val unreadable = object : ChatStore by sample { override fun membersUnreadable(chatId: String) = true }
         launch(unreadable)
-        rule.onNodeWithText("Can't check the devices in this chat right now, so the safety number is hidden.").assertIsDisplayed()
+        rule.onNodeWithText("Safety number hidden. Can't check devices now.").assertIsDisplayed()
         rule.onNodeWithText("Verify").assertDoesNotExist()
         rule.onNodeWithText("Verified").assertDoesNotExist()
     }
@@ -80,7 +80,7 @@ class ChatInfoScreenTest {
     fun mismatchReplacesTheEncryptionLine() {
         launch(storeWith(messages, modeMismatch = true))
         rule.onNodeWithText("End-to-end encrypted").assertDoesNotExist()
-        rule.onNodeWithText("The server's settings for this chat don't match the ones it started with. Sending is paused to keep your messages private.")
+        rule.onNodeWithText("Sending paused: the server changed this chat's settings.")
             .assertIsDisplayed()
     }
 

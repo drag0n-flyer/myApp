@@ -9,7 +9,7 @@ struct LocalDeviceNotifier: DeviceNotifier {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "New device added")
         content.body = String(
-            localized: "\(name) can now read your new messages. If this wasn't you, remove it in Settings > Linked devices.")
+            localized: "\(name) can read your new messages. Not you? Check Linked devices.")
         content.sound = .default
         // One notice per device ID: a repeated request replaces the first.
         let request = UNNotificationRequest(identifier: "new-device-\(deviceID)", content: content, trigger: nil)

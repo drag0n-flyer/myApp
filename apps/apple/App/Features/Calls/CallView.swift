@@ -212,7 +212,7 @@ private struct VoiceIsolationHint: View {
         Button {
             AVCaptureDevice.showSystemUserInterface(.microphoneModes)
         } label: {
-            Label("For the clearest voice, turn on Voice Isolation", systemImage: "waveform.badge.mic")
+            Label("Turn on Voice Isolation", systemImage: "waveform.badge.mic")
                 .font(.footnote)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6)
@@ -220,7 +220,7 @@ private struct VoiceIsolationHint: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .accessibilityLabel("For the clearest voice, turn on Voice Isolation")
+        .accessibilityLabel("Turn on Voice Isolation")
         .accessibilityIdentifier("call.voiceisolation")
     }
 }

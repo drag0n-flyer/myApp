@@ -137,6 +137,7 @@ class LiveSession(
         stageSource = { source, into -> PickedFiles.stage(context, source, into) },
         mediaSweep = { MediaCache.sweep(context) },
         onEscrowRejected = { escrowKeys.invalidate() },
+        accountSuspended = { client.suspended.value },
     )
 
     /** What a push shows (D7). */
@@ -162,7 +163,6 @@ class LiveSession(
             },
         ) { TurnApi(client).turnCredentials().iceServers.map { IceServer(it.urls, it.username, it.credential) } },
         sealer = callSealer ?: sealer,
-        // TODO(E5) is in CallMedia: until WebRtcMediaSession lands, every call fails cleanly at setup.
         media = callMedia(context, callSettings),
         peers = CallPeers { id ->
             repo.contact(id)?.let { CallPeer(Contact(it.accountId, it.displayName, it.username), it.isContact, repo.isBlocked(id)) }

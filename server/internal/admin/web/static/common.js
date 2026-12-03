@@ -104,7 +104,7 @@ export async function api(method, path, body, opts) {
   try {
     res = await fetch(path, init);
   } catch (e) {
-    throw new ApiError(0, "network", "The server did not answer. Check the tunnel and try again.");
+    throw new ApiError(0, "network", "No answer from the server. Try again.");
   }
   if (res.status === 401 && !(opts && opts.stay)) {
     // A session that was there and is gone: say so on the sign-in page.
@@ -333,7 +333,7 @@ export function confirmDialog(text, typed, opts) {
     const confirm = el("button", { type: "submit", className: o.danger ? "danger" : "primary" }, o.confirmLabel || "Confirm");
     const cancel = el("button", { type: "button", className: "secondary" }, "Cancel");
     const error = el("p", { className: "form-error", role: "alert", hidden: true });
-    const parts = [el("h2", { id: id + "-title" }, o.title || "Are you sure?"), el("p", { className: "dialog-text" }, text)];
+    const parts = [el("h2", { id: id + "-title" }, o.title || "Are you sure?"), text ? el("p", { className: "dialog-text" }, text) : null];
     if (o.username) {
       parts.push(el("input", { type: "text", className: "visually-hidden", value: o.username, readonly: true, tabindex: "-1", autocomplete: "username", "aria-hidden": "true" }));
     }

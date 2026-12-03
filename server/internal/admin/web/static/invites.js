@@ -18,7 +18,7 @@ const STATE_WORDS = { active: "Active", "used up": "Used up", expired: "Expired"
 const STATE_KIND = { active: "ok", "used up": "neutral", expired: "warn", revoked: "bad" };
 
 async function revoke(inv, button) {
-  const ok = await confirmDialog("Revoke invite " + inv.codePrefix + "? Nobody can use it to sign up after this.", null, {
+  const ok = await confirmDialog("Revoke " + inv.codePrefix + "? It stops working now.", null, {
     title: "Revoke invite",
     confirmLabel: "Revoke",
     danger: true,
@@ -43,7 +43,7 @@ function render() {
     list.appendChild(
       emptyState(
         showAll.checked ? "No invites yet" : "No active invites",
-        "Create an invite to let someone sign up on this server.",
+        null,
         "invites",
       ),
     );
@@ -162,7 +162,7 @@ document.getElementById("copy-link").addEventListener("click", async () => {
     await navigator.clipboard.writeText(field.value);
     toast("Link copied.");
   } catch (e) {
-    announce("Press Control+C to copy the selected link.");
+    announce("Press Ctrl+C to copy.");
   }
 });
 

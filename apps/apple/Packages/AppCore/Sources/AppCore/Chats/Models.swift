@@ -19,7 +19,7 @@ public enum ChatEncryption: Hashable, Codable, Sendable {
     public var infoText: String {
         switch self {
         case .endToEnd: "End-to-end encrypted"
-        case .serverReadable: "Not end-to-end encrypted: the server admin can read this chat"
+        case .serverReadable: "The server admin can read this chat"
         }
     }
 }
@@ -99,7 +99,7 @@ public enum SystemEvent: Hashable, Codable, Sendable {
         case .deviceRemoved(let name?): "\(name) removed a device"
         case .deviceRemoved(nil): "You removed a device"
         case .safetyNumberChanged: "Safety number changed"
-        case .messagesPaused: "Messages in this chat are paused. Open chat info for details."
+        case .messagesPaused: "Messages paused. See chat info."
         }
     }
 }

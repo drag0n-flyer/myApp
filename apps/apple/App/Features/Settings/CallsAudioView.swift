@@ -14,8 +14,11 @@ struct CallsAudioView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(title(mode)).foregroundStyle(.primary)
-                                Text(isUnavailable(mode) ? "Not available on this device yet" : subtitle(mode))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                if isUnavailable(mode) {
+                                    Text("Not available on this device yet").font(.caption).foregroundStyle(.secondary)
+                                } else if let detail = subtitle(mode) {
+                                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                             Spacer()
                             if model.settings.noiseSuppression == mode {
@@ -33,7 +36,7 @@ struct CallsAudioView: View {
                 Text("Background noise")
             } footer: {
                 if voiceIsolationOn && model.settings.noiseSuppression == .enhanced {
-                    Text("Voice Isolation is on, so Enhanced pauses to avoid muffling your voice.")
+                    Text("Voice Isolation is on, so Enhanced is paused.")
                 }
             }
 
@@ -42,11 +45,11 @@ struct CallsAudioView: View {
                     Button {
                         AVCaptureDevice.showSystemUserInterface(.microphoneModes)
                     } label: {
-                        Label("Turn on Voice Isolation for clearer calls", systemImage: "waveform.badge.mic")
+                        Label("Turn on Voice Isolation", systemImage: "waveform.badge.mic")
                     }
                     .accessibilityIdentifier("audio.voiceisolation")
                 } footer: {
-                    Text("Apple's Voice Isolation removes background noise. Only you can switch it on, from the system mic menu.")
+                    Text("Turn it on from the system mic menu.")
                 }
             }
         }
@@ -72,11 +75,10 @@ struct CallsAudioView: View {
         }
     }
 
-    private func subtitle(_ mode: NoiseSuppression) -> LocalizedStringKey {
+    private func subtitle(_ mode: NoiseSuppression) -> LocalizedStringKey? {
         switch mode {
-        case .standard: "Apple's built-in noise reduction"
-        case .enhanced: "Stronger noise removal, uses a little more battery"
-        case .off: "No noise reduction"
+        case .standard, .off: nil
+        case .enhanced: "Uses more battery"
         }
     }
 }
