@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>[App] onboarding v2 mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--accent:#0A7F5A;--onAccent:#fff;--container:#D7F3E6;--out:#D9F7E3;--in:#FFFFFF;--wall:#EFEBE4;--bg:#FFFFFF;--text:#101A16;--sec:#5F6B66;--field:#F1F4F2;--line:#E2E7E4;--tick:#1E9BE0;--danger:#D93025;--page:#F4F5F4;--frame:#111}
+.dark{--accent:#2BC48A;--onAccent:#06241A;--container:#124C3A;--out:#135C45;--in:#1C2623;--wall:#0A100E;--bg:#0E1513;--text:#E8EFEC;--sec:#93A19B;--field:#18211E;--line:#24302C;--tick:#53BDEB;--danger:#F2706A;--page:#050807;--frame:#2a2a2a}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.35 Roboto,"SF Pro Text","Noto Sans","DejaVu Sans",system-ui,sans-serif;background:var(--page);color:var(--text);padding:28px}
+h1{font-size:20px;margin:0 0 4px}
+p.note{color:var(--sec);margin:0 0 22px;max-width:900px}
+.toggle{position:fixed;top:16px;right:16px;border:0;border-radius:20px;padding:8px 14px;background:var(--accent);color:var(--onAccent);font-weight:600;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:26px;margin-bottom:34px}
+.cap{font-size:13px;color:var(--sec);margin:10px 4px 0;width:300px}
+.cap b{color:var(--text)}
+.phone{width:300px;height:640px;border-radius:38px;border:7px solid var(--frame);background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.bar{height:52px;display:flex;align-items:center;gap:14px;padding:22px 18px 0;flex:none}
+.back{font-size:22px;line-height:1;color:var(--text)}
+.prog{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.body{flex:1;padding:22px 22px 0;display:flex;flex-direction:column}
+.title{font-size:27px;font-weight:700;letter-spacing:-.3px;margin:0 0 20px}
+.field{background:var(--field);border-radius:16px;height:58px;display:flex;align-items:center;padding:0 16px;font-size:19px;gap:10px;border:2px solid transparent}
+.field.focus{border-color:var(--accent)}
+.field .ph{color:var(--sec)}
+.field .grow{flex:1}
+.caret{width:2px;height:24px;background:var(--accent);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.help{font-size:13px;color:var(--sec);margin:10px 4px 0}
+.help a,.link{color:var(--accent);font-weight:600;text-decoration:none}
+.btn{height:52px;border-radius:26px;background:var(--accent);color:var(--onAccent);font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center}
+.btn.off{opacity:.35}
+.tbtn{height:46px;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:600}
+.foot{padding:14px 22px 20px;flex:none}
+.kbd{height:176px;background:var(--field);flex:none;display:grid;place-items:center;color:var(--sec);font-size:12px;border-top:1px solid var(--line)}
+/* welcome hero: a live chat, built from the app's own bubbles */
+.hero{flex:1;background:var(--wall);border-radius:0 0 34px 34px;padding:64px 16px 18px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;overflow:hidden}
+.b{max-width:78%;padding:8px 11px 7px;border-radius:17px;font-size:15px;box-shadow:0 1px 1px rgba(0,0,0,.08);position:relative;opacity:0;transform:translateY(14px) scale(.96);animation:pop 10s infinite}
+.b.in{background:var(--in);align-self:flex-start;border-bottom-left-radius:5px}
+.b.out{background:var(--out);align-self:flex-end;border-bottom-right-radius:5px}
+.meta{font-size:10.5px;color:var(--sec);margin-left:8px;float:right;margin-top:5px}
+.tk{display:inline-block;margin-left:3px;color:var(--sec);animation:read 10s infinite}
+.b1{animation-delay:.3s}.b2{animation-delay:1.6s}.b3{animation-delay:3.4s}.b4{animation-delay:5.2s}
+@keyframes pop{0%{opacity:0;transform:translateY(14px) scale(.96)}4%,92%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes read{0%,34%{color:var(--sec)}38%,100%{color:var(--tick)}}
+.voice{display:flex;align-items:center;gap:9px;min-width:190px}
+.play{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--onAccent);display:grid;place-items:center;font-size:12px}
+.wave{flex:1;height:22px;display:flex;align-items:center;gap:2.5px}
+.wave i{width:3px;border-radius:2px;background:var(--sec);opacity:.55}
+.react{position:absolute;right:10px;bottom:-11px;background:var(--bg);border-radius:12px;padding:1px 6px;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,.18);opacity:0;animation:heart 10s infinite 6.4s}
+@keyframes heart{0%{opacity:0;transform:scale(.3)}3%{opacity:1;transform:scale(1.25)}5%,80%{opacity:1;transform:scale(1)}100%{opacity:0}}
+.callpill{white-space:nowrap;align-self:center;background:var(--bg);border-radius:22px;padding:7px 8px 7px 14px;display:flex;align-items:center;gap:12px;font-size:13.5px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.14);position:absolute;top:44px;left:50%;transform:translate(-50%,-90px);animation:ring 10s infinite 7s}
+.callpill span{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--onAccent);display:grid;place-items:center;font-size:14px}
+@keyframes ring{0%{transform:translate(-50%,-90px)}5%,24%{transform:translate(-50%,0)}29%,100%{transform:translate(-50%,-90px)}}
+.wtext{padding:22px 22px 0;text-align:center}
+.wtext h2{font-size:28px;margin:0;letter-spacing:-.4px}
+.wtext p{margin:6px 0 0;color:var(--sec);font-size:16px}
+/* name step */
+.avatar{width:76px;height:76px;border-radius:50%;background:var(--container);color:var(--accent);display:grid;place-items:center;font-size:32px;font-weight:700;margin:0 auto 20px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--container);color:var(--accent);border-radius:16px;padding:6px 12px;font-weight:600;font-size:14px;margin-top:12px;align-self:flex-start}
+/* code step */
+.cells{display:flex;gap:8px;justify-content:space-between}
+.cell{flex:1;height:60px;border-radius:14px;background:var(--field);display:grid;place-items:center;font-size:26px;font-weight:600;border:2px solid transparent}
+.cell.on{border-color:var(--accent)}
+/* passkey step */
+.glyph{width:104px;height:104px;border-radius:50%;background:var(--container);display:grid;place-items:center;margin:26px auto 26px}
+.center{text-align:center}
+.sub{color:var(--sec);font-size:16px;margin:-10px 0 0}
+/* sign in */
+.qr{width:190px;height:190px;border-radius:22px;background:var(--bg);border:1px solid var(--line);margin:4px auto 16px;padding:16px;display:grid;grid-template-columns:repeat(9,1fr);gap:3px}
+.qr i{background:var(--text);border-radius:2px}.qr i.o{background:transparent}
+.path{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:12.5px;align-items:center;color:var(--sec)}
+.path span{background:var(--field);color:var(--text);border-radius:10px;padding:5px 9px;font-weight:600}
+/* mac */
+.mac{width:860px;height:540px;border-radius:14px;background:var(--bg);box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden;display:flex;position:relative;border:1px solid var(--line)}
+.lights{position:absolute;top:14px;left:14px;display:flex;gap:8px;z-index:2}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.mac .hero{flex:none;width:380px;border-radius:0;padding:70px 26px 34px}
+.mac .pane{flex:1;display:flex;flex-direction:column;padding:70px 56px 28px;font-family:"SF Pro Text",system-ui,sans-serif}
+.mac .title{font-size:26px}
+.mac .field{height:36px;border-radius:8px;font-size:14px;width:320px;border:1px solid var(--line);background:var(--bg)}
+.mac .actions{margin-top:auto;display:flex;justify-content:flex-end;gap:10px;align-items:center}
+.mbtn{height:30px;border-radius:7px;padding:0 16px;display:flex;align-items:center;font-size:13.5px;font-weight:500;background:var(--field);border:1px solid var(--line)}
+.mbtn.p{background:var(--accent);color:var(--onAccent);border-color:transparent}
+</style>
+</head>
+<body>
+<button class="toggle" onclick="document.documentElement.classList.toggle('dark')">Light / dark</button>
+<h1>[App] onboarding v2</h1>
+<p class="note">Lead's design, 2026-12-03. The welcome screen shows the product (a live chat made from the app's own bubbles) instead of an illustration and bullet points. After it, one question per screen, the keyboard stays up, and the button sits above it. No "Join a server" screen and no permissions screen. A person who tapped an invite link goes Welcome, Name, Email, Code, Passkey.</p>
+
+<div class="row">
+ <div><div class="phone">
+  <div class="hero">
+   <div class="callpill">Maya is calling <span>&#9990;</span></div>
+   <div class="b in b1">Landed! &#9992;&#65039;<span class="meta">18:02</span></div>
+   <div class="b out b2">Finally &#127881; Call you in 5?<span class="meta">18:02 <span class="tk">&#10003;&#10003;</span></span></div>
+   <div class="b in b3"><div class="voice"><div class="play">&#9654;</div><div class="wave"><i style="height:6px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:12px"></i><i style="height:7px"></i><i style="height:15px"></i><i style="height:19px"></i><i style="height:9px"></i><i style="height:13px"></i><i style="height:18px"></i><i style="height:8px"></i><i style="height:5px"></i></div><span class="meta" style="margin:0">0:07</span></div><span class="react">&#10084;&#65039;</span></div>
+   <div class="b out b4">&#128514; on my way<span class="meta">18:03 <span class="tk">&#10003;&#10003;</span></span></div>
+  </div>
+  <div class="wtext"><h2>[App]</h2><p>Private chats. Clear calls.</p></div>
+  <div class="foot"><div class="btn">Get started</div><div class="tbtn">I have an account</div></div>
+ </div><div class="cap"><b>1 Welcome.</b> The chat plays once, then loops slowly: bubbles pop in, ticks turn blue, a reaction lands, a call rings. Still picture when "reduce motion" is on. Nine words of text.</div></div>
+
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span><div class="prog"><i style="width:20%"></i></div></div>
+  <div class="body"><div class="title">Your invite</div>
+   <div class="field focus"><span class="caret"></span><span class="ph grow">Code or link</span><span style="font-size:20px">&#9641;</span></div>
+   <div class="help">Or your own server's address. <a>No invite?</a></div></div>
+  <div class="foot"><div class="btn off">Continue</div></div><div class="kbd">keyboard</div>
+ </div><div class="cap"><b>2 Invite</b> (skipped when the app was opened from an invite link, or the server is open). One smart field replaces the whole "Join a server" screen: it takes a code, an invite link, or a server address. The icon scans a QR code.</div></div>
+
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span><div class="prog"><i style="width:40%"></i></div></div>
+  <div class="body"><div class="avatar">S</div><div class="title center">What's your name?</div>
+   <div class="field focus"><span>Shimul</span><span class="caret"></span></div>
+   <div class="chip">@shimul &#10003;</div></div>
+  <div class="foot"><div class="btn">Continue</div></div><div class="kbd">keyboard</div>
+ </div><div class="cap"><b>3 Name.</b> The avatar fills in as they type. The username writes itself from the name and checks itself; tap the chip to change it. One thing to type instead of three.</div></div>
+</div>
+
+<div class="row">
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span><div class="prog"><i style="width:60%"></i></div></div>
+  <div class="body"><div class="title">Your email</div>
+   <div class="field focus"><span>shimul@example.com</span><span class="caret"></span></div>
+   <div class="help">Only to get back into your account.</div></div>
+  <div class="foot"><div class="btn">Continue</div></div><div class="kbd">keyboard</div>
+ </div><div class="cap"><b>4 Email.</b> One line of help, was two sentences.</div></div>
+
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span><div class="prog"><i style="width:80%"></i></div></div>
+  <div class="body"><div class="title">Enter the code</div>
+   <div class="cells"><div class="cell">4</div><div class="cell">8</div><div class="cell">1</div><div class="cell on"><span class="caret"></span></div><div class="cell"></div><div class="cell"></div></div>
+   <div class="help">Sent to shimul@example.com. <a>Change</a></div></div>
+  <div class="kbd">number pad</div>
+ </div><div class="cap"><b>5 Code.</b> No button: the sixth digit sends it. The code from the email fills in from the keyboard suggestion. A wrong code shakes the row and clears it.</div></div>
+
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span><div class="prog"><i style="width:100%"></i></div></div>
+  <div class="body center"><div class="glyph"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"><path d="M6 10a6 6 0 0 1 12 0c0 4-.4 6.5-1.2 9M9 10a3 3 0 0 1 6 0c0 4.5-.6 7.5-1.6 10M12 10c0 4-.5 7-1.6 9.6M6.2 14c-.2 2-.7 3.6-1.4 4.8M3.8 12.5V10c0-1 .2-2 .5-2.9"/></svg></div>
+   <div class="title">No password</div><p class="sub">Sign in with your fingerprint or face.</p></div>
+  <div class="foot"><div class="btn">Continue</div><div class="tbtn">Use email codes instead</div></div>
+ </div><div class="cap"><b>6 Passkey.</b> Nine words, was a paragraph. Continue opens the system sheet. After it the chat list opens and the system asks about notifications there. Microphone and camera are asked the first time they are used.</div></div>
+</div>
+
+<div class="row">
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span></div>
+  <div class="body center"><div class="title">Sign in</div>
+   <div class="qr" id="qr"></div>
+   <div class="path">On your other device <span>Settings</span>&#8250;<span>Linked devices</span>&#8250;<span>Link a device</span></div></div>
+  <div class="foot"><div class="tbtn">I don't have my other device</div></div>
+ </div><div class="cap"><b>I have an account.</b> The instructions are a path of three chips, not a sentence. The server line appears only if it is not the default.</div></div>
+
+ <div><div class="phone">
+  <div class="bar"><span class="back">&#8592;</span></div>
+  <div class="body center"><div class="glyph"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"><path d="M6 10a6 6 0 0 1 12 0c0 4-.4 6.5-1.2 9M9 10a3 3 0 0 1 6 0c0 4.5-.6 7.5-1.6 10M12 10c0 4-.5 7-1.6 9.6M6.2 14c-.2 2-.7 3.6-1.4 4.8M3.8 12.5V10c0-1 .2-2 .5-2.9"/></svg></div>
+   <div class="title">Sign in</div><p class="sub">Old messages return only from a backup.</p></div>
+  <div class="foot"><div class="btn">Use passkey</div><div class="tbtn">Use email code</div></div>
+ </div><div class="cap"><b>No other device.</b> Two choices, one line.</div></div>
+</div>
+
+<div class="row"><div>
+ <div class="mac"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="hero">
+   <div class="b in b1">Landed! &#9992;&#65039;<span class="meta">18:02</span></div>
+   <div class="b out b2">Finally &#127881; Call you in 5?<span class="meta">18:02 <span class="tk">&#10003;&#10003;</span></span></div>
+   <div class="b in b3"><div class="voice"><div class="play">&#9654;</div><div class="wave"><i style="height:6px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:12px"></i><i style="height:7px"></i><i style="height:15px"></i><i style="height:19px"></i><i style="height:9px"></i><i style="height:13px"></i></div><span class="meta" style="margin:0">0:07</span></div><span class="react">&#10084;&#65039;</span></div>
+   <div class="b out b4">&#128514; on my way<span class="meta">18:03 <span class="tk">&#10003;&#10003;</span></span></div>
+  </div>
+  <div class="pane"><div class="title">What's your name?</div>
+   <div class="field"><span>Shimul</span><span class="caret" style="height:16px"></span></div>
+   <div class="chip">@shimul &#10003;</div>
+   <div class="actions"><div class="mbtn">Back</div><div class="mbtn p">Continue</div></div></div>
+ </div><div class="cap" style="width:860px"><b>Mac (and wide Android screens).</b> Two panes: the live chat stays on the leading side for the whole sign-up, the question is on the trailing side with Mac-sized fields and buttons at the bottom trailing corner. Not a phone column in a big window.</div>
+</div></div>
+<script>
+const q=document.getElementById('qr'),m="111010111100010001101011101000000010111011101101010101110010011000111101011101101";
+for(const c of m){const i=document.createElement('i');if(c==='0')i.className='o';q.appendChild(i)}
+</script>
+</body>
+</html>
