@@ -12,6 +12,8 @@ extension AppModel {
     /// (a stored path is never trusted). With sample data there are no files, so nothing is usable.
     /// Answers are remembered (see `MediaFileCheck`), so drawing a bubble does not touch the disk every time.
     func mediaFileIsUsable(_ url: URL) -> Bool {
+        // Sample data has no media folder; its one drawn picture (`SamplePicture`) is the only usable file.
+        if isSampleData { return url.lastPathComponent == "sample-picture.jpg" && FileManager.default.fileExists(atPath: url.path) }
         guard let directory = mediaDirectory else { return false }
         return MediaFileCheck.shared.isUsable(url, in: directory)
     }

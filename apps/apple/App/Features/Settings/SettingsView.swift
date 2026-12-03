@@ -20,6 +20,9 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
 struct SettingsRootList: View {
     @Bindable var model: AppModel
     @Binding var selection: SettingsPage?
+    /// The icon tile grows with the text size, so a large size never squeezes or clips the icon.
+    @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         #if os(iOS)
@@ -100,9 +103,9 @@ struct SettingsRootList: View {
         Section {
             link(.profile) {
                 HStack(spacing: 14) {
-                    Avatar(name: model.me.displayName, colorKey: model.me.id, size: 60)
+                    Avatar(name: model.me.displayName, colorKey: model.me.id, size: min(60, tile * 2))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.me.displayName).font(.title3.weight(.semibold)).lineLimit(1)
+                        Text(model.me.displayName).font(.title3.weight(.semibold)).lineLimit(2)
                         Text("@\(model.me.username)").font(.subheadline).foregroundStyle(AppColor.textSecondary).lineLimit(1)
                         Text("Tap to edit your profile").font(.caption).foregroundStyle(AppColor.textSecondary)
                     }
@@ -121,7 +124,8 @@ struct SettingsRootList: View {
                 row("Server", "server.rack", .indigo) {
                     HStack(spacing: 6) {
                         Circle().fill(model.connectionStatus.dotColor).frame(width: 7, height: 7).accessibilityHidden(true)
-                        Text(model.server.host).lineLimit(1)
+                        // At the accessibility sizes the title needs the whole row; the address is on the Server page.
+                        if !typeSize.isAccessibilitySize { Text(model.server.host).lineLimit(1) }
                     }
                     .font(.subheadline).foregroundStyle(AppColor.textSecondary)
                 }
@@ -165,10 +169,10 @@ struct SettingsRootList: View {
             Image(systemName: symbol)
                 .font(.subheadline)
                 .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7).fill(color))
+                .frame(width: tile, height: tile)
+                .background(RoundedRectangle(cornerRadius: tile / 4).fill(color))
                 .accessibilityHidden(true)
-            Text(title)
+            Text(title).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             trailing()
         }

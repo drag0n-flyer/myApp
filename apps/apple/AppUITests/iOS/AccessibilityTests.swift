@@ -9,6 +9,9 @@ final class AccessibilityTests: XCTestCase {
         let app = XCUIApplication.launched(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let riya = app.element("chatlist.row.chat-riya")
         XCTAssertTrue(riya.waitToExist())
+        // The pinned chats sit above Riya and are tall at this size: scroll until her row is on screen.
+        var swipes = 0
+        while !riya.isHittable, swipes < 4 { app.swipeUp(); swipes += 1 }
         XCTAssertTrue(riya.isHittable)
         XCTAssertTrue(riya.label.contains("Riya"))
         XCTAssertTrue(riya.label.contains("unread"), "Row label keeps the unread count at large sizes")

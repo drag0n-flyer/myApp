@@ -118,10 +118,14 @@ extension AppModel {
 
     /// The line under the name in the chat header: "typing…", "online", "last seen 9:38", or nothing.
     func headerStatus(chatID: String) -> String? {
+        if let live = peopleHeaderStatus(chatID: chatID) { return live }
+        return isSampleData && !ChatID.isGroup(chatID) ? sampleHeaderStatus(chatID: chatID) : nil
+    }
+
+    private func peopleHeaderStatus(chatID: String) -> String? {
         _ = revision
         // A group: only who is typing, never presence or "last seen".
         if ChatID.isGroup(chatID) { return groupTypingText(chatID: chatID) }
-        if isSampleData, people == nil { return sampleHeaderStatus(chatID: chatID) }
         guard !peopleHidden, let people, !ChatID.isGroup(chatID), chatStore.chat(id: chatID)?.contactID != chatStore.me.id else { return nil }
         if people.isTyping(chatID: chatID) { return String(localized: "typing…") }
         switch people.presence(chatID: chatID) {

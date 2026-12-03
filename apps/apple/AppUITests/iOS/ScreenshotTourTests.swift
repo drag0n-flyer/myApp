@@ -138,7 +138,8 @@ final class ScreenshotTourTests: XCTestCase {
         let tour = TourRecorder(self, first: 60)
         func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
         XCUIDevice.shared.appearance = .light
-        let app = XCUIApplication.launched(extra: ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])
+        let app = XCUIApplication.launched(extra: ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA",
+                                                   "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"])
         if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("arabic-chat-list") }
         if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("arabic-chat") }
         if tourTap(app.element("chat.header")), app.element("chatinfo.media").waitForExistence(timeout: 8) { shot("arabic-chat-info") }
@@ -151,8 +152,9 @@ final class ScreenshotTourTests: XCTestCase {
         func shot(_ screen: String) { tour.attach(XCUIScreen.main.screenshot(), as: screen) }
         XCUIDevice.shared.appearance = .light
         let app = XCUIApplication.launched(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL"])
-        if app.element("chatlist.row.chat-riya").waitForExistence(timeout: 10) { shot("large-text-chat-list") }
-        if tourTap(app.element("chatlist.row.chat-riya")), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("large-text-chat") }
+        if app.element("chatlist.chip.all").waitForExistence(timeout: 10) { shot("large-text-chat-list") }
+        let riya = app.element("chatlist.row.chat-riya")
+        if riya.scrollToExist(in: app), tourTap(riya), app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("large-text-chat") }
         let settings = XCUIApplication.launched(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL"])
         if tourTap(settings.tab("Settings")) {
             _ = settings.element("settings.data").waitForExistence(timeout: 8)
