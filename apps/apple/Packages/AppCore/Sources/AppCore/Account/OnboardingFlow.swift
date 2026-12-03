@@ -18,12 +18,13 @@ public enum ServerChoice: Equatable, Sendable {
 }
 
 public enum OnboardingStep: Equatable, Sendable {
-    case welcome, joinServer, inviteCode, createAccount, verifyEmail, createPasskey, permissions, done
+    case welcome, invite, name, email, verifyEmail, createPasskey, done
     case linkDevice, lostDevice
 }
 
-/// Welcome and sign-up steps. The iPhone and the Mac can both create an account or link to an
-/// existing one (UI design §6.8). Android has its own app, so it never creates an account here.
+/// Welcome and sign-up steps: welcome, invite (only when needed), name, email, code, passkey (only when
+/// supported). The iPhone and the Mac can both create an account or link to an existing one (UI design §6.8).
+/// Android has its own app, so it never creates an account here.
 public struct OnboardingFlow: Sendable {
     public let platform: DevicePlatform
     public private(set) var step: OnboardingStep = .welcome
@@ -36,9 +37,20 @@ public struct OnboardingFlow: Sendable {
 
     public var canCreateAccount: Bool { platform == .iPhone || platform == .mac }
 
-    public mutating func getStarted() {
+    /// `requiresInvite` is the default server's policy. A server already known from an invite link skips the
+    /// invite step whatever the policy says.
+    public mutating func getStarted(requiresInvite: Bool) {
         guard step == .welcome, canCreateAccount else { return }
-        go(.joinServer)
+        if case .invite = server { go(.name); return }
+        go(requiresInvite ? .invite : .name)
+    }
+
+    /// The server and its invite are known and checked (from the welcome screen when an invite link opened
+    /// the app, or from the invite step), or the typed server needs no invite: on to the name.
+    public mutating func acceptInvite(_ choice: ServerChoice) {
+        guard canCreateAccount, step == .welcome || step == .invite else { return }
+        server = choice
+        go(.name)
     }
 
     public mutating func alreadyHaveAccount() {
@@ -51,24 +63,16 @@ public struct OnboardingFlow: Sendable {
         go(.lostDevice)
     }
 
-    public mutating func choose(_ choice: ServerChoice, requiresInvite: Bool) {
-        guard step == .joinServer else { return }
-        server = choice
-        switch choice {
-        case .invite: go(.createAccount)
-        case .defaultServer, .address: go(requiresInvite ? .inviteCode : .createAccount)
-        }
-    }
+    public mutating func nameConfirmed() { advance(from: .name, to: .email) }
+    public mutating func accountSubmitted() { advance(from: .email, to: .verifyEmail) }
 
-    public mutating func inviteAccepted() { advance(from: .inviteCode, to: .createAccount) }
-    public mutating func accountSubmitted() { advance(from: .createAccount, to: .verifyEmail) }
     /// `passkeysSupported` is `AccountService.supportsPasskeys`. Without passkeys the sign-up was finished
     /// with the email code, so the passkey step is skipped.
     public mutating func emailVerified(passkeysSupported: Bool = true) {
-        advance(from: .verifyEmail, to: passkeysSupported ? .createPasskey : .permissions)
+        advance(from: .verifyEmail, to: passkeysSupported ? .createPasskey : .done)
     }
-    public mutating func passkeyCreated() { advance(from: .createPasskey, to: .permissions) }
-    public mutating func permissionsHandled() { advance(from: .permissions, to: .done) }
+
+    public mutating func passkeyCreated() { advance(from: .createPasskey, to: .done) }
 
     public mutating func linked() {
         guard step == .linkDevice || step == .lostDevice else { return }
@@ -81,17 +85,44 @@ public struct OnboardingFlow: Sendable {
         go(.done)
     }
 
-    /// The sign-up expired on the server: back to Create account (the view keeps the fields).
+    /// "Username taken" came back from the sign-up call: return to the name step.
+    public mutating func usernameTaken() {
+        guard step == .email || step == .verifyEmail else { return }
+        rewind(to: .name)
+    }
+
+    /// "Change" under the code field: back to the email step (the view keeps the address).
+    public mutating func changeEmail() {
+        guard step == .verifyEmail else { return }
+        rewind(to: .email)
+    }
+
+    /// The sign-up expired on the server: back to the email step (the view keeps the fields).
     public mutating func startSignUpAgain() {
-        guard step == .verifyEmail || step == .createPasskey,
-              let i = history.lastIndex(of: .createAccount) else { return }
-        history.removeSubrange(i...)
-        step = .createAccount
+        guard step == .verifyEmail || step == .createPasskey else { return }
+        rewind(to: .email)
     }
 
     public mutating func back() {
         guard step != .done, let previous = history.popLast() else { return }
         step = previous
+    }
+
+    /// How far along the sign-up is, 0...1: this step's place over the steps on this person's path.
+    /// `nil` outside the sign-up steps (no bar on the welcome and sign-in screens).
+    public func progress(passkeysSupported: Bool) -> Double? {
+        let withInvite = step == .invite || history.contains(.invite)
+        var path: [OnboardingStep] = withInvite ? [.invite] : []
+        path += [.name, .email, .verifyEmail]
+        if passkeysSupported { path.append(.createPasskey) }
+        guard let i = path.firstIndex(of: step) else { return nil }
+        return Double(i + 1) / Double(path.count)
+    }
+
+    private mutating func rewind(to target: OnboardingStep) {
+        guard let i = history.lastIndex(of: target) else { return }
+        history.removeSubrange(i...)
+        step = target
     }
 
     private mutating func advance(from expected: OnboardingStep, to next: OnboardingStep) {
