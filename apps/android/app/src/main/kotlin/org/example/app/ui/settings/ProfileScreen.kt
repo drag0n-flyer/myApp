@@ -127,7 +127,7 @@ fun ProfileScreen(
                 SettingsItem(
                     stringResource(R.string.profile_sign_out),
                     Modifier.clickable(enabled = !busy, role = Role.Button) { confirm = SIGN_OUT },
-                    icon = R.drawable.ic_close, iconTint = danger, titleColor = danger,
+                    icon = R.drawable.ic_logout, iconTint = danger, titleColor = danger,
                     trailing = if (state.busy == ProfileAction.SigningOut) ({
                         CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = working }, strokeWidth = 2.dp)
                     }) else null,

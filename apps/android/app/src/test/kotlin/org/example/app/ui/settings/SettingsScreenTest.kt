@@ -55,15 +55,15 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun profileCardShowsTheHintAndOpensTheProfile() {
+    fun profileCardShowsNameAndUsernameAndOpensTheProfile() {
         var profile = 0
         rule.setContent {
             AppTheme { SettingsScreen(Contact("me", "Me", "me"), "home.example.org", linkedDevices = 2, onOpen = {}, onOpenProfile = { profile++ }) }
         }
-        rule.onNodeWithText("Tap to edit your profile").assertIsDisplayed()
         rule.onNodeWithText("@me").assertIsDisplayed()
         rule.onNodeWithText("Account").assertDoesNotExist()
-        rule.onNodeWithText("Tap to edit your profile").performClick()
+        rule.onNodeWithText("Tap to edit your profile").assertDoesNotExist()
+        rule.onNodeWithText("@me").performClick()
         assertEquals(1, profile)
     }
 

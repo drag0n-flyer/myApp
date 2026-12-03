@@ -125,6 +125,9 @@ data class AppColors(
     val bubbleMeta: Color,
     val tickRead: Color,
     val danger: Color,
+    /** Page behind grouped cards (settings and info pages) and the card fill on it. Dark keeps the page colour. */
+    val groupedBackground: Color = Color(0xFFF2F5F3),
+    val groupedCard: Color = Color(0xFFFFFFFF),
     val tiles: SettingsTileColors = SettingsTileColors.Light,
 )
 
@@ -175,6 +178,8 @@ object AppColorsDefaults {
         bubbleMeta = Color(0xFF93A19B),
         tickRead = Color(0xFF53BDEB),
         danger = Color(0xFFF2706A),
+        groupedBackground = Color(0xFF0F1614),
+        groupedCard = Color(0xFF1C2623),
         tiles = SettingsTileColors.Dark,
     )
 }

@@ -21,6 +21,14 @@ fun AppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable ()
     }
 }
 
+/** Top bar that wears the grouped-page colour, so there is no band above the cards. */
+@Composable
+@androidx.compose.material3.ExperimentalMaterial3Api
+fun groupedBarColors() = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+    containerColor = appColors().groupedBackground,
+    scrolledContainerColor = appColors().groupedBackground,
+)
+
 /** Extra app colours (chatWallpaper, bubbleIn/Out, onBubble, bubbleMeta, tickRead, danger) for the current theme. */
 @Composable
 @ReadOnlyComposable

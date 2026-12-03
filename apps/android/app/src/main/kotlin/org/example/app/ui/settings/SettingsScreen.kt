@@ -54,7 +54,7 @@ enum class SettingsPage(
     Appearance("settings/appearance", R.string.settings_appearance, R.drawable.ic_palette, { it.purple }),
     Notifications("settings/notifications", R.string.settings_notifications, R.drawable.ic_bell, { it.red }),
     DataStorage("settings/data", R.string.settings_data, R.drawable.ic_data_usage, { it.teal }),
-    CallsAudio("settings/audio", R.string.settings_calls_audio, R.drawable.ic_volume_up, { it.pink }),
+    CallsAudio("settings/audio", R.string.settings_calls_audio, R.drawable.ic_waveform, { it.pink }),
     Help("settings/help", R.string.settings_help, R.drawable.ic_help, { it.blue }),
     Licenses("settings/licenses", R.string.settings_licenses, R.drawable.ic_file, { it.gray });
 
@@ -89,8 +89,16 @@ fun SettingsScreen(
     val tiles = appColors().tiles
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        containerColor = appColors().groupedBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings), fontWeight = FontWeight.SemiBold) }, scrollBehavior = scroll) },
+        topBar = {
+            val page = appColors().groupedBackground
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_settings), fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = page, scrolledContainerColor = page),
+                scrollBehavior = scroll,
+            )
+        },
     ) { padding ->
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
             item(key = "profile") { ProfileCard(me, onOpenProfile) }
@@ -128,19 +136,18 @@ private fun ProfileCard(me: Contact, onOpenProfile: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = SettingsDims.Edge, vertical = SettingsDims.Gap / 2),
         shape = RoundedCornerShape(SettingsDims.CardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = appColors().groupedCard,
     ) {
         Row(
             Modifier.clickable(onClickLabel = profile, role = Role.Button, onClick = onOpenProfile)
-                .defaultMinSize(minHeight = 96.dp).padding(horizontal = SettingsDims.RowPadding, vertical = 14.dp),
+                .defaultMinSize(minHeight = 88.dp).padding(horizontal = SettingsDims.RowPadding, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Avatar(me.displayName, size = avatar, colorKey = me.id)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(me.displayName, style = MaterialTheme.typography.titleLarge)
                 Text(usernameText(me.username), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.settings_profile_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +50,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import org.example.app.R
+import org.example.app.ui.theme.appColors
 
 /** Shapes and spacing shared by every Settings page and the info pages (same card radius). */
 internal object SettingsDims {
@@ -71,10 +75,13 @@ private fun tileScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, 1.3
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsPage(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+    val page = appColors().groupedBackground
     Scaffold(
         modifier = modifier,
+        containerColor = page,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = page, scrolledContainerColor = page),
                 title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back)) }
@@ -101,7 +108,7 @@ fun SettingsCard(modifier: Modifier = Modifier, tiled: Boolean = false, content:
     Surface(
         modifier.fillMaxWidth().padding(horizontal = SettingsDims.Edge, vertical = SettingsDims.Gap / 2),
         shape = RoundedCornerShape(SettingsDims.CardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = appColors().groupedCard,
     ) {
         Column {
             rows.forEachIndexed { index, row ->
@@ -194,8 +201,8 @@ internal fun SettingsRow(@DrawableRes icon: Int, tile: Color, title: String, val
 fun SectionHeader(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(PaddingValues(start = SettingsDims.Edge + SettingsDims.RowPadding, end = 16.dp, top = 18.dp, bottom = 4.dp)).semantics { heading() },
     )
 }
