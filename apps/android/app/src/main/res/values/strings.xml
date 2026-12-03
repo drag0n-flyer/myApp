@@ -50,8 +50,8 @@
     <string name="preview_photo">Photo</string>
     <string name="preview_missed_audio_call">Missed audio call</string>
     <string name="preview_missed_video_call">Missed video call</string>
-    <string name="preview_audio_call">Audio call · %1$s min</string>
-    <string name="preview_video_call">Video call · %1$s min</string>
+    <string name="preview_audio_call">Audio call · %1$s</string>
+    <string name="preview_video_call">Video call · %1$s</string>
     <string name="preview_deleted">This message was deleted</string>
     <!-- Argument: the app name (app_name). :core emits this key without arguments, so the UI adds it. -->
     <string name="preview_unsupported">Update %1$s to see this message</string>

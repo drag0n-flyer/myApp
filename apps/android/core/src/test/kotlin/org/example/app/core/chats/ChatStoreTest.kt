@@ -255,7 +255,9 @@ class ChatStoreTest {
         fun m(c: MessageContent) = Message("x", "a", now, c, DeliveryStatus.Read, null, emptyList())
         assertEquals(MessagePreview.Text("hi"), m(MessageContent.Text("hi")).preview)
         assertEquals(MessagePreview.Resource("preview_voice", listOf("0:14")), m(MessageContent.Voice(14.0)).preview)
-        assertEquals(MessagePreview.Resource("preview_video_call", listOf("12")), m(MessageContent.Call(CallSummary.Video(720.0))).preview)
+        assertEquals(MessagePreview.Resource("preview_video_call", listOf("12:00")), m(MessageContent.Call(CallSummary.Video(720.0))).preview)
+        assertEquals(MessagePreview.Resource("preview_audio_call", listOf("0:00")), m(MessageContent.Call(CallSummary.Audio(0.0))).preview)
+        assertEquals(MessagePreview.Resource("preview_audio_call", listOf("1:05")), m(MessageContent.Call(CallSummary.Audio(65.0))).preview)
         assertEquals(MessagePreview.Resource("preview_missed_audio_call"), m(MessageContent.Call(CallSummary.MissedAudio)).preview)
     }
 }
