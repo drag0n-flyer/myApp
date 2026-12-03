@@ -48,11 +48,17 @@ rm -rf "$HANGS" "$LOG"; mkdir -p "$HANGS"; : > "$LOG"
 WATCH=$!
 show_hangs() {
   kill "$WATCH" 2>/dev/null || true
+  wait "$WATCH" 2>/dev/null || true
   for f in "$HANGS"/hang-*.txt; do
     [ -f "$f" ] || continue
-    echo "=== The app did not settle. Sample $f: busiest frames, then the call graph ==="
-    awk '/^Sort by top of stack/{on=1} on{print} on&&/^$/{exit}' "$f" | head -30 | cut -c1-240
-    awk '/^Call graph:/{on=1} on{print}' "$f" | head -160 | cut -c1-240
+    echo "=== The app did not settle. Sample $f ==="
+    echo "--- The app's own frames on any thread, most samples first"
+    grep -E "\(in (App|App\.debug\.dylib|AppCore|Messaging|LocalStore)\)" "$f" \
+      | sed -E 's/^[ +!:|]*[0-9]+ //; s/ +\+ [0-9]+ +\[0x[0-9a-f]+\]//' | sort | uniq -c | sort -rn | sed -n '1,60p' | cut -c1-260
+    echo "--- Busiest frames"
+    sed -n '/^Sort by top of stack/,/^$/p' "$f" | sed -n '1,25p' | cut -c1-200
+    echo "--- Main thread, first 60 frames"
+    sed -n '/^Call graph:/,$p' "$f" | sed -n '1,60p' | cut -c1-200
   done
 }
 trap show_hangs EXIT

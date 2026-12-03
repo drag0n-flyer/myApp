@@ -104,6 +104,8 @@ final class ScreenshotTourTests: XCTestCase {
             if app.element("chat.composer.field").waitForExistence(timeout: 8) { shot("group-chat-latest") }
             app.swipeDown()
             shot("group-chat-older")
+            app.swipeDown()
+            shot("group-chat-oldest")
             if tourTap(app.element("chat.header")), app.element("groupinfo.name").waitForExistence(timeout: 8) {
                 shot("group-info")
                 app.swipeUp()
