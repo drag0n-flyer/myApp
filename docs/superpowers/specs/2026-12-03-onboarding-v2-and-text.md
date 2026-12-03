@@ -22,8 +22,13 @@ the reference for layout, sizes and words).
 ## Flow
 `Welcome → Invite* → Name → Email → Code → Passkey* → chat list`
 
-- `Invite` is skipped when the app was opened from an invite link (server and code are known) or
-  the default server does not need an invite (`policy.requiresInvite` false).
+- The server decides whether an invite is needed (`requiresInvite` in its public server
+  document, set by the person who runs it). "Get started" asks the default server (the button
+  shows the busy state; offline shows "No connection. Try again." above it). If the server does
+  not need an invite, the app goes straight to `Name`, and the invite screen and the words
+  "invite code" never appear for that server. The same holds for any server reached by address.
+- `Invite` is also skipped when the app was opened from an invite link (server and code are
+  known).
 - `Passkey` is skipped when passkeys can't be used (2026-11-19 rule 5, unchanged).
 - The "Join a server" and "permissions" steps are removed from the flow (`OnboardingFlow` on both
   platforms: `apps/android/core/.../account/OnboardingFlow.kt`,
@@ -50,12 +55,19 @@ Words in quotes are the exact strings. Nothing else is shown.
   appear, holds, and repeats about every 10 seconds. With reduce-motion on, show the final state,
   no movement. The whole area is hidden from screen readers.
 - Under it, centred: the app name (`AppBrand.name`, large bold) and "Private chats. Clear calls."
-- "Get started" (primary), "I have an account" (text button).
+- "Get started" (primary). Under it, one row with two text buttons side by side:
+  "I have an account" and "Other server".
+
+### Other server
+- Opened from Welcome. The Invite screen in address mode: title "Your server", placeholder
+  "Server address", the scan-QR button, "Continue". No help line.
+- The app fetches that server's policy. If it needs an invite, the screen stays, the server chip
+  appears above the field and the placeholder becomes "Invite code". If it does not, go to `Name`.
 
 ### Invite
 - Title "Your invite". One field, placeholder "Code or link", with a scan-QR icon button at its
-  trailing edge (label "Scan QR code"). Help line: "Or your own server's address." and the link
-  "No invite?".
+  trailing edge (label "Scan QR code"). Help line: only the link "No invite?".
+- Shown only when the server needs an invite (see Flow).
 - The field accepts three things; a pure function `InviteInput.parse(text)` decides (unit-tested):
   - contains `://` or `/invite/` → invite link (existing invite-link parser); not a valid invite
     link → error "That isn't an invite link."
