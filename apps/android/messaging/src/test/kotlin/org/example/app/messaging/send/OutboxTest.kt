@@ -272,6 +272,30 @@ class OutboxTest {
         assertNotNull(rig.posted("m-1").single().escrow)
     }
 
+    @Test
+    fun aRowWaitingForTheModeMessageFailsAfter24HoursButNotBefore() = runTest {
+        val rig = Rig("server_readable").start()
+        rig.ana1.manager.create("acc-bob")
+        rig.bob1.processor.sync(maxItems = 1) // the mode message never arrives
+        rig.bob1.outbox.enqueue(text("m-1"), "acc-ana")
+        rig.bob1.nowMs = NOW + 23 * 3_600_000L
+        rig.bob1.outbox.flush()
+        assertEquals("sending", rig.bob1.repo.message("m-1")?.status, "under a day: still waiting")
+        rig.bob1.nowMs = NOW + 24 * 3_600_000L + 1
+        rig.bob1.outbox.flush()
+        assertEquals("failed", rig.bob1.repo.message("m-1")?.status, "over a day waiting for the mode: failed")
+    }
+
+    @Test
+    fun aSuspendedRowNeverFailsByAge() = runTest {
+        val (rig, _) = joined()
+        rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
+        rig.server.suspended = true
+        rig.ana1.nowMs = NOW + 30 * 3_600_000L
+        rig.ana1.outbox.flush()
+        assertEquals("sending", rig.ana1.repo.message("m-1")?.status, "suspended for more than a day: still waiting")
+    }
+
     // Control messages
 
     @Test

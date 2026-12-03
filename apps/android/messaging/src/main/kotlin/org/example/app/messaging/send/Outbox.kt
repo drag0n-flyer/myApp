@@ -213,6 +213,14 @@ class Outbox(
             Outcome.Sent -> true.also { repo.completeSend(item.messageId, "sent") }
             Outcome.Failed -> true.also { repo.completeSend(item.messageId, "failed") }
             Outcome.Waiting -> false
+            Outcome.WaitingForMode -> {
+                // The chat's mode never arrived: held, but not for ever. (A suspended account is Waiting: never by age.)
+                if (clock.now() - queuedAt > MAX_AGE_MS) {
+                    repo.completeSend(item.messageId, "failed")
+                    return true
+                }
+                false
+            }
             Outcome.Retry -> {
                 // The age limit is applied here, after an attempt that answered with a retryable error that is not a
                 // suspended one: a row never fails by age before a request has gone out for it in this run.
@@ -242,7 +250,7 @@ class Outbox(
 
     // Sending
 
-    private enum class Outcome { Sent, Failed, Waiting, Retry }
+    private enum class Outcome { Sent, Failed, Waiting, WaitingForMode, Retry }
 
     private suspend fun attempt(envelope: ContentEnvelope, chatId: String, rowId: String, stored: StoredCiphertext?): Outcome = try {
         send(envelope, conversations.preferredConversation(chatId), stored) { conversationId, e -> repo.storeCiphertext(rowId, conversationId, e.epoch, e.ciphertext) }
@@ -250,7 +258,8 @@ class Outbox(
     } catch (e: OutboxError) {
         when (e) {
             OutboxError.Retryable -> Outcome.Retry
-            OutboxError.WaitingForMode, OutboxError.Suspended -> Outcome.Waiting
+            OutboxError.WaitingForMode -> Outcome.WaitingForMode
+            OutboxError.Suspended -> Outcome.Waiting
             OutboxError.ModeMismatch, OutboxError.EscrowFailed, is OutboxError.Rejected -> Outcome.Failed
         }
     } catch (e: CancellationException) {
