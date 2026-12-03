@@ -109,9 +109,16 @@ public struct OnboardingFlow: Sendable {
         rewind(to: .email)
     }
 
+    /// One step back. The passkey step goes to the email, never to the code step: the code was used up.
+    /// Back at the welcome screen forgets the chosen server and invite.
     public mutating func back() {
-        guard step != .done, let previous = history.popLast() else { return }
-        step = previous
+        guard step != .done else { return }
+        if step == .createPasskey {
+            rewind(to: .email)
+        } else if let previous = history.popLast() {
+            step = previous
+        }
+        if step == .welcome { server = nil }
     }
 
     /// How far along the sign-up is, 0...1: this step's place over the steps on this person's path.

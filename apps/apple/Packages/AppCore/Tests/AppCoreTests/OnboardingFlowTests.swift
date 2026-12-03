@@ -83,15 +83,16 @@ private let betaLink = InviteLink(host: "chat.example.org", code: "BETA-2026")
     #expect(f.server == .invite(betaLink))
 }
 
-@Test func knownInviteServerSkipsInviteStepEvenWhenPolicyNeedsOne() {
-    // The link was checked on the welcome screen's "Get started"; coming back to Welcome keeps it.
+@Test func backToWelcomeForgetsTheInviteLink() {
+    // The link was checked on the welcome screen's "Get started"; coming back to Welcome forgets it.
     var f = OnboardingFlow(platform: .iPhone)
     f.acceptInvite(.invite(betaLink))
     #expect(f.step == .name)
     f.back()
     #expect(f.step == .welcome)
+    #expect(f.server == nil)   // back at Welcome forgets the abandoned invite
     f.getStarted(requiresInvite: true)
-    #expect(f.step == .name)   // the checked server is kept, so the invite is still not asked for
+    #expect(f.step == .invite)   // the default server's own policy decides
 }
 
 @Test func addressThatNeedsAnInviteStaysOnInviteThenContinues() {
@@ -249,8 +250,7 @@ private let betaLink = InviteLink(host: "chat.example.org", code: "BETA-2026")
     f.accountSubmitted()
     f.emailVerified()
     #expect(f.step == .createPasskey)
-    f.back(); #expect(f.step == .verifyEmail)
-    f.back(); #expect(f.step == .email)
+    f.back(); #expect(f.step == .email)   // not the code step: the code was used up
     f.back(); #expect(f.step == .name)
     f.back(); #expect(f.step == .invite)
     f.back(); #expect(f.step == .welcome)
@@ -354,4 +354,36 @@ private let betaLink = InviteLink(host: "chat.example.org", code: "BETA-2026")
     #expect(await a.checkUsername("1abc") == .invalid)
     #expect(await a.checkUsername("ab") == .invalid)
     #expect(await a.checkUsername("Upper") == .invalid)
+}
+
+@Test func backFromCodeStepGoesToEmail() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.getStarted(requiresInvite: false)
+    f.nameConfirmed()
+    f.accountSubmitted()
+    #expect(f.step == .verifyEmail)
+    f.back()
+    #expect(f.step == .email)
+}
+
+@Test func backFromPasskeyNeverLandsOnTheCodeStep() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.getStarted(requiresInvite: false)
+    f.nameConfirmed()
+    f.accountSubmitted()
+    f.emailVerified()
+    f.back()
+    #expect(f.step == .email)
+    f.accountSubmitted()
+    #expect(f.step == .verifyEmail)
+}
+
+@Test func backToWelcomeForgetsOtherServer() {
+    var f = OnboardingFlow(platform: .iPhone)
+    f.chooseOtherServer()
+    f.acceptInvite(.address("chat.example.org"))
+    f.back()
+    f.back()
+    #expect(f.step == .welcome)
+    #expect(f.server == nil)
 }

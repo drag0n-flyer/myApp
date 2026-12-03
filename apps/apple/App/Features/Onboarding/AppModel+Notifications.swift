@@ -1,5 +1,4 @@
 import Foundation
-import Messaging
 import UserNotifications
 
 extension AppModel {
@@ -14,16 +13,5 @@ extension AppModel {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
         }
         await registerForPushIfAllowed()
-    }
-}
-
-/// The microphone is asked for the first time a call starts or is answered (the voice message recorder asks
-/// itself, at its first use).
-enum MicrophoneAccess {
-    @MainActor static func askIfNeeded() {
-        guard VoiceRecorder.permissionStatus == .undetermined else { return }
-        Task { @MainActor in
-            _ = await VoiceRecorder.requestPermission()
-        }
     }
 }

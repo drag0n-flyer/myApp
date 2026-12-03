@@ -194,23 +194,25 @@ struct NameView: View {
     private func suggest() async {
         guard !draft.usernameEdited else { return }
         try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !draft.usernameEdited else { return }
         guard let base = UsernameSuggestion.from(draft.name) else {
             draft.username = ""
             check = nil
             return
         }
         check = nil
+        guard !draft.usernameEdited else { return }
         draft.username = base
         var candidate = base
         var result = await model.account.checkUsername(candidate)
+        guard !Task.isCancelled, !draft.usernameEdited else { return }
         var tries = 0
         while result == .taken, tries < 3 {
             tries += 1
             candidate = UsernameSuggestion.withDigits(base, Int.random(in: 10...99))
             result = await model.account.checkUsername(candidate)
+            guard !Task.isCancelled, !draft.usernameEdited else { return }
         }
-        guard !Task.isCancelled else { return }
         draft.username = candidate
         check = result
     }

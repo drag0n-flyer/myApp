@@ -231,7 +231,6 @@ final class LiveCallEngine {
 extension LiveCallEngine: @MainActor CallEngine {
     func start(with contact: Contact, video: Bool) {
         guard !hasLiveCall else { return }
-        MicrophoneAccess.askIfNeeded()
         let callID = UUID().uuidString.lowercased()
         let r = makeRunner(callID: callID, contactID: contact.id)
         outgoing = true
@@ -252,10 +251,7 @@ extension LiveCallEngine: @MainActor CallEngine {
     }
     func setVideo(_ on: Bool) { if let runner { send(.setVideo(on), to: runner) } }
     func end() { hangUpFromApp(.hangup) }
-    func answer(video: Bool) {
-        MicrophoneAccess.askIfNeeded()
-        if let runner { send(.answer(video: video), to: runner) }
-    }
+    func answer(video: Bool) { if let runner { send(.answer(video: video), to: runner) } }
     func decline() { hangUpFromApp(.decline) }
 
     /// End or Decline in our own UI. iPhone: a call CallKit knows is ended through a `CXEndCallAction` request, which

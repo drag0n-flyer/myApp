@@ -45,7 +45,7 @@ struct OnboardingView: View {
     @ViewBuilder private func stage(wide: Bool) -> some View {
         if wide {
             HStack(spacing: 0) {
-                WelcomeChatView(roundedBottom: false)
+                WelcomeChatView(roundedBottom: false, loops: false)
                     .frame(width: Self.chatPaneWidth)
                 stepArea(wide: true)
             }
@@ -68,9 +68,6 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         .clipped()
-        #if os(iOS)
-        .simultaneousGesture(edgeSwipeBack(wide: wide))
-        #endif
     }
 
     private var stepTransition: AnyTransition {
@@ -108,16 +105,6 @@ struct OnboardingView: View {
         }
     }
 
-    #if os(iOS)
-    /// A swipe from the leading edge goes back, as the system back gesture does.
-    private func edgeSwipeBack(wide: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 20)
-            .onEnded { value in
-                guard !wide, value.startLocation.x < 24, value.translation.width > 80 else { return }
-                goBack()
-            }
-    }
-    #endif
 
     // MARK: Window title (Mac)
 
