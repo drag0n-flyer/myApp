@@ -1,5 +1,6 @@
 package org.example.app.ui.chat
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import org.example.app.ui.media.AttachChoice
 import android.content.ClipData
 import androidx.compose.foundation.clickable
@@ -558,7 +559,7 @@ fun ChatScreen(
                 if (typingRow) {
                     item(key = TYPING_KEY, contentType = TYPING_KEY) { TypingBubble(visible = peerTyping, indent = isGroup) }
                 }
-                items(rowsNewestFirst, key = { it.key }, contentType = { it::class }) { row ->
+                itemsIndexed(rowsNewestFirst, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { rowIndex, row ->
                     when (row) {
                         is ChatRow.DateRow -> DateChip(row.day)
                         ChatRow.UnreadMarker -> UnreadLine()
@@ -615,6 +616,8 @@ fun ChatScreen(
                                 runLast = runs[message.id]?.last ?: true,
                                 groupSlot = isGroup && !own,
                                 avatarName = if (isGroup && !own && (runs[message.id]?.last ?: true)) nameOfMember(message.senderId) else null,
+                                // Ticks, edits and reactions change on the newest messages; older ones do not carry the animation machinery.
+                                liveChanges = rowIndex < LIVE_ROWS,
                                 onSwipeReply = if (MessageAction.Reply in actions) ({ perform(MessageAction.Reply, message.id) }) else null,
                                 onVote = { optionId -> viewModel.vote(message.id, optionId) },
                                 voterName = { id -> if (id == myId) youLabel else if (isGroup) nameOfMember(id) else state.contactName.ifEmpty { someone } },
@@ -730,6 +733,9 @@ fun ChatScreen(
 }
 
 /** How long the flash stays full after a jump; the fade back takes [Motion.FLASH_FADE_MS]. */
+/** How many of the newest rows animate changes of their tick, size and reactions. */
+private const val LIVE_ROWS = 14
+
 private const val HIGHLIGHT_MS = 300L
 
 /** The reaction row and the actions that apply, in menu order. */

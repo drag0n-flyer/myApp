@@ -1,5 +1,6 @@
 package org.example.app.ui.chatlist
 
+import org.example.app.ui.theme.popInWhenNew
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -118,7 +119,6 @@ fun ChatRow(
         modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
     }
     val unread = row.unreadCount > 0 || row.markedUnread
-    val reduce = rememberReduceMotion()
     val scheme = MaterialTheme.colorScheme
     val name = row.name.ifEmpty { stringResource(if (row.isGroup) R.string.group_untitled else R.string.group_someone) }
     Column(
@@ -162,14 +162,14 @@ fun ChatRow(
                             modifier = Modifier.size(16.dp), tint = scheme.onSurfaceVariant,
                         )
                     }
-                    // The count it shows while it leaves: the last one, so the badge never turns into a dot on the way out.
-                    val lastCount = remember { intArrayOf(0) }
-                    if (row.unreadCount > 0) lastCount[0] = row.unreadCount
-                    val shownCount = if (row.unreadCount > 0) row.unreadCount else if (row.markedUnread) 0 else lastCount[0]
-                    AnimatedVisibility(visible = unread, enter = Motion.popIn(reduce), exit = Motion.popOut(reduce)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (row.muted || row.pinned) Spacer(Modifier.width(6.dp))
-                            if (shownCount > 0) UnreadBadge(shownCount, muted = row.muted) else UnreadDot(muted = row.muted)
+                    // The mark exists only while there is something unread; one that appears later pops in (a row that is
+                    // unread when it comes into view is just there).
+                    val wasRead = remember { booleanArrayOf(false) }
+                    if (!unread) wasRead[0] = true
+                    if (unread) {
+                        if (row.muted || row.pinned) Spacer(Modifier.width(6.dp))
+                        Box(Modifier.popInWhenNew(wasRead[0])) {
+                            if (row.unreadCount > 0) UnreadBadge(row.unreadCount, muted = row.muted) else UnreadDot(muted = row.muted)
                         }
                     }
                 }

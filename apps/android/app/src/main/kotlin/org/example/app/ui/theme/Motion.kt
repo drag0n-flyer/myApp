@@ -145,6 +145,25 @@ fun Modifier.shakeOnError(trigger: Int): Modifier {
     return this.graphicsLayer { translationX = x.value.dp.toPx() }
 }
 
+/**
+ * Pops the element in (a spring from 60 percent, fading in) when [late] is true, that is when it appears while the screen is
+ * already showing; an element that was there from the start gets no animation object at all. Read while drawing.
+ */
+@Composable
+fun Modifier.popInWhenNew(late: Boolean, origin: TransformOrigin = TransformOrigin.Center): Modifier {
+    if (!late) return this
+    val reduce = rememberReduceMotion()
+    val p = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, Motion.pop(reduce)) }
+    return this.graphicsLayer {
+        val s = 0.6f + 0.4f * p.value
+        scaleX = s
+        scaleY = s
+        alpha = p.value.coerceIn(0f, 1f)
+        transformOrigin = origin
+    }
+}
+
 /** The light taps of the app. Only these are used, so haptics stay rare and alike. */
 object Haptics {
     fun send(h: HapticFeedback) = h.performHapticFeedback(HapticFeedbackType.ContextClick)

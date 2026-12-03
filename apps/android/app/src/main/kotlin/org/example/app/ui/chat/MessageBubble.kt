@@ -1,5 +1,7 @@
 package org.example.app.ui.chat
 
+import androidx.compose.ui.graphics.TransformOrigin
+import org.example.app.ui.theme.popInWhenNew
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -138,6 +140,8 @@ fun MessageBubble(
     groupSlot: Boolean = false,
     /** The sender's name, for the avatar beside the last bubble of their run; null leaves the slot empty. */
     avatarName: String? = null,
+    /** True for the newest messages: their tick, size and reactions change while the person watches. Older ones skip that machinery, which keeps scrolling light. */
+    liveChanges: Boolean = true,
 ) {
     val content = message.content
     if (content is MessageContent.System) {
@@ -169,9 +173,9 @@ fun MessageBubble(
     val replyLabel = stringResource(R.string.chat_action_reply)
     val replyAction = if (onSwipeReply == null) Modifier else Modifier.semantics { customActions = listOf(CustomAccessibilityAction(replyLabel) { onSwipeReply(); true }) }
     val reactionCounts = remember(message.reactions) { message.reactions.groupingBy { it }.eachCount().entries.toList() }
-    val reactionRoom by animateDpAsState(if (reactionCounts.isNotEmpty()) 14.dp else 0.dp, Motion.quick(reduce), label = "reactionRoom")
+    val reactionRoom = if (reactionCounts.isNotEmpty()) 14.dp else 0.dp
     val attachment = content.isAttachment()
-    val parts = rememberMetaParts(message, isOwn, attachment)
+    val parts = rememberMetaParts(message, isOwn, attachment, animateTick = liveChanges)
     androidx.compose.runtime.CompositionLocalProvider(LocalMessageLongPress provides onLongPress) {
     SwipeToReply(onSwipeReply, modifier.fillMaxWidth()) {
         Row(
@@ -190,7 +194,7 @@ fun MessageBubble(
                     .drawBehind { if (runFirst) drawTail(fill, isOwn != rtl, TAIL_SIZE.toPx()) },
             ) {
                 // A text bubble changes size when it is edited or deleted: it moves to its new size, it does not jump.
-                val sizeChange = if (content is MessageContent.Text || content is MessageContent.Deleted) Modifier.animateContentSize(Motion.standard(reduce)) else Modifier
+                val sizeChange = if (liveChanges && (content is MessageContent.Text || content is MessageContent.Deleted)) Modifier.animateContentSize(Motion.standard(reduce)) else Modifier
                 Surface(shape = shape, color = fill, contentColor = colors.onBubble, modifier = Modifier.then(sizeChange).then(press)) {
                     Column {
                         if (senderName != null && !isOwn) SenderLine(senderName, message.senderId)
@@ -211,26 +215,21 @@ fun MessageBubble(
                     }
                 }
                 // Reactions hang under the bubble's lower edge as small pills.
-                // The row pops in with the first reaction and keeps the last ones while it leaves.
-                val lastCounts = remember { arrayOf(reactionCounts) }
-                if (reactionCounts.isNotEmpty()) lastCounts[0] = reactionCounts
-                PopVisible(
-                    visible = reactionCounts.isNotEmpty(), reduce = reduce,
-                    modifier = Modifier.align(if (isOwn) Alignment.BottomEnd else Alignment.BottomStart).offset(y = 12.dp).padding(horizontal = 8.dp),
-                ) {
-                    ReactionPills(lastCounts[0])
+                // The row pops in with the first reaction that arrives while the message is on screen.
+                val wasBare = remember { booleanArrayOf(false) }
+                if (reactionCounts.isEmpty()) wasBare[0] = true
+                if (reactionCounts.isNotEmpty()) {
+                    ReactionPills(
+                        reactionCounts,
+                        Modifier.align(if (isOwn) Alignment.BottomEnd else Alignment.BottomStart).offset(y = 12.dp).padding(horizontal = 8.dp)
+                            .popInWhenNew(wasBare[0], TransformOrigin(if (isOwn) 1f else 0f, 0f)),
+                    )
                 }
                 menu()
             }
         }
     }
     }
-}
-
-/** Content that pops in and out with [visible]; a plain function so it can sit in any scope without picking up that scope's AnimatedVisibility. */
-@Composable
-private fun PopVisible(visible: Boolean, reduce: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible, modifier, enter = Motion.popIn(reduce), exit = Motion.popOut(reduce)) { content() }
 }
 
 /** Limits the width the content may take to [fraction] of what the parent offers, and to [max]. */
