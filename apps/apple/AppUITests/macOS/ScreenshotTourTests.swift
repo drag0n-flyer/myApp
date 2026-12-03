@@ -34,5 +34,6 @@ final class MacScreenshotTourTests: XCTestCase {
         if app.windows.element(boundBy: 1).waitForExistence(timeout: 8) {
             tour.attach(XCUIScreen.main.screenshot(), as: "settings")
         }
+        XCTFail("TEMPORARY: fail on purpose so CI keeps the xcresult with the tour pictures")
     }
 }
