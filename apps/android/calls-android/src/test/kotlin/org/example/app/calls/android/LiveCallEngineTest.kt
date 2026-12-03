@@ -200,6 +200,46 @@ class LiveCallEngineTest {
     }
 
     @Test
+    fun aSecondTapWhileTheServerIsBeingAskedStartsNoSecondCall() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        val gate = CompletableDeferred<Unit>()
+        h.signaling.iceGate = gate
+        h.engine.start("bob", video = false)
+        h.engine.start("bob", video = false)
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, h.controller.log.count { it.startsWith("outgoing:") }, "one call, however many taps")
+        assertEquals(1, h.signaling.frames.count { it == CallFrame.INVITE }, "one invite")
+    }
+
+    @Test
+    fun theServerCheckBeforeACallWaitsThreeSecondsAtMostThenTheCallGoesOnAsBefore() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.signaling.iceGate = CompletableDeferred() // the server never answers
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(emptyList(), h.controller.log)
+        advanceTimeBy(2_900)
+        assertEquals(emptyList(), h.controller.log, "still asking")
+        advanceTimeBy(200)
+        runCurrent()
+        assertTrue(h.controller.log.any { it.startsWith("outgoing:") }, "the call went on")
+    }
+
+    @Test
+    fun startingACallWhileSuspendedShowsTheSuspendedSentenceAtOnceAndPlacesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        h.signaling.iceError = org.example.app.contracts.ServerException(0, "network", null, null, suspended = true)
+        h.engine.start("bob", video = false)
+        runCurrent()
+        assertEquals(CallPhase.Ended(CallEndReason.AccountSuspended), h.engine.state.value?.phase)
+        assertEquals(emptyList(), h.history)
+        assertEquals(emptyList(), h.controller.log)
+        assertEquals(emptyList(), h.signaling.frames)
+    }
+
+    @Test
     fun aServerWithCallsOffEndsTheCallBeforeAnythingIsPlacedAndWritesNoCallLine() = runTest(UnconfinedTestDispatcher()) {
         val h = harness()
         h.signaling.iceError = org.example.app.contracts.ServerException(403, "calls_disabled", null, null)

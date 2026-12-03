@@ -335,11 +335,17 @@ fun AppRoot(
         )
         val call by callVm.call.collectAsStateWithLifecycle()
         // A server with calls off: no call screen, only this message over the screen the call was started from.
-        if ((call?.phase as? CallPhase.Ended)?.reason == org.example.app.core.calls.CallEndReason.Unavailable) {
+        // A suspended account says so in the same place, with the sentence the chat list shows.
+        val noCallReason = (call?.phase as? CallPhase.Ended)?.reason?.takeIf {
+            it == org.example.app.core.calls.CallEndReason.Unavailable || it == org.example.app.core.calls.CallEndReason.AccountSuspended
+        }
+        if (noCallReason != null) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = callVm::dismissEnded,
                 confirmButton = { androidx.compose.material3.TextButton(onClick = callVm::dismissEnded) { Text(stringResource(R.string.call_unavailable_ok)) } },
-                text = { Text(stringResource(R.string.call_unavailable)) },
+                text = {
+                    Text(stringResource(if (noCallReason == org.example.app.core.calls.CallEndReason.AccountSuspended) R.string.err_account_suspended else R.string.call_unavailable))
+                },
             )
         }
         if (locked) {
@@ -636,7 +642,7 @@ private fun CallOverlay(phase: CallPhase?, callVm: CallViewModel) {
     when (phase) {
         null -> {}
         CallPhase.Incoming -> IncomingCallScreen(callVm)
-        is CallPhase.Ended -> if (phase.reason != org.example.app.core.calls.CallEndReason.Unavailable) CallScreen(callVm)
+        is CallPhase.Ended -> if (phase.reason != org.example.app.core.calls.CallEndReason.Unavailable && phase.reason != org.example.app.core.calls.CallEndReason.AccountSuspended) CallScreen(callVm)
         else -> CallScreen(callVm)
     }
 }

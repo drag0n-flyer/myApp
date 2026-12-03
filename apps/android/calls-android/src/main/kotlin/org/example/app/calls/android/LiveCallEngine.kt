@@ -66,6 +66,8 @@ class LiveCallEngine(
 ) : CallEngine, IncomingCallSink {
     companion object {
         const val TICK_MS = 1_000L
+        /** The server check before an outgoing call (calls switched off, account suspended) is waited for this long at most. */
+        const val PREFLIGHT_MS = 3_000L
         /** The quality adaptor takes a stats sample every 2 s. */
         const val STATS_EVERY_TICKS = 2
         /** How long a push-woken ring waits for `call.status` before it rings anyway (the ring deadline still applies). */
@@ -131,15 +133,20 @@ class LiveCallEngine(
         preflightIce = null
         val net0 = callContext(peer?.isContact == true).network
         _state.value = CallState(contactId, CallPhase.Connecting, video, false, DataMode.entries.first(), net0)
-        // A server with calls off says so on the ICE-server fetch: stop before anything is placed or written.
+        // A server with calls off says so on the ICE-server fetch: stop before anything is placed or written. A server that
+        // does not answer within three seconds is not waited for: the call goes on as it did before this check existed.
         try {
-            preflightIce = signaling.iceServers()
+            preflightIce = kotlinx.coroutines.withTimeoutOrNull(PREFLIGHT_MS) { signaling.iceServers() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: org.example.app.contracts.ServerException) {
-            if (e.code == "calls_disabled") {
-                val net = callContext(peer?.isContact == true).network
-                _state.value = CallState(contactId, CallPhase.Ended(CallEndReason.Unavailable), video, false, DataMode.entries.first(), net)
+            val ended = when {
+                e.suspended -> CallEndReason.AccountSuspended
+                e.code == "calls_disabled" -> CallEndReason.Unavailable
+                else -> null
+            }
+            if (ended != null) {
+                _state.value = CallState(contactId, CallPhase.Ended(ended), video, false, DataMode.entries.first(), net0)
                 return@enqueue
             }
         } catch (_: Exception) {

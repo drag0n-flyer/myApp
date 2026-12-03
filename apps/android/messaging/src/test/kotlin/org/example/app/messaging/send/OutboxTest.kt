@@ -291,11 +291,30 @@ class OutboxTest {
     fun controlMessageExpiresAfter24Hours() = runTest {
         val (rig, _) = joined()
         rig.ana1.outbox.enqueueControl("acc-bob") { id, at -> ContentEnvelope.Delete(id, at, "m-1") }
+        // One attempt answered with a retryable error first: only then does the age limit apply.
+        rig.server.failNextMessages = 1
+        rig.ana1.outbox.flush()
         val before = rig.server.messages.size
         rig.ana1.nowMs = NOW + 24 * 3_600_000L + 1
         rig.ana1.outbox.flush()
         assertEquals(before, rig.server.messages.size, "an expired control message is not sent")
         assertTrue(rig.ana1.repo.dueOutbox(Long.MAX_VALUE).isEmpty(), "and leaves the queue")
+    }
+
+    @Test
+    fun anOldRowGetsItsFirstAttemptInThisProcessBeforeTheAgeLimitCanFailIt() = runTest {
+        val (rig, _) = joined()
+        rig.ana1.outbox.enqueue(text("m-1"), "acc-bob")
+        // Found after a restart, a day old: nothing in this process has tried it, so the age check must not fail it unsent.
+        rig.ana1.nowMs = NOW + 24 * 3_600_000L + 1
+        rig.server.suspended = true
+        rig.ana1.outbox.flush()
+        assertEquals("sending", rig.ana1.repo.message("m-1")?.status, "a suspended answer is not a retryable error: still waiting")
+        rig.ana1.outbox.flush()
+        assertEquals("sending", rig.ana1.repo.message("m-1")?.status)
+        rig.server.suspended = false
+        rig.ana1.outbox.flush()
+        assertEquals(1, rig.posted("m-1").size, "the first attempt in this process went out")
     }
 
     @Test
