@@ -653,17 +653,6 @@
         }
       }
     },
-    "BETA-0000" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BETA-0000"
-          }
-        }
-      }
-    },
     "Block" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -781,17 +770,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Can't check the devices in this chat right now, so the safety number is hidden."
-          }
-        }
-      }
-    },
-    "Can't reach the server. Check your connection and try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can't reach the server. Check your connection and try again."
           }
         }
       }
@@ -1155,17 +1133,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't change the group. Check your connection and try again."
-          }
-        }
-      }
-    },
-    "Couldn't check right now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't check right now"
           }
         }
       }
@@ -2589,17 +2556,6 @@
         }
       }
     },
-    "No password to remember. Your passkey is saved in iCloud Keychain, so your other Apple devices can sign in too." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No password to remember. Your passkey is saved in iCloud Keychain, so your other Apple devices can sign in too."
-          }
-        }
-      }
-    },
     "No results" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2794,17 +2750,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens it"
-          }
-        }
-      }
-    },
-    "Or use your email" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Or use your email"
           }
         }
       }
@@ -3591,17 +3536,6 @@
         }
       }
     },
-    "Scan invite QR code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan invite QR code"
-          }
-        }
-      }
-    },
     "Scan QR code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3833,28 +3767,6 @@
         }
       }
     },
-    "Sign in on a new device" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in on a new device"
-          }
-        }
-      }
-    },
-    "Sign in with an email code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in with an email code"
-          }
-        }
-      }
-    },
     "Sign out" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3884,17 +3796,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign out?"
-          }
-        }
-      }
-    },
-    "Signs in with a code sent to your email instead of a passkey." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signs in with a code sent to your email instead of a passkey."
           }
         }
       }
@@ -4192,17 +4093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This device was removed from your account."
-          }
-        }
-      }
-    },
-    "This device will be able to read your future messages. Only approve a device that you own and can see right now." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This device will be able to read your future messages. Only approve a device that you own and can see right now."
           }
         }
       }
@@ -5160,6 +5050,435 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't add this file."
+          }
+        }
+      }
+    },
+    "Private chats. Clear calls." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private chats. Clear calls."
+          }
+        }
+      }
+    },
+    "Get started" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get started"
+          }
+        }
+      }
+    },
+    "I have an account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I have an account"
+          }
+        }
+      }
+    },
+    "Other server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other server"
+          }
+        }
+      }
+    },
+    "Your invite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your invite"
+          }
+        }
+      }
+    },
+    "Your server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your server"
+          }
+        }
+      }
+    },
+    "Server address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server address"
+          }
+        }
+      }
+    },
+    "Code or link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code or link"
+          }
+        }
+      }
+    },
+    "Invite only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite only"
+          }
+        }
+      }
+    },
+    "Ask someone on %@ to invite you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask someone on %@ to invite you."
+          }
+        }
+      }
+    },
+    "No invite?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No invite?"
+          }
+        }
+      }
+    },
+    "That isn't an invite link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn't an invite link."
+          }
+        }
+      }
+    },
+    "What's your name?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's your name?"
+          }
+        }
+      }
+    },
+    "Checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking"
+          }
+        }
+      }
+    },
+    "Available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        }
+      }
+    },
+    "Change username" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change username"
+          }
+        }
+      }
+    },
+    "Taken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taken"
+          }
+        }
+      }
+    },
+    "3–32 letters, numbers or _" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3–32 letters, numbers or _"
+          }
+        }
+      }
+    },
+    "Couldn't check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check"
+          }
+        }
+      }
+    },
+    "Your email" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your email"
+          }
+        }
+      }
+    },
+    "Only to get back into your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only to get back into your account."
+          }
+        }
+      }
+    },
+    "Enter the code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the code"
+          }
+        }
+      }
+    },
+    "Wrong code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong code"
+          }
+        }
+      }
+    },
+    "Sent to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent to %@."
+          }
+        }
+      }
+    },
+    "No password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No password"
+          }
+        }
+      }
+    },
+    "Sign in with your fingerprint or face." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with your fingerprint or face."
+          }
+        }
+      }
+    },
+    "Sign in with Touch ID." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Touch ID."
+          }
+        }
+      }
+    },
+    "Use email codes instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use email codes instead"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        }
+      }
+    },
+    "On your other device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your other device"
+          }
+        }
+      }
+    },
+    "I don't have my other device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I don't have my other device"
+          }
+        }
+      }
+    },
+    "Use passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use passkey"
+          }
+        }
+      }
+    },
+    "Use email code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use email code"
+          }
+        }
+      }
+    },
+    "Old messages return only from a backup." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old messages return only from a backup."
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send code"
+          }
+        }
+      }
+    },
+    "Progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progress"
+          }
+        }
+      }
+    },
+    "I scanned it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I scanned it"
+          }
+        }
+      }
+    },
+    "This device will read your new messages. Approve only if it's yours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device will read your new messages. Approve only if it's yours."
+          }
+        }
+      }
+    },
+    "No connection. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Try again."
           }
         }
       }

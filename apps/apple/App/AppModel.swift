@@ -213,7 +213,7 @@ final class AppModel {
         let sampleData = mode.showsSampleData
         if !mode.isLive {
             // Sample mode; or a broken setup, whose blocking error screen never lets anyone reach this service.
-            account = SampleAccountService(platform: platform)
+            account = SampleAccountService(platform: platform, requiresInvite: !launch.openServer)
         } else {
             let sessions = SessionStore(storage: KeychainSessionStorage(accessGroup: config.keychainAccessGroup))
             let service = LiveAccountService(
@@ -1130,6 +1130,8 @@ struct LaunchOptions {
     var emptyChats = false
     /// `-sampleSuspended`: sample mode with the suspended-account notice.
     var sampleSuspended = false
+    /// `-openServer`: the sample default server has invites turned off (no invite screen in onboarding).
+    var openServer = false
 
     static var current: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
@@ -1141,6 +1143,7 @@ struct LaunchOptions {
         options.memberGroup = args.contains("-sampleMemberGroup")
         options.emptyChats = args.contains("-sampleEmptyChats")
         options.sampleSuspended = args.contains("-sampleSuspended")
+        options.openServer = args.contains("-openServer")
         if let i = args.firstIndex(of: "-network"), i + 1 < args.count {
             options.network = args[i + 1] == "wifi" ? .wifi : .mobile
         }

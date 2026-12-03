@@ -43,6 +43,53 @@ final class MacScreenshotTourTests: XCTestCase {
         tour.finish()
     }
 
+    /// Onboarding: every screen of the two-pane window, light. Welcome and Name again in dark.
+    func testOnboardingTour() {
+        let tour = TourRecorder(self, first: 100)
+        var app = XCUIApplication.launched(skipOnboarding: false)
+        func shot(_ screen: String) { tour.attach(app.windows.firstMatch.screenshot(), as: screen) }
+        if app.element("welcome.start").waitForExistence(timeout: 10) { shot("onboarding-welcome") }
+        if tourTap(app.element("welcome.haveaccount")), app.element("link.qr").waitForExistence(timeout: 8) {
+            shot("onboarding-sign-in")
+            if tourTap(app.element("link.nodevice")), app.element("lost.passkey").waitForExistence(timeout: 8) {
+                shot("onboarding-sign-in-no-device")
+                app.buttons["onboarding.back"].click()
+            }
+            app.buttons["onboarding.back"].click()
+        }
+        if tourTap(app.element("welcome.otherserver")), app.element("invite.field").waitForExistence(timeout: 8) {
+            shot("onboarding-other-server")
+            app.buttons["onboarding.back"].click()
+        }
+        if tourTap(app.element("welcome.start")), app.element("invite.field").waitForExistence(timeout: 8) {
+            shot("onboarding-invite")
+            app.textFields["invite.field"].click()
+            app.textFields["invite.field"].typeText("BETA-2026")
+            if tourTap(app.element("invite.submit")), app.textFields["account.name"].waitForExistence(timeout: 8) {
+                app.textFields["account.name"].click()
+                app.textFields["account.name"].typeText("Shimul")
+                _ = app.element("name.chip").waitForExistence(timeout: 8)
+                shot("onboarding-name")
+                if tourTap(app.element("name.continue")), app.textFields["account.email"].waitForExistence(timeout: 8) {
+                    shot("onboarding-email")
+                    app.textFields["account.email"].click()
+                    app.textFields["account.email"].typeText("shimul@example.com")
+                    if tourTap(app.element("email.continue")), app.textFields["verify.field"].waitForExistence(timeout: 8) {
+                        shot("onboarding-code")
+                        app.textFields["verify.field"].click()
+                        app.textFields["verify.field"].typeText("123456")
+                        if app.element("passkey.create").waitForExistence(timeout: 8) { shot("onboarding-passkey") }
+                    }
+                }
+            }
+        }
+        // Dark: a fresh launch, welcome and the invite screen.
+        app = XCUIApplication.launched(skipOnboarding: false, extra: ["-appearance", "dark"])
+        if app.element("welcome.start").waitForExistence(timeout: 10) { shot("dark-onboarding-welcome") }
+        if tourTap(app.element("welcome.start")), app.element("invite.field").waitForExistence(timeout: 8) { shot("dark-onboarding-invite") }
+        tour.finish()
+    }
+
     /// Dark mode: a fresh launch (a relaunch inside one test lost its window), then wait for the window before the pictures.
     func testDarkTour() {
         let tour = TourRecorder(self, first: 60)

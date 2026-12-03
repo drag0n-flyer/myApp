@@ -66,10 +66,48 @@ final class ScreenshotTourTests: XCTestCase {
         if tourTap(app.tab("Settings")) { _ = app.element("settings.data").waitForExistence(timeout: 8); shot("dark-settings") }
         XCUIDevice.shared.appearance = .light
 
-        // The welcome screen (no skipOnboarding).
+        // Onboarding (no skipOnboarding): every screen, light then the welcome and name in dark.
         app = XCUIApplication.launched(skipOnboarding: false)
-        if app.element("welcome.haveaccount").waitForExistence(timeout: 10) { shot("welcome") }
+        walkOnboarding(app, prefix: "onboarding", shot: shot)
+        XCUIDevice.shared.appearance = .dark
+        app = XCUIApplication.launched(skipOnboarding: false, extra: ["-appearance", "dark"])
+        if app.element("welcome.haveaccount").waitForExistence(timeout: 10) { shot("dark-onboarding-welcome") }
+        if tourTap(app.element("welcome.start")), app.element("invite.field").waitForExistence(timeout: 8) { shot("dark-onboarding-invite") }
+        XCUIDevice.shared.appearance = .light
         tour.finish()
+    }
+
+    /// Walks Welcome, Invite, Other server, Name, Email, Code, Passkey and the two Sign in screens, one picture each.
+    private func walkOnboarding(_ app: XCUIApplication, prefix: String, shot: (String) -> Void) {
+        if app.element("welcome.haveaccount").waitForExistence(timeout: 10) { shot("\(prefix)-welcome") }
+        // Sign in screens first, then back to the start.
+        if tourTap(app.element("welcome.haveaccount")), app.element("link.qr").waitForExistence(timeout: 8) {
+            shot("\(prefix)-sign-in")
+            if tourTap(app.element("link.nodevice")), app.element("lost.passkey").waitForExistence(timeout: 8) {
+                shot("\(prefix)-sign-in-no-device")
+                app.buttons["onboarding.back"].tap()
+            }
+            app.buttons["onboarding.back"].tap()
+        }
+        if tourTap(app.element("welcome.otherserver")), app.element("invite.field").waitForExistence(timeout: 8) {
+            shot("\(prefix)-other-server")
+            app.buttons["onboarding.back"].tap()
+        }
+        guard tourTap(app.element("welcome.start")), app.element("invite.field").waitForExistence(timeout: 8) else { return }
+        shot("\(prefix)-invite")
+        app.textFields["invite.field"].typeText("BETA-2026")
+        guard tourTap(app.element("invite.submit")), app.textFields["account.name"].waitForExistence(timeout: 8) else { return }
+        shot("\(prefix)-name-empty")
+        app.textFields["account.name"].typeText("Shimul")
+        _ = app.element("name.chip").waitForExistence(timeout: 8)
+        shot("\(prefix)-name")
+        guard tourTap(app.element("name.continue")), app.textFields["account.email"].waitForExistence(timeout: 8) else { return }
+        shot("\(prefix)-email")
+        app.textFields["account.email"].typeText("shimul@example.com")
+        guard tourTap(app.element("email.continue")), app.textFields["verify.field"].waitForExistence(timeout: 8) else { return }
+        shot("\(prefix)-code")
+        app.textFields["verify.field"].typeText("123456")
+        if app.element("passkey.create").waitForExistence(timeout: 8) { shot("\(prefix)-passkey") }
     }
 
     /// Drags across a row to open its swipe actions part of the way (a full swipe would run the first action).

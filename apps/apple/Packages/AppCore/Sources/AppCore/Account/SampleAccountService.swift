@@ -14,13 +14,15 @@ public final class SampleAccountService: AccountService {
     public private(set) var passkeyRegistered = false
     private var deviceList: [DeviceInfo]
 
-    public let defaultServer = ServerPolicy(defaultPreference: .auto, maximum: .high, defaultIPHiding: .nonContacts,
-                                            requiresInvite: true, host: "home.example.org")
+    public let defaultServer: ServerPolicy
     public private(set) var currentServer: ServerPolicy?
     public private(set) var isSignedIn = false
     public var supportsPasskeys: Bool { true }
 
-    public init(platform: DevicePlatform = .iPhone) {
+    /// `requiresInvite` false: a default server with invites turned off (UI tests: `-openServer`).
+    public init(platform: DevicePlatform = .iPhone, requiresInvite: Bool = true) {
+        defaultServer = ServerPolicy(defaultPreference: .auto, maximum: .high, defaultIPHiding: .nonContacts,
+                                     requiresInvite: requiresInvite, host: "home.example.org")
         let now = Date()
         switch platform {
         case .mac:
@@ -42,6 +44,13 @@ public final class SampleAccountService: AccountService {
     }
 
     public func connect(host: String) async throws(AccountError) -> ServerPolicy {
+        // A host starting with "open." stands in for another server that has invites turned off.
+        if host.hasPrefix("open.") {
+            let open = ServerPolicy(defaultPreference: .auto, maximum: .high, defaultIPHiding: .nonContacts,
+                                    requiresInvite: false, host: host)
+            currentServer = open
+            return open
+        }
         currentServer = defaultServer
         return defaultServer
     }
