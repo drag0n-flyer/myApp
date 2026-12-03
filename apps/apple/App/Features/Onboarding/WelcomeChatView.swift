@@ -32,10 +32,10 @@ struct WelcomeChatView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            conversation
+            placedConversation
             callPill
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, roundedBottom ? 0 : 16)
         .padding(.bottom, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { wallpaper }
@@ -54,12 +54,30 @@ struct WelcomeChatView: View {
 
     // MARK: Messages
 
-    private var conversation: some View {
+    /// Phone: drawn a little larger, with 16 pt side margins after scaling, and sitting about 65% down the free
+    /// space instead of glued to the bottom. The Mac pane keeps the conversation at the bottom, unscaled.
+    private static let phoneScale: CGFloat = 1.06
+
+    @ViewBuilder private var placedConversation: some View {
+        if roundedBottom {
+            WeightedBottomLayout(topShare: 0.65) {
+                conversationRows
+                    .containerRelativeFrame(.horizontal) { width, _ in (width - 32) / Self.phoneScale }
+                    .scaleEffect(Self.phoneScale, anchor: .bottom)
+            }
+        } else {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                conversationRows
+            }
+        }
+    }
+
+    private var conversationRows: some View {
         VStack(spacing: 7) {
-            Spacer(minLength: 0)
             row(incoming, number: 1, mine: false)
             row(outgoing, number: 2, mine: true)
-            row(voice, number: 3, mine: false)
+            row(voice, number: 3, mine: false, playable: true)
             row(reply, number: 4, mine: true)
         }
     }
@@ -84,11 +102,12 @@ struct WelcomeChatView: View {
                 content: .text("😂 on my way"), status: read ? .read : .delivered, replyToID: nil, reactions: [])
     }
 
-    private func row(_ message: Message, number: Int, mine: Bool) -> some View {
+    private func row(_ message: Message, number: Int, mine: Bool, playable: Bool = false) -> some View {
+        let state: MediaBubbleState = playable ? .ready(URL(fileURLWithPath: "/dev/null")) : .notDownloaded
         let visible: Bool = shown >= number
         let anchor: UnitPoint = mine ? .bottomTrailing : .bottomLeading
         return MessageBubbleView(message: message, isMine: mine, reply: nil, replySenderName: { _ in "" },
-                                 mediaState: .notDownloaded, download: {}, canDownload: false)
+                                 mediaState: state, download: {}, canDownload: false)
             .frame(maxWidth: .infinity)
             .opacity(visible ? 1 : 0)
             .offset(y: visible ? 0 : 14)
@@ -160,5 +179,24 @@ struct WelcomeChatView: View {
                 hearted = false
             }
         }
+    }
+}
+
+/// Puts its one child `topShare` of the way down the free vertical space (the rest is below it). When the
+/// child does not fit it is bottom-aligned and clipped from the top, so its last line is never cut.
+private struct WeightedBottomLayout: Layout {
+    let topShare: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        let size: CGSize = child.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        let free: CGFloat = bounds.height - size.height
+        let y: CGFloat = bounds.minY + (free > 0 ? free * topShare : free)
+        let x: CGFloat = bounds.midX - size.width / 2
+        child.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(size))
     }
 }
