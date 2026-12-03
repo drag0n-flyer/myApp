@@ -1,5 +1,6 @@
 package org.example.app.ui.chat
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import org.example.app.ui.media.AttachChoice
 import android.content.ClipData
 import androidx.compose.foundation.clickable
@@ -38,6 +39,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import org.example.app.ui.theme.Haptics
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.pressScale
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -149,6 +166,15 @@ fun ChatScreen(
     val byId = remember(messages) { messages.associateBy { it.id } }
     val byIdRef by rememberUpdatedState(byId)
     val newest = messages.lastOrNull()
+    val reduce = rememberReduceMotion()
+    val haptic = LocalHapticFeedback.current
+    // Which message rises into place: the one that arrives while the chat is open (see ArrivalTracker).
+    val arrivals = remember { ArrivalTracker() }
+    arrivals.open(newest?.id)
+    // The other person is typing (one to one or in a group): a bubble with three dots sits under the last message.
+    val peerTyping = peer?.let { it.typing || it.typers.isNotEmpty() } == true
+    var typingRow by remember { mutableStateOf(false) }
+    var bottomBeforeTyping by remember { mutableStateOf(true) }
 
     // Group chat: who is who. The profiles flow is read so a name or photo that arrives redraws the sender lines.
     val isGroup = state.chat?.isGroup == true
@@ -168,6 +194,13 @@ fun ChatScreen(
     var text by rememberSaveable { mutableStateOf(viewModel.draft()) }
     val composerPreview = rememberComposerPreview(text, editing != null)
     var menuFor by remember { mutableStateOf<String?>(null) }
+    // The message whose menu is open lifts and the rest dims; the effect stays in the list until the menu has closed.
+    val menuProgress = animateFloatAsState(if (menuFor != null) 1f else 0f, Motion.quick(reduce), label = "menuDim")
+    var menuTarget by remember { mutableStateOf<String?>(null) }
+    var menuLive by remember { mutableStateOf(false) }
+    LaunchedEffect(menuFor) {
+        if (menuFor != null) { menuTarget = menuFor; menuLive = true } else { delay(Motion.QUICK_MS + 60L); menuLive = false }
+    }
     var listBounds by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var forwardText by rememberSaveable { mutableStateOf<String?>(null) }
@@ -244,7 +277,7 @@ fun ChatScreen(
             val index = rowsRef.indexOfFirst { it.key == id }
             if (index < 0) return
             // The list is reversed, so a negative offset moves the row up from the bottom edge, towards the middle.
-            list.animateScrollToItem(index, -(list.layoutInfo.viewportSize.height / 3))
+            list.animateScrollToItem(index + (if (typingRow) 1 else 0), -(list.layoutInfo.viewportSize.height / 3))
         } finally {
             // Scrolled, gave up or cancelled: say where the list is, then let trimming resume. Never left set.
             viewModel.finishJump()
@@ -260,7 +293,7 @@ fun ChatScreen(
     var lastSeenNewestId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(newest?.id) {
         if (newest != null) {
-            val first = list.layoutInfo.visibleItemsInfo.firstOrNull()
+            val first = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key != TYPING_KEY }
             val opening = previousNewestId == null
             val atNewest = opening || (first?.key == previousNewestId && list.firstVisibleItemScrollOffset == 0)
             if (opening && viewModel.firstUnreadId != null && rowsRef.any { it is ChatRow.UnreadMarker }) {
@@ -283,10 +316,24 @@ fun ChatScreen(
     LaunchedEffect(atBottom) { viewModel.setAtBottom(atBottom) }
     val unseen = ChatTimeline.unseenCount(messages, lastSeenNewestId)
 
+    // The typing row grows in under the last message and shrinks out; it stays in the list until its exit has run.
+    LaunchedEffect(atBottom, typingRow) { if (!typingRow) bottomBeforeTyping = atBottom }
+    LaunchedEffect(peerTyping) {
+        if (peerTyping) {
+            typingRow = true
+            // The list follows the bubble only when the person was reading the newest message.
+            if (bottomBeforeTyping) list.animateScrollToItem(0)
+        } else if (typingRow) {
+            kotlinx.coroutines.delay(Motion.EXIT_MS.toLong() + 60)
+            typingRow = false
+            if (bottomBeforeTyping) list.scrollToItem(0)
+        }
+    }
+
     // Ask for the next older page when the oldest rows come within reach.
     LaunchedEffect(list) {
         snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) to rowsRef.size }
-            .collect { (last, total) -> if (last >= 0) viewModel.maybeLoadOlder(total - 1 - last) }
+            .collect { (last, total) -> if (last >= 0) viewModel.maybeLoadOlder(total - 1 - last + (if (typingRow) 1 else 0)) }
     }
 
     LaunchedEffect(highlightMessageId) {
@@ -509,7 +556,10 @@ fun ChatScreen(
             },
         ) {
             LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true) {
-                items(rowsNewestFirst, key = { it.key }, contentType = { it::class }) { row ->
+                if (typingRow) {
+                    item(key = TYPING_KEY, contentType = TYPING_KEY) { TypingBubble(visible = peerTyping, indent = isGroup) }
+                }
+                itemsIndexed(rowsNewestFirst, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { rowIndex, row ->
                     when (row) {
                         is ChatRow.DateRow -> DateChip(row.day)
                         ChatRow.UnreadMarker -> UnreadLine()
@@ -529,7 +579,13 @@ fun ChatScreen(
                                 val waiting = (message.media?.phase ?: MediaState.Phase.Remote) is MediaState.Phase.Remote
                                 if (autoKind != null && waiting) viewModel.requestAutoDownload(message.id, autoKind)
                             }
+                            val arrives = remember(message.id) { arrivals.arrives(message.id, newest?.id) }
                             MessageBubble(
+                                modifier = Modifier
+                                    .flashBand(highlighted == message.id)
+                                    .arrival(arrives, own)
+                                    .menuDim(menuLive, message.id, { menuProgress.value }, { menuTarget }),
+                                bubbleModifier = Modifier.menuLift(menuLive, message.id, own, { menuProgress.value }, { menuTarget }),
                                 message = message,
                                 isOwn = own,
                                 replyTo = reply,
@@ -539,13 +595,13 @@ fun ChatScreen(
                                 onShowCollapsed = { shownBlocked = shownBlocked + message.id },
                                 autoDownloads = viewModel::autoDownloads,
                                 onDownload = { viewModel.download(message.id) },
-                                onLongPress = if (actions.isEmpty()) null else ({ menuFor = message.id }),
+                                onLongPress = if (actions.isEmpty()) null else ({ Haptics.menu(haptic); menuFor = message.id }),
                                 menu = {
                                     if (menuFor == message.id) {
                                         MessageMenu(
                                             actions = actions,
                                             onDismiss = { menuFor = null },
-                                            onReact = { emoji -> menuFor = null; viewModel.react(emoji, message.id) },
+                                            onReact = { emoji -> menuFor = null; Haptics.reaction(haptic); viewModel.react(emoji, message.id) },
                                             onAction = { action -> menuFor = null; perform(action, message.id) },
                                             // Who got and read it: my own message in a group.
                                             onInfo = if (isGroup && own) ({ menuFor = null; infoFor = message.id }) else null,
@@ -562,6 +618,8 @@ fun ChatScreen(
                                 runLast = runs[message.id]?.last ?: true,
                                 groupSlot = isGroup && !own,
                                 avatarName = if (isGroup && !own && (runs[message.id]?.last ?: true)) nameOfMember(message.senderId) else null,
+                                // Ticks, edits and reactions change on the newest messages; older ones do not carry the animation machinery.
+                                liveChanges = rowIndex < LIVE_ROWS,
                                 onSwipeReply = if (MessageAction.Reply in actions) ({ perform(MessageAction.Reply, message.id) }) else null,
                                 onVote = { optionId -> viewModel.vote(message.id, optionId) },
                                 voterName = { id -> if (id == myId) youLabel else if (isGroup) nameOfMember(id) else state.contactName.ifEmpty { someone } },
@@ -573,18 +631,50 @@ fun ChatScreen(
             if (messages.isEmpty()) {
                 SystemLine(stringResource(R.string.chat_empty), Modifier.align(Alignment.Center))
             }
-            if (!atBottom) {
-                val label = if (unseen > 0) stringResource(R.string.chat_scroll_to_newest_count, unseen) else stringResource(R.string.chat_scroll_to_newest)
+            // The button scales in when the person scrolls up and out when they are at the newest message; its count pops.
+            val lastUnseen = remember { intArrayOf(0) }
+            if (unseen > 0) lastUnseen[0] = unseen
+            val label = if (unseen > 0) stringResource(R.string.chat_scroll_to_newest_count, unseen) else stringResource(R.string.chat_scroll_to_newest)
+            AnimatedVisibility(
+                visible = !atBottom,
+                modifier = Modifier.align(Alignment.BottomEnd),
+                enter = Motion.popIn(reduce), exit = Motion.popOut(reduce),
+            ) {
+                val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 SmallFloatingActionButton(
                     onClick = { scope.launch { list.animateScrollToItem(0) } },
                     containerColor = appColors().bubbleIn, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = label },
+                    interactionSource = press,
+                    modifier = Modifier.padding(16.dp).pressScale(press, 0.94f).semantics { contentDescription = label },
                 ) {
-                    BadgedBox(badge = { if (unseen > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(unseen.toString()) } }) {
+                    BadgedBox(
+                        badge = {
+                            AnimatedVisibility(visible = unseen > 0, enter = Motion.popIn(reduce), exit = Motion.popOut(reduce)) {
+                                Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                                    AnimatedContent(
+                                        targetState = lastUnseen[0],
+                                        transitionSpec = {
+                                            val direction = if (targetState > initialState) 1 else -1
+                                            if (reduce) fadeIn(Motion.quick(true)) togetherWith fadeOut(Motion.exit(true))
+                                            else (slideInVertically(Motion.quick()) { direction * it } + fadeIn(Motion.quick())) togetherWith
+                                                (slideOutVertically(Motion.exit()) { -direction * it } + fadeOut(Motion.exit()))
+                                        },
+                                        label = "unseenCount",
+                                    ) { n -> Text(n.toString()) }
+                                }
+                            }
+                        },
+                    ) {
                         Icon(painterResource(R.drawable.ic_arrow_down), contentDescription = null)
                     }
                 }
             }
+            // The day of the oldest message on screen floats at the top while scrolling and fades a second after.
+            FloatingDate(
+                list, { index -> rowsRef.getOrNull(index - (if (typingRow) 1 else 0))?.let { dayOfRow(it, zone) } },
+                { index -> (rowsRef.getOrNull(index - (if (typingRow) 1 else 0)) as? org.example.app.core.chats.ChatRow.DateRow)?.day },
+                Modifier.align(Alignment.TopCenter),
+            )
         }
         if (blockError) {
             androidx.compose.material3.AlertDialog(
@@ -645,7 +735,11 @@ fun ChatScreen(
     }
 }
 
-private const val HIGHLIGHT_MS = 1_500L
+/** How long the flash stays full after a jump; the fade back takes [Motion.FLASH_FADE_MS]. */
+/** How many of the newest rows animate changes of their tick, size and reactions. */
+private const val LIVE_ROWS = 14
+
+private const val HIGHLIGHT_MS = 300L
 
 /** The reaction row and the actions that apply, in menu order. */
 @Composable
@@ -661,15 +755,21 @@ private fun MessageMenu(
     /** My message: the menu lines up with the bubble's end edge. */
     alignEnd: Boolean = false,
 ) {
-    MessageMenuPopup(region, alignEnd, onDismiss) {
-        if (MessageAction.React in actions) {
+    MessageMenuPopup(region, alignEnd, onDismiss, bar = if (MessageAction.React !in actions) null else ({
             Row(Modifier.padding(horizontal = 8.dp)) {
-                for (emoji in MessageActions.reactionEmoji) {
+                // Each emoji pops in 20 ms after the one before it.
+                val reduce = rememberReduceMotion()
+                for ((index, emoji) in MessageActions.reactionEmoji.withIndex()) {
                     val label = stringResource(R.string.chat_react_with, emoji)
-                    TextButton(onClick = { onReact(emoji) }, modifier = Modifier.semantics { contentDescription = label }) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                    val pop = remember { Animatable(if (reduce) 1f else 0f) }
+                    LaunchedEffect(Unit) { delay(index * 20L); pop.animateTo(1f, Motion.pop(reduce)) }
+                    TextButton(
+                        onClick = { onReact(emoji) },
+                        modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }.semantics { contentDescription = label },
+                    ) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
                 }
             }
-        }
+    })) {
         for (action in actions) {
             val label = when (action) {
                 MessageAction.Reply -> R.string.chat_action_reply

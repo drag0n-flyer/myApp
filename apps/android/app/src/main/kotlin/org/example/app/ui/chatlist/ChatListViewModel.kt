@@ -63,6 +63,8 @@ data class ChatListState(
     /** The archive: its chats, and the unread chats among them (shown on the Archived row). */
     val archivedRows: List<ChatRowModel> = emptyList(),
     val archivedUnread: Int = 0,
+    /** False until the lists were first read: the screen shows placeholder rows then, not the empty message. */
+    val loaded: Boolean = true,
 )
 
 class ChatListViewModel(
@@ -128,7 +130,7 @@ class ChatListViewModel(
         )
     }
 
-    private fun initial() = ChatListState(emptyList(), ChatFolder.All.id, 0, emptyList(), server.host, DataModePolicy.stripLabelKey(server, settings.value.call, network))
+    private fun initial() = ChatListState(emptyList(), ChatFolder.All.id, 0, emptyList(), server.host, DataModePolicy.stripLabelKey(server, settings.value.call, network), loaded = false)
 
     companion object {
         /** The Groups filter chip. */

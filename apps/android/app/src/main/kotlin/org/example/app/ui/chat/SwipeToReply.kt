@@ -1,7 +1,8 @@
 package org.example.app.ui.chat
 
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -52,6 +53,7 @@ fun SwipeToReply(onReply: (() -> Unit)?, modifier: Modifier = Modifier, content:
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val reduce = rememberReduceMotion()
     val reply by rememberUpdatedState(onReply)
     Box(modifier.pointerInput(max, threshold, sign) {
         var armed = false
@@ -60,10 +62,10 @@ fun SwipeToReply(onReply: (() -> Unit)?, modifier: Modifier = Modifier, content:
             onDragStart = { armed = false; pos = offset.value },
             onDragEnd = {
                 val fire = armed
-                scope.launch { offset.animateTo(0f, spring()) }
+                scope.launch { offset.animateTo(0f, Motion.pop(reduce)) }
                 if (fire) reply()
             },
-            onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
+            onDragCancel = { scope.launch { offset.animateTo(0f, Motion.pop(reduce)) } },
         ) { _, delta ->
             val next = (pos + delta * sign).coerceIn(0f, max)
             pos = next

@@ -1,5 +1,15 @@
 package org.example.app.ui.contacts
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalHapticFeedback
+import org.example.app.ui.theme.Haptics
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.shakeOnError
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,12 +54,15 @@ fun AddContactScreen(
 ) {
     var username by rememberSaveable { mutableStateOf("") }
     var notFound by rememberSaveable { mutableStateOf(false) }
+    // Each refusal shakes the field once and gives one reject tick; the helper text cross-fades in.
+    var misses by remember { mutableIntStateOf(0) }
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val clean = username.trim().trimStart('@').trim()
     fun submit() {
         if (clean.isEmpty()) return
         scope.launch {
-            if (store.addContact(clean) != null) onAdded() else notFound = true
+            if (store.addContact(clean) != null) onAdded() else { notFound = true; misses++; Haptics.error(haptic) }
         }
     }
     Scaffold(
@@ -67,11 +80,14 @@ fun AddContactScreen(
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it; notFound = false },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().shakeOnError(misses),
                 label = { Text(stringResource(R.string.add_username)) },
                 singleLine = true,
                 isError = notFound,
-                supportingText = if (notFound) ({ Text(stringResource(R.string.add_not_found)) }) else null,
+                supportingText = {
+                    val message = stringResource(R.string.add_not_found)
+                    AnimatedVisibility(notFound, enter = fadeIn(Motion.standard()) + expandVertically(Motion.standard()), exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit())) { Text(message) }
+                },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
             )

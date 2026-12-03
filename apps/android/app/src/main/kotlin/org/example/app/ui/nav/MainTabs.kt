@@ -1,5 +1,12 @@
 package org.example.app.ui.nav
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +57,7 @@ fun MainTabs(
     tabContent: @Composable (MainTab) -> Unit,
 ) {
     val navController = rememberNavController()
+    val reduce = rememberReduceMotion()
     val entry by navController.currentBackStackEntryAsState()
     val current = MainTab.fromRoute(entry?.destination?.route) ?: MainTab.start
 
@@ -63,7 +71,12 @@ fun MainTabs(
         }
     }
     val host: @Composable (Modifier) -> Unit = { hostModifier ->
-        NavHost(navController, startDestination = MainTab.start.route, modifier = hostModifier) {
+        // The tab's content cross-fades (not the library's slow default).
+        NavHost(
+            navController, startDestination = MainTab.start.route, modifier = hostModifier,
+            enterTransition = { fadeIn(Motion.standard(reduce)) }, exitTransition = { fadeOut(Motion.exit(reduce)) },
+            popEnterTransition = { fadeIn(Motion.standard(reduce)) }, popExitTransition = { fadeOut(Motion.exit(reduce)) },
+        ) {
             for (tab in tabs) composable(tab.route) { tabContent(tab) }
         }
     }
@@ -76,7 +89,7 @@ fun MainTabs(
                     NavigationRailItem(
                         selected = tab == current,
                         onClick = { select(tab) },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                        icon = { TabIcon(if (tab == current) tab.icon else tab.iconOutline, tab == current, reduce) },
                         label = { TabLabel(stringResource(tab.label)) },
                         colors = NavigationRailItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -106,7 +119,7 @@ fun MainTabs(
                     NavigationBarItem(
                         selected = tab == current,
                         onClick = { select(tab) },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                        icon = { TabIcon(if (tab == current) tab.icon else tab.iconOutline, tab == current, reduce) },
                         label = { TabLabel(stringResource(tab.label)) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -118,6 +131,13 @@ fun MainTabs(
             }
         },
     ) { padding -> host(Modifier.padding(padding)) }
+}
+
+/** A tab's icon: the selected one pops a little when it is chosen (the indicator behind it is the library's). */
+@Composable
+private fun TabIcon(icon: Int, selected: Boolean, reduce: Boolean) {
+    val scale by animateFloatAsState(if (selected && !reduce) 1.12f else 1f, Motion.pop(reduce), label = "tabIcon")
+    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
 }
 
 /** The most the person's font scale grows a tab label: four labels must stay on one line each on a narrow phone. */

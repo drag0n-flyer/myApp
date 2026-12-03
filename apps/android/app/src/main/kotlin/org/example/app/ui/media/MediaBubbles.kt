@@ -1,5 +1,16 @@
 package org.example.app.ui.media
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -48,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -187,16 +199,17 @@ private fun waveShape(seed: String): List<Float> {
 
 /** Bars of a voice message: the played part in [played], the rest in [rest]. */
 @Composable
-private fun Waveform(seed: String, progress: Float, played: Color, rest: Color, modifier: Modifier = Modifier) {
+private fun Waveform(seed: String, progress: androidx.compose.runtime.State<Float>, played: Color, rest: Color, modifier: Modifier = Modifier) {
     val shape = androidx.compose.runtime.remember(seed) { waveShape(seed) }
     Canvas(modifier) {
+        val fill = progress.value
         val gap = 2.dp.toPx()
         val bar = (size.width - gap * (WAVE_BARS - 1)) / WAVE_BARS
         for (i in 0 until WAVE_BARS) {
             val height = size.height * shape[i]
             val x = i * (bar + gap)
             drawRoundRect(
-                if ((i + 0.5f) / WAVE_BARS <= progress) played else rest,
+                if ((i + 0.5f) / WAVE_BARS <= fill) played else rest,
                 topLeft = Offset(x, (size.height - height) / 2f), size = Size(bar, height), cornerRadius = CornerRadius(bar / 2f),
             )
         }
@@ -220,6 +233,10 @@ fun VoiceBubble(message: Message, seconds: Double, host: MediaHost?, onDownload:
     val positionMs = if (mine) ui.positionMs else 0
     val downloadingLabel = stringResource(R.string.downloading)
     val colors = appColors()
+    val reduce = rememberReduceMotion()
+    // The waveform fills smoothly between the player's position updates (read while drawing).
+    val fillTarget = if (totalMs > 0) (positionMs.toFloat() / totalMs).coerceIn(0f, 1f) else 0f
+    val fill = animateFloatAsState(fillTarget, Motion.standard(reduce), label = "voiceFill")
     Row(Modifier.width(236.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             state is MediaBubbleState.Downloading -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
@@ -240,16 +257,26 @@ fun VoiceBubble(message: Message, seconds: Double, host: MediaHost?, onDownload:
                     containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Icon(
-                    painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (playing) R.string.media_pause else R.string.play_voice),
-                )
+                // Play and pause turn into each other: scale and fade, quickly.
+                AnimatedContent(
+                    targetState = playing,
+                    transitionSpec = {
+                        if (reduce) fadeIn(Motion.quick(true)) togetherWith fadeOut(Motion.exit(true))
+                        else (fadeIn(Motion.quick()) + scaleIn(Motion.quick(), initialScale = 0.6f)) togetherWith (fadeOut(Motion.exit()) + scaleOut(Motion.exit(), targetScale = 0.6f))
+                    },
+                    label = "playPause",
+                ) { isPlaying ->
+                    Icon(
+                        painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                        contentDescription = stringResource(if (isPlaying) R.string.media_pause else R.string.play_voice),
+                    )
+                }
             }
         }
         if (state !is MediaBubbleState.Failed && !failedHere && state !is MediaBubbleState.Downloading) {
             Column(Modifier.weight(1f)) {
                 Waveform(
-                    message.id, if (totalMs > 0) (positionMs.toFloat() / totalMs).coerceIn(0f, 1f) else 0f,
+                    message.id, fill,
                     played = MaterialTheme.colorScheme.primary, rest = colors.bubbleMeta.copy(alpha = 0.4f),
                     modifier = Modifier.fillMaxWidth().height(26.dp),
                 )
@@ -375,11 +402,18 @@ private sealed interface PhotoLoad {
 /** A downloaded photo, decoded at the size it is shown, off the main thread, from the cache when it is there. */
 @Composable
 private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
+    // The viewer grows out of this picture: remember where it sits, and hand that over when it is tapped.
+    val origin = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val openPhoto = {
+        origin[0]?.takeIf { it.isAttached }?.let { PhotoOrigin.bounds = it.boundsInWindow() }
+        host?.onOpenPhoto?.invoke(message.id)
+        Unit
+    }
     val samplePath = (message.media?.phase as? MediaState.Phase.Local)?.path?.takeIf { it.startsWith(MediaState.SAMPLE_PREFIX) }
     if (samplePath != null) {
         SamplePhoto(
             samplePath.removePrefix(MediaState.SAMPLE_PREFIX), stringResource(R.string.preview_photo),
-            Modifier.width(BUBBLE_PHOTO_WIDTH).messageClickable(role = Role.Button) { host?.onOpenPhoto?.invoke(message.id) },
+            Modifier.width(BUBBLE_PHOTO_WIDTH).onPlaced { origin[0] = it }.messageClickable(role = Role.Button) { openPhoto() },
         )
         return
     }
@@ -421,7 +455,8 @@ private fun PhotoImage(message: Message, host: MediaHost?, video: Boolean) {
                     .widthIn(max = BUBBLE_PHOTO_WIDTH)
                     .heightIn(max = BUBBLE_PHOTO_HEIGHT)
                     .aspectRatio(l.bitmap.width.toFloat() / l.bitmap.height.toFloat())
-                    .messageClickable(role = Role.Button) { host?.onOpenPhoto?.invoke(message.id) },
+                    .onPlaced { origin[0] = it }
+                    .messageClickable(role = Role.Button) { openPhoto() },
             ) {
                 Image(
                     bitmap = l.bitmap.asImageBitmap(),

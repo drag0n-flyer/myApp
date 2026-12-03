@@ -1,5 +1,25 @@
 package org.example.app.ui.chat
 
+import androidx.compose.ui.graphics.TransformOrigin
+import org.example.app.ui.theme.popInWhenNew
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -120,6 +140,10 @@ fun MessageBubble(
     groupSlot: Boolean = false,
     /** The sender's name, for the avatar beside the last bubble of their run; null leaves the slot empty. */
     avatarName: String? = null,
+    /** True for the newest messages: their tick, size and reactions change while the person watches. Older ones skip that machinery, which keeps scrolling light. */
+    liveChanges: Boolean = true,
+    /** Applied to the bubble alone (not the row around it): the lift while its menu is open. */
+    bubbleModifier: Modifier = Modifier,
 ) {
     val content = message.content
     if (content is MessageContent.System) {
@@ -132,7 +156,9 @@ fun MessageBubble(
     }
     val colors = appColors()
     val base = if (isOwn) colors.bubbleOut else colors.bubbleIn
-    val fill by animateColorAsState(if (highlighted) MaterialTheme.colorScheme.tertiaryContainer else base, label = "highlight")
+    val reduce = rememberReduceMotion()
+    // The flash after a jump is a band behind the whole row (see flashBand); the bubble keeps its own colour.
+    val fill = base
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The tail is the square top corner of the first bubble of a run; the little triangle beside it is drawn behind.
     val squareCorner = if (runFirst) 0.dp else BUBBLE_RADIUS
@@ -148,13 +174,14 @@ fun MessageBubble(
     val replyLabel = stringResource(R.string.chat_action_reply)
     val replyAction = if (onSwipeReply == null) Modifier else Modifier.semantics { customActions = listOf(CustomAccessibilityAction(replyLabel) { onSwipeReply(); true }) }
     val reactionCounts = remember(message.reactions) { message.reactions.groupingBy { it }.eachCount().entries.toList() }
+    val reactionRoom = if (reactionCounts.isNotEmpty()) 14.dp else 0.dp
     val attachment = content.isAttachment()
-    val parts = rememberMetaParts(message, isOwn, attachment)
+    val parts = rememberMetaParts(message, isOwn, attachment, animateTick = liveChanges)
     androidx.compose.runtime.CompositionLocalProvider(LocalMessageLongPress provides onLongPress) {
     SwipeToReply(onSwipeReply, modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().then(replyAction)
-                .padding(start = 8.dp, end = 8.dp, top = if (runFirst) 8.dp else 2.dp, bottom = if (reactionCounts.isNotEmpty()) 14.dp else 0.dp),
+                .padding(start = 8.dp, end = 8.dp, top = if (runFirst) 8.dp else 2.dp, bottom = reactionRoom),
             horizontalArrangement = if (isOwn) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -163,13 +190,13 @@ fun MessageBubble(
                 Spacer(Modifier.width(4.dp))
             }
             Box(
-                Modifier
+                bubbleModifier
                     .capWidth(MAX_WIDTH_FRACTION, MAX_BUBBLE_WIDTH)
                     .drawBehind { if (runFirst) drawTail(fill, isOwn != rtl, TAIL_SIZE.toPx()) },
             ) {
-                // The flash after a jump is a fill and an outline, so it shows on both the own and the other bubble colour.
-                val outline = if (highlighted) BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary) else null
-                Surface(shape = shape, color = fill, contentColor = colors.onBubble, border = outline, modifier = Modifier.then(press)) {
+                // A text bubble changes size when it is edited or deleted: it moves to its new size, it does not jump.
+                val sizeChange = if (liveChanges && (content is MessageContent.Text || content is MessageContent.Deleted)) Modifier.animateContentSize(Motion.standard(reduce)) else Modifier
+                Surface(shape = shape, color = fill, contentColor = colors.onBubble, modifier = Modifier.then(sizeChange).then(press)) {
                     Column {
                         if (senderName != null && !isOwn) SenderLine(senderName, message.senderId)
                         if (message.replyToId != null) {
@@ -189,13 +216,18 @@ fun MessageBubble(
                     }
                 }
                 // Reactions hang under the bubble's lower edge as small pills.
+                // The row pops in with the first reaction that arrives while the message is on screen.
+                val wasBare = remember { booleanArrayOf(false) }
+                if (reactionCounts.isEmpty()) wasBare[0] = true
                 if (reactionCounts.isNotEmpty()) {
                     ReactionPills(
                         reactionCounts,
-                        Modifier.align(if (isOwn) Alignment.BottomEnd else Alignment.BottomStart).offset(y = 12.dp).padding(horizontal = 8.dp),
+                        Modifier.align(if (isOwn) Alignment.BottomEnd else Alignment.BottomStart).offset(y = 12.dp).padding(horizontal = 8.dp)
+                            .popInWhenNew(wasBare[0], TransformOrigin(if (isOwn) 1f else 0f, 0f)),
                     )
                 }
-                menu()
+                // The menu (when open) measures this box: it is exactly the bubble.
+                Box(Modifier.matchParentSize()) { menu() }
             }
         }
     }
@@ -286,13 +318,45 @@ private fun ReactionPills(counts: List<Map.Entry<String, Int>>, modifier: Modifi
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
     ) {
+        // Chips that were there when the row appeared stay still; a chip that comes later, or whose count changes, pops.
+        val first = remember { counts.map { it.key }.toSet() }
         Row(Modifier.padding(horizontal = 6.dp, vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             for ((emoji, n) in counts) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(emoji, style = TextStyle(fontSize = 13.sp))
-                    if (n > 1) Text(n.toString(), style = MaterialTheme.typography.labelSmall, color = appColors().bubbleMeta)
-                }
+                key(emoji) { ReactionChip(emoji, n, late = emoji !in first) }
             }
+        }
+    }
+}
+
+/** One emoji with its count. The chip pops when it is new or its count changes, and the number rolls. */
+@Composable
+private fun ReactionChip(emoji: String, count: Int, late: Boolean) {
+    val reduce = rememberReduceMotion()
+    val scale = remember { Animatable(1f) }
+    var seen by remember { mutableStateOf(false) }
+    LaunchedEffect(count) {
+        if (seen || late) {
+            scale.snapTo(if (reduce) 1f else 0.7f)
+            scale.animateTo(1f, Motion.pop(reduce))
+        }
+        seen = true
+    }
+    Row(
+        Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(emoji, style = TextStyle(fontSize = 13.sp))
+        if (count > 1) {
+            AnimatedContent(
+                targetState = count,
+                transitionSpec = {
+                    val direction = if (targetState > initialState) 1 else -1
+                    if (reduce) fadeIn(Motion.quick(true)) togetherWith fadeOut(Motion.exit(true))
+                    else (slideInVertically(Motion.quick()) { direction * it } + fadeIn(Motion.quick())) togetherWith
+                        (slideOutVertically(Motion.exit()) { -direction * it } + fadeOut(Motion.exit()))
+                },
+                label = "reactionCount",
+            ) { n -> Text(n.toString(), style = MaterialTheme.typography.labelSmall, color = appColors().bubbleMeta) }
         }
     }
 }
@@ -350,6 +414,7 @@ private fun Body(
 ) {
     // A message of mine that has not uploaded has nothing to download; it shows as sending or failed with its own retry.
     val unsent = message.media == null && (message.status == DeliveryStatus.Sending || message.status == DeliveryStatus.Failed)
+    val wasDeleted = remember { message.content is MessageContent.Deleted }
     when (val c = message.content) {
         is MessageContent.Text -> {
             val text = rememberFormattedText(c.text)
@@ -413,10 +478,16 @@ private fun Body(
                 if (c.caption.isNullOrEmpty()) ColumnMeta(parts) else Caption(c.caption, parts)
             }
         }
-        MessageContent.Deleted -> TextWithMeta(
-            AnnotatedString(previewText(message.preview)), parts, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            BODY_STYLE.copy(fontStyle = FontStyle.Italic), appColors().bubbleMeta,
-        )
+        MessageContent.Deleted -> {
+            // A message that is deleted while it is on screen: the bubble shrinks to the line and the line fades in.
+            val reduce = rememberReduceMotion()
+            val fade = remember { Animatable(if (wasDeleted) 1f else 0f) }
+            LaunchedEffect(Unit) { fade.animateTo(1f, Motion.quick(reduce)) }
+            TextWithMeta(
+                AnnotatedString(previewText(message.preview)), parts, Modifier.graphicsLayer { alpha = fade.value }.padding(horizontal = 10.dp, vertical = 6.dp),
+                BODY_STYLE.copy(fontStyle = FontStyle.Italic), appColors().bubbleMeta,
+            )
+        }
         is MessageContent.Call, MessageContent.Unsupported -> TextWithMeta(
             AnnotatedString(previewText(message.preview)), parts, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), BODY_STYLE,
         )

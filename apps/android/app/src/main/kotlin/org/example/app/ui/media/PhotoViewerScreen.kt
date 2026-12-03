@@ -1,5 +1,9 @@
 package org.example.app.ui.media
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.draw.drawBehind
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.rememberReduceMotion
 import android.graphics.Bitmap
 import android.media.MediaPlayer
 import android.widget.MediaController
@@ -66,6 +70,25 @@ import org.example.app.R
 private const val VIEWER_MAX_PIXELS = 12_000_000L
 private const val MAX_ZOOM = 5f
 
+/** Where on the screen the picture the person tapped sits, so the viewer can grow out of it and shrink back into it. */
+internal object PhotoOrigin {
+    @Volatile var bounds: androidx.compose.ui.geometry.Rect? = null
+}
+
+/** Where the viewer's picture is at [open] (0 closed on the bubble, 1 open full screen): scale and offset of the whole page. */
+internal data class ViewerPose(val scale: Float, val dx: Float, val dy: Float)
+
+/**
+ * The page's pose while opening or closing. With the tapped picture's [origin] it grows from there; without one it fades
+ * and grows slightly. [screenWidth] and [screenHeight] are in pixels.
+ */
+internal fun viewerPose(open: Float, origin: androidx.compose.ui.geometry.Rect?, screenWidth: Float, screenHeight: Float): ViewerPose {
+    if (origin == null || screenWidth <= 0f || screenHeight <= 0f) return ViewerPose(0.92f + 0.08f * open, 0f, 0f)
+    val from = (origin.width / screenWidth).coerceIn(0.05f, 1f)
+    val scale = from + (1f - from) * open
+    return ViewerPose(scale, (1f - open) * (origin.center.x - screenWidth / 2f), (1f - open) * (origin.center.y - screenHeight / 2f))
+}
+
 /** What one page of the viewer holds once its file is open: a picture to zoom, or a video to play. */
 private sealed interface ViewerPage {
     data object Loading : ViewerPage
@@ -92,7 +115,25 @@ fun MediaViewerScreen(
 ) {
     if (items.isEmpty()) return
     val messageIds = items.map { it.id }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val reduce = rememberReduceMotion()
+    val origin = remember { PhotoOrigin.bounds.also { PhotoOrigin.bounds = null } }
+    // 0: closed (on the bubble), 1: open. Drag down (or up) moves the picture and fades the background.
+    val open = remember { Animatable(if (reduce) 1f else 0f) }
+    val drag = remember { Animatable(0f) }
+    val scope0 = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { open.animateTo(1f, Motion.standard(reduce)) }
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            scope0.launch {
+                launch { drag.animateTo(0f, Motion.exit(reduce)) }
+                open.animateTo(0f, Motion.exit(reduce))
+                onDismiss()
+            }
+        }
+    }
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val start = messageIds.indexOf(startId).coerceAtLeast(0)
         val pager = rememberPagerState(initialPage = start, pageCount = { messageIds.size })
         val scope = rememberCoroutineScope()
@@ -103,19 +144,43 @@ fun MediaViewerScreen(
                 saveResult = null
             }
         }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { messageIds[it] }) { page ->
-                ViewerPage(items[page], opener, active = pager.currentPage == page)
+        val dismissDistance = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.toPx() }
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                // The black fades in as it opens and out as the picture is dragged away or closes.
+                val away = (kotlin.math.abs(drag.value) / (size.height * 0.5f)).coerceIn(0f, 1f)
+                drawRect(Color.Black, alpha = (open.value * (1f - 0.8f * away)).coerceIn(0f, 1f))
+            },
+        ) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val pose = viewerPose(open.value, origin, size.width, size.height)
+                    val away = (kotlin.math.abs(drag.value) / (size.height * 0.5f)).coerceIn(0f, 1f)
+                    val s = pose.scale * (1f - 0.15f * away)
+                    scaleX = s
+                    scaleY = s
+                    translationX = pose.dx
+                    translationY = pose.dy + drag.value
+                    if (origin == null) alpha = open.value
+                },
+            ) {
+                HorizontalPager(pager, Modifier.fillMaxSize(), key = { messageIds[it] }) { page ->
+                    ViewerPage(
+                        items[page], opener, active = pager.currentPage == page,
+                        onDrag = { dy -> if (!closing) scope0.launch { drag.snapTo(drag.value + dy) } },
+                        onDragEnd = { if (kotlin.math.abs(drag.value) > dismissDistance) close() else scope0.launch { drag.animateTo(0f, Motion.pop(reduce)) } },
+                    )
+                }
             }
             val current = messageIds[pager.currentPage.coerceIn(0, messageIds.lastIndex)]
             Row(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().graphicsLayer { alpha = open.value * (1f - (kotlin.math.abs(drag.value) / (size.height * 0.25f)).coerceIn(0f, 1f)) }
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
                     .statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val tint = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
-                IconButton(onClick = onDismiss, colors = tint) {
+                IconButton(onClick = close, colors = tint) {
                     Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.close))
                 }
                 val title = titleOf(current)
@@ -146,7 +211,7 @@ fun MediaViewerScreen(
 }
 
 @Composable
-private fun ViewerPage(item: ViewerItem, opener: AttachmentOpener?, active: Boolean) {
+private fun ViewerPage(item: ViewerItem, opener: AttachmentOpener?, active: Boolean, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
     val messageId = item.id
     if (item.sample != null) {
         // Sample data has no file: the picture it draws, as large as the screen allows.
@@ -181,7 +246,7 @@ private fun ViewerPage(item: ViewerItem, opener: AttachmentOpener?, active: Bool
             }
         }
         when (val p = page) {
-            is ViewerPage.Photo -> ZoomableImage(p.bitmap, stringResource(R.string.preview_photo))
+            is ViewerPage.Photo -> ZoomableImage(p.bitmap, stringResource(R.string.preview_photo), onDrag, onDragEnd)
             is ViewerPage.Video -> VideoPage(p.file, active)
             ViewerPage.Failed -> Text(
                 stringResource(R.string.media_couldnt_download),
@@ -219,7 +284,7 @@ private fun VideoPage(file: File, active: Boolean) {
 }
 
 @Composable
-private fun ZoomableImage(bitmap: Bitmap, description: String) {
+private fun ZoomableImage(bitmap: Bitmap, description: String, onDrag: (Float) -> Unit = {}, onDragEnd: () -> Unit = {}) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -241,14 +306,28 @@ private fun ZoomableImage(bitmap: Bitmap, description: String) {
                     // zoomed in, move the picture.
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        var total = Offset.Zero
+                        var dragging = false
+                        var sideways = false
                         do {
                             val event = awaitPointerEvent(PointerEventPass.Main)
                             if (event.changes.size > 1 || scale > 1f) {
                                 scale = (scale * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
                                 offset = clamp(offset + event.calculatePan() * scale, scale)
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            } else if (!sideways) {
+                                // One finger on an unzoomed photo: a mostly vertical drag moves the picture to dismiss it.
+                                val pan = event.calculatePan()
+                                total += pan
+                                if (!dragging && kotlin.math.abs(total.y) > viewConfiguration.touchSlop && kotlin.math.abs(total.y) > kotlin.math.abs(total.x) * 1.5f) dragging = true
+                                else if (!dragging && kotlin.math.abs(total.x) > viewConfiguration.touchSlop) sideways = true
+                                if (dragging) {
+                                    onDrag(pan.y)
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
                             }
                         } while (event.changes.any { it.pressed })
+                        if (dragging) onDragEnd()
                     }
                 }
                 .pointerInput(Unit) {

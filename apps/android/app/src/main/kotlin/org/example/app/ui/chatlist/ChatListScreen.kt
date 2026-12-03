@@ -1,5 +1,17 @@
 package org.example.app.ui.chatlist
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import org.example.app.core.account.ConnectionStatus
+import org.example.app.ui.PlaceholderRows
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.pressScale
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.Role
@@ -65,6 +77,8 @@ fun ChatListScreen(
     val snackbar = remember { SnackbarHostState() }
     val actions = rememberChatRowActions(viewModel, snackbar)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val reduce = rememberReduceMotion()
+    val hideOnScroll = rememberHideOnScroll()
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -92,14 +106,33 @@ fun ChatListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onNewChat, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-                Icon(painterResource(R.drawable.ic_chats), contentDescription = stringResource(R.string.new_chat))
+            // Hides while the list scrolls down and comes back on the way up; reacts to a press with a small shrink.
+            val pressSource = remember { MutableInteractionSource() }
+            AnimatedVisibility(visible = hideOnScroll.visible.value, enter = Motion.popIn(reduce), exit = Motion.popOut(reduce)) {
+                FloatingActionButton(
+                    onClick = onNewChat, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                    interactionSource = pressSource, modifier = Modifier.pressScale(pressSource, 0.94f),
+                ) {
+                    Icon(painterResource(R.drawable.ic_chats), contentDescription = stringResource(R.string.new_chat))
+                }
             }
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            ConnectionBanner(state.status)
+            // The banner slides in and out; it keeps the last notice while it leaves.
+            val lastNotice = remember { arrayOf(state.status) }
+            if (state.status != ConnectionStatus.Connected) lastNotice[0] = state.status
+            AnimatedVisibility(
+                visible = state.status != ConnectionStatus.Connected,
+                enter = expandVertically(Motion.standard(reduce)) + fadeIn(Motion.standard(reduce)),
+                exit = shrinkVertically(Motion.exit(reduce)) + fadeOut(Motion.exit(reduce)),
+            ) { ConnectionBanner(lastNotice[0]) }
             FolderChips(state.folders, state.selectedFolderId, viewModel::select, Modifier.padding(vertical = 4.dp))
+            if (!state.loaded) {
+                // First load: rows in the shape of chat rows, not a spinner.
+                PlaceholderRows(Modifier.weight(1f))
+                return@Column
+            }
             if (state.rows.isEmpty() && state.requestCount == 0 && state.archivedRows.isEmpty()) {
                 Column(Modifier.weight(1f).fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(painterResource(R.drawable.ic_chats), contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
@@ -111,7 +144,7 @@ fun ChatListScreen(
                 }
                 return@Column
             }
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f).nestedScroll(hideOnScroll.connection)) {
                 if (state.requestCount > 0) {
                     item(key = "requests") {
                         val title = stringResource(R.string.requests_row, state.requestCount)
@@ -147,7 +180,13 @@ fun ChatListScreen(
                     }
                 }
                 items(state.rows, key = { it.chatId }) { row ->
-                    SwipeableChatRow(row, inArchive = false, actions = actions, onClick = { onOpenChat(row.chatId) }, selected = selectedChatId?.let { it == row.chatId })
+                    // A chat that gets a message moves to the top, a pinned one to its place: the row slides, the list does not.
+                    SwipeableChatRow(
+                        row, inArchive = false, actions = actions, onClick = { onOpenChat(row.chatId) }, selected = selectedChatId?.let { it == row.chatId },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = Motion.standard(reduce), placementSpec = Motion.standard(reduce), fadeOutSpec = Motion.exit(reduce),
+                        ),
+                    )
                 }
             }
         }

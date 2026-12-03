@@ -39,6 +39,9 @@ object ProfilePhotoCache {
         return decoded
     }
 
+    /** The photo if it is already decoded, else null; never decodes, so a screen opening can show it on its first frame. */
+    fun cached(bytes: ByteArray): Bitmap? = key(bytes).let { k -> synchronized(entries) { entries[k] } }
+
     /** Forgets every decoded photo (sign-out: nothing of one account stays in memory for the next). */
     fun clear() = synchronized(entries) { generation++; entries.clear() }
 
