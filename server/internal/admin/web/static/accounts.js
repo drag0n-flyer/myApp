@@ -1,4 +1,4 @@
-import { api, el, clear, ready, notice, showError, formatTime, formatNumber, table, emptyState, loading, withBusy } from "./common.js";
+import { api, el, clear, ready, notice, showError, formatTime, formatNumber, table, emptyState, badge, loading, withBusy } from "./common.js";
 
 const list = document.getElementById("results");
 const more = document.getElementById("more");
@@ -21,7 +21,13 @@ function render() {
     );
   } else {
     const body = rows.map((a) => [
-      el("a", { href: "account.html?id=" + encodeURIComponent(a.id) }, a.username),
+      el(
+        "span",
+        {},
+        el("a", { href: "account.html?id=" + encodeURIComponent(a.id) }, a.username),
+        a.suspended ? " " : null,
+        a.suspended ? badge("Suspended", "warn") : null,
+      ),
       a.displayName || "—",
       a.email || "—",
       formatTime(a.createdAt),

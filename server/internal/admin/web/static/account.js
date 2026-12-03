@@ -50,6 +50,44 @@ async function deleteAccount(acc, button) {
   });
 }
 
+async function suspendAccount(acc, button) {
+  const select = el("select", { id: "suspend-reason" }, REASONS.map(([v, l]) => el("option", { value: v }, l)));
+  const extra = el("div", { className: "field" }, el("label", { for: "suspend-reason" }, "Reason"), select);
+  const ok = await confirmDialog(
+    acc.username + " will not be able to use this server until you lift the suspension. Nothing is deleted: devices, keys and chats stay, and messages wait for them. Devices that are connected now are disconnected.",
+    null,
+    { title: "Suspend account", confirmLabel: "Suspend account", extra, danger: true },
+  );
+  if (!ok) return;
+  await withBusy(button, async () => {
+    try {
+      await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/suspend", { reason: select.value });
+      notice("Account suspended.");
+      await load();
+    } catch (err) {
+      fail(err);
+    }
+  });
+}
+
+async function liftSuspension(acc, button) {
+  const ok = await confirmDialog(
+    acc.username + " will be able to use this server again, on the same devices, with no new sign-in.",
+    null,
+    { title: "Lift suspension", confirmLabel: "Lift suspension" },
+  );
+  if (!ok) return;
+  await withBusy(button, async () => {
+    try {
+      await api("POST", "/admin/api/accounts/" + encodeURIComponent(acc.id) + "/unsuspend", {});
+      notice("Suspension lifted.");
+      await load();
+    } catch (err) {
+      fail(err);
+    }
+  });
+}
+
 function render(acc) {
   clear(root);
   root.removeAttribute("aria-busy");
@@ -57,11 +95,24 @@ function render(acc) {
   const heading = document.querySelector(".topbar h1");
   if (heading) heading.textContent = acc.username;
   const devices = acc.devices || [];
+  if (acc.suspended) {
+    const lift = el("button", { type: "button", className: "primary" }, "Lift suspension");
+    lift.addEventListener("click", () => liftSuspension(acc, lift));
+    root.appendChild(
+      el(
+        "section",
+        { className: "panel suspended-notice", role: "status" },
+        el("h2", {}, "Suspended since " + formatTime(acc.suspendedAt)),
+        el("p", {}, "This account cannot use the server. Its devices, keys and chats are kept."),
+        el("div", { className: "actions start" }, lift),
+      ),
+    );
+  }
   root.appendChild(
     panel(
       "Details",
       definitionList([
-        ["Username", acc.username],
+        ["Username", acc.suspended ? el("span", {}, acc.username, " ", badge("Suspended", "warn")) : acc.username],
         ["Display name", acc.displayName],
         ["Email", acc.email],
         ["Created", formatTime(acc.createdAt)],
@@ -81,6 +132,19 @@ function render(acc) {
     devPanel.appendChild(table("Devices", ["Name", "Type", "Added", "Last seen", "Action"], body));
   }
   root.appendChild(devPanel);
+  if (!acc.suspended) {
+    const sus = el("button", { type: "button", className: "secondary" }, "Suspend account");
+    sus.addEventListener("click", () => suspendAccount(acc, sus));
+    root.appendChild(
+      el(
+        "section",
+        { className: "panel" },
+        el("h2", {}, "Suspend account"),
+        el("p", { className: "muted" }, "Stops this account from using the server. Nothing is deleted, and you can lift it later."),
+        el("div", { className: "actions start" }, sus),
+      ),
+    );
+  }
   const del = el("button", { type: "button", className: "danger" }, "Delete account");
   del.addEventListener("click", () => deleteAccount(acc, del));
   root.appendChild(
