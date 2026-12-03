@@ -5,6 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -90,8 +95,9 @@ fun EmojiPanel(
     onEmoji: (String) -> Unit,
     onBackspace: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The emoji to show; by default those this device can draw. */
+    catalog: Map<EmojiCategory, List<String>> = remember { EmojiCatalog.forThisDevice() },
 ) {
-    val catalog = remember { EmojiCatalog.forThisDevice() }
     val tabs = remember(recent.isEmpty()) {
         (if (recent.isEmpty()) emptyList() else listOf(EmojiCategory.Recent)) + EmojiCategory.entries.filter { it in catalog }
     }
@@ -102,8 +108,17 @@ fun EmojiPanel(
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).semantics { contentDescription = panelLabel }) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
-                for (tab in tabs) CategoryTab(tab, tab == selected) { chosen = tab }
+            // Every category shares the row's width; only when a tab would get narrower than 28dp does the row scroll.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                if (maxWidth / tabs.size >= 28.dp) {
+                    Row(Modifier.fillMaxWidth()) {
+                        for (tab in tabs) CategoryTab(tab, tab == selected, Modifier.weight(1f)) { chosen = tab }
+                    }
+                } else {
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        for (tab in tabs) CategoryTab(tab, tab == selected, Modifier.width(48.dp)) { chosen = tab }
+                    }
+                }
             }
             BackspaceKey(onBackspace)
         }
@@ -126,20 +141,26 @@ fun EmojiPanel(
 }
 
 @Composable
-private fun CategoryTab(category: EmojiCategory, selected: Boolean, onClick: () -> Unit) {
+private fun CategoryTab(category: EmojiCategory, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val label = stringResource(category.label())
     Box(
-        Modifier.padding(horizontal = 2.dp).size(48.dp).clip(CircleShape)
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+        modifier.height(48.dp)
             .semantics { contentDescription = label; this.selected = selected }
             .clickable(role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val glyph = category.glyph()
-        if (glyph == null) {
-            Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Text(glyph, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(
+            Modifier.padding(horizontal = 1.dp).widthIn(max = 40.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(20.dp))
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            val glyph = category.glyph()
+            if (glyph == null) {
+                Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            } else {
+                // Sized in dp so a large font setting does not push the picture out of its tab.
+                Text(glyph, fontSize = with(LocalDensity.current) { 20.dp.toSp() }, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
