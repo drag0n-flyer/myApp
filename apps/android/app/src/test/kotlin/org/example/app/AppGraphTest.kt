@@ -193,8 +193,10 @@ class AppGraphTest {
     @Test
     fun sampleDataSelectsSampleServices() {
         // The launch default is live; only the `sampleData` extra selects the sample services.
-        assertFalse(MainActivity.usesSampleData(android.content.Intent()))
-        assertTrue(MainActivity.usesSampleData(android.content.Intent().putExtra(MainActivity.EXTRA_SAMPLE_DATA, true)))
+        assertFalse(MainActivity.usesSampleData(android.content.Intent(), debuggable = true))
+        assertTrue(MainActivity.usesSampleData(android.content.Intent().putExtra(MainActivity.EXTRA_SAMPLE_DATA, true), debuggable = true))
+        // A release build ignores the extra: any app can send it.
+        assertFalse(MainActivity.usesSampleData(android.content.Intent().putExtra(MainActivity.EXTRA_SAMPLE_DATA, true), debuggable = false))
         val graph = AppGraph(context, sampleData = true, scope = scope, platform = platform())
         assertIs<SampleAccountService>(graph.accountService)
         assertIs<SampleChatStore>(graph.chatStore)

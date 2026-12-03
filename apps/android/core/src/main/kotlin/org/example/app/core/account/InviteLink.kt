@@ -21,7 +21,7 @@ data class InviteLink(val host: String?, val code: String) {
         private fun parseLink(text: String): InviteLink? {
             val uri = try { URI(text) } catch (_: Exception) { return null }
             val name = uri.host
-            if (uri.scheme != "https" || name.isNullOrEmpty()) return null
+            if (uri.scheme?.lowercase() != "https" || name.isNullOrEmpty()) return null
             val host = if (uri.port != -1) "$name:${uri.port}" else name
             val parts = (uri.path ?: "").split('/').filter { it.isNotEmpty() }
             if (parts.size != 2 || parts[0] != "invite") return null

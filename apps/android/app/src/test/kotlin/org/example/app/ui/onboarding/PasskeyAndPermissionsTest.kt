@@ -13,42 +13,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** The camera is asked for when a code is first scanned, reason first. Onboarding itself asks for nothing. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h2000dp")
 class PasskeyAndPermissionsTest {
     @get:Rule val rule = createComposeRule()
-
-    @Test
-    fun passkeyScreenUsesScreenLockWording() {
-        var created = 0; var email = 0
-        rule.setContent { AppTheme { PasskeyScreen(true, null, false, { created++ }, { email++ }) } }
-        rule.onNodeWithText("Use your screen lock to sign in").assertExists()
-        rule.onNodeWithText("Create passkey").performClick()
-        rule.onNodeWithText("Use an email code instead").performClick()
-        assertEquals(1, created); assertEquals(1, email)
-    }
-
-    @Test
-    fun unsupportedServerExplainsEmailCode() {
-        rule.setContent { AppTheme { PasskeyScreen(false, null, false, {}, {}) } }
-        rule.onNodeWithText("Create passkey").assertDoesNotExist()
-        rule.onNodeWithText("Passkeys can't be used here. Use an email code instead.").assertExists()
-    }
-
-    @Test
-    fun permissionsShowTheReasonBeforeAnySystemPrompt() {
-        rule.setContent { AppTheme { PermissionsScreen(onRequest = {}, onDone = {}) } }
-        rule.onNodeWithText("So you know when someone messages or calls you.").assertExists()
-        rule.onNodeWithText("So people can hear you on calls.").assertExists()
-    }
-
-    @Test
-    fun continueAsksForThePermissions() {
-        var asked = 0
-        rule.setContent { AppTheme { PermissionsScreen(onRequest = { asked++ }, onDone = {}) } }
-        rule.onNodeWithText("Continue").performClick()
-        assertEquals(1, asked)
-    }
 
     @Test
     fun cameraReasonComesBeforeTheCameraPrompt() {

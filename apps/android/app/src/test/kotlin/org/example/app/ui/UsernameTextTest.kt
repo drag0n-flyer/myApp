@@ -45,10 +45,9 @@ class UsernameTextTest {
     }
 
     @Test
-    fun hebrewNameInLtrIsIsolatedTogetherWithTheAtSign() {
-        val text = render("ריה", LayoutDirection.Ltr)
-        assertTrue(text.indexOf(rle) in 0 until text.indexOf('@'), "the at sign is inside the isolate: $text")
-        assertTrue(text.indexOf(pdf) > text.indexOf('ה'), text)
-        assertFalse(text.startsWith("@"), "the formatter wraps the whole string: $text")
+    fun aUsernameIsAlwaysLeftToRightEvenWithRightToLeftLetters() {
+        val text = render("ריה", LayoutDirection.Rtl)
+        assertTrue(text.indexOf(lre) in 0 until text.indexOf('@'), "the at sign is inside a left-to-right isolate: $text")
+        assertFalse(text.contains(rle), text)
     }
 }

@@ -11,6 +11,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
@@ -159,6 +164,23 @@ private inline fun <reified T : ViewModel> factory(crossinline make: () -> T) = 
     override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
 }
 
+/**
+ * Asks for the notification permission (Android 13 and later) when the chat list first appears after sign-up. The system
+ * prompt shows once; [onAsked] clears the request so it is never repeated.
+ */
+@Composable
+private fun AskNotificationsOnce(ask: Boolean, onAsked: () -> Unit) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(ask) {
+        if (!ask) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        onAsked()
+    }
+}
+
 @Composable
 fun AppRoot(
     graph: AppGraph,
@@ -176,6 +198,8 @@ fun AppRoot(
         }
         // Onboarding is shown on its own, before anything reads the chat store (the live one needs a signed-in account).
         var onboarding by remember { mutableStateOf(startWithOnboarding ?: (accountState == AccountState.SignedOut)) }
+        // Set when sign-up ends: the chat list then asks for the notification permission, once.
+        var askNotifications by rememberSaveable { mutableStateOf(false) }
         val sessionEnds by graph.sessionEnds.collectAsStateWithLifecycle()
         var seenEnds by remember { mutableIntStateOf(sessionEnds) }
         if (sessionEnds != seenEnds) {
@@ -189,11 +213,11 @@ fun AppRoot(
             LaunchedEffect(graph) { graph.requestedChat.collect { if (it != null) graph.requestedChat.value = null } }
             val vm = viewModel<OnboardingViewModel>(
                 key = "onboarding-$sessionEnds",
-                factory = viewModelFactory { initializer { OnboardingViewModel(graph.accountService, saved = createSavedStateHandle()) } },
+                factory = viewModelFactory { initializer { OnboardingViewModel(graph.accountService, saved = createSavedStateHandle(), latinizer = org.example.app.ui.onboarding.icuLatinizer()) } },
             )
             val opening = rememberCoroutineScope()
             // The signed-in services open off the main thread before the chats show.
-            OnboardingHost(vm, onFinished = { opening.launch { graph.openSession(); onboarding = false } })
+            OnboardingHost(vm, onFinished = { askNotifications = true; opening.launch { graph.openSession(); onboarding = false } })
             return@AppTheme
         }
         var opened by remember(sessionEnds) { mutableStateOf(graph.sampleData || graph.liveSession != null) }
@@ -203,6 +227,7 @@ fun AppRoot(
             Box(Modifier.fillMaxSize())
             return@AppTheme
         }
+        AskNotificationsOnce(askNotifications) { askNotifications = false }
         // Disappearing messages: swept at start, on foreground and at each next expiry; notifications of swept chats go.
         val sweepContext = LocalContext.current
         // With mixed lines (some expire, some stay) nothing times the notification out, so a line that expired stays
@@ -345,6 +370,10 @@ fun AppRoot(
             },
         )
         val call by callVm.call.collectAsStateWithLifecycle()
+        // The first call asks for the microphone (and the camera for video) before anything starts.
+        val callAccess = org.example.app.ui.call.rememberCallAccess()
+        val startCall: (String, Boolean) -> Unit = { id, video -> callAccess.access.run(video) { callVm.start(id, video) } }
+        org.example.app.ui.call.CallAccessDialog(callAccess)
         // A server with calls off: no call screen, only this message over the screen the call was started from.
         // A suspended account says so in the same place, with the sentence the chat list shows.
         val noCallReason = (call?.phase as? CallPhase.Ended)?.reason?.takeIf {
@@ -401,7 +430,7 @@ fun AppRoot(
                                     ChatInfoScreen(
                                         graph.chatStore, id,
                                         onBack = { paneInfo = false },
-                                        onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                                        onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                                         // Search goes back to the chat through ChatSearchRequests, which the chat takes.
                                         onSearch = {},
                                         onBlocked = { paneInfo = false; paneChat = null },
@@ -419,7 +448,7 @@ fun AppRoot(
                                         vm, myId = graph.chatStore.me.id,
                                         onBack = { paneChat = null },
                                         onOpenInfo = { paneInfo = true },
-                                        onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                                        onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                                         onAccept = { graph.chatStore.accept(id) },
                                         onBlock = { contactId -> graph.chatStore.block(contactId); paneChat = null },
                                         onReport = { graph.chatStore.report(id) },
@@ -445,7 +474,7 @@ fun AppRoot(
                         )
                     } else if (tab == MainTab.Calls) {
                         val vm = viewModel<CallHistoryViewModel>(factory = factory { CallHistoryViewModel(graph.chatStore) })
-                        CallHistoryScreen(vm, onCall = callVm::start)
+                        CallHistoryScreen(vm, onCall = startCall)
                     } else if (tab == MainTab.Contacts) {
                         val context = LocalContext.current
                         val me by graph.chatStore.meState.collectAsStateWithLifecycle()
@@ -627,7 +656,7 @@ fun AppRoot(
                     vm, myId = graph.chatStore.me.id,
                     onBack = { nav.popBackStack() },
                     onOpenInfo = { nav.navigate("chatinfo/$id") },
-                    onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                    onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                     onAccept = { graph.chatStore.accept(id) },
                     onBlock = { contactId ->
                         graph.chatStore.block(contactId)
@@ -645,7 +674,7 @@ fun AppRoot(
                 ChatInfoScreen(
                     graph.chatStore, id,
                     onBack = { nav.popBackStack() },
-                    onCall = if (graph.callsAvailable) { video -> callVm.start(id, video) } else null,
+                    onCall = if (graph.callsAvailable) { video -> startCall(id, video) } else null,
                     onSearch = {},
                     onBlocked = { nav.popBackStack(MAIN, inclusive = false) },
                     onOpenGallery = { nav.navigate("gallery/$id") },

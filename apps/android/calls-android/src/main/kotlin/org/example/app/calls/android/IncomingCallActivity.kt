@@ -19,6 +19,9 @@ class IncomingCallActivity : Activity() {
         const val ACTION_DECLINE = "org.example.app.calls.DECLINE"
         const val ACTION_HANG_UP = "org.example.app.calls.HANG_UP"
 
+        /** Answer from the notification needs the microphone; without it the app's call screen opens and asks. */
+        fun answersWithoutAsking(microphoneGranted: Boolean): Boolean = microphoneGranted
+
         fun intent(context: Context, action: String, call: CallInfo): Intent =
             Intent(context, IncomingCallActivity::class.java)
                 .setAction(action)
@@ -45,7 +48,8 @@ class IncomingCallActivity : Activity() {
         val engine = CallsRuntime.engine
         when (intent?.action) {
             ACTION_ANSWER -> {
-                engine?.answer(call.video)
+                val mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (answersWithoutAsking(mic)) engine?.answer(call.video)
                 openApp(call)
             }
             ACTION_DECLINE -> engine?.decline()

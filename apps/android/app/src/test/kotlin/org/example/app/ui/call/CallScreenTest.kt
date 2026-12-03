@@ -248,6 +248,8 @@ class CallScreenTest {
         rule.onNodeWithText("Riya").assertIsDisplayed()
         rule.onNodeWithText("Incoming call").assertIsDisplayed()
         rule.onNodeWithContentDescription("Decline").assertIsDisplayed()
+        // Answering asks for the microphone first; with it granted the call connects.
+        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         rule.onNodeWithContentDescription("Answer").performClick()
         assertEquals(CallPhase.Active, engine.state.value!!.phase)
     }

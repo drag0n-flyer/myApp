@@ -1,9 +1,12 @@
 package org.example.app.ui.call
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +27,24 @@ import org.example.app.ui.theme.AppTheme
 class LockScreenCallActivity : ComponentActivity() {
     private var call: CallInfo? = null
 
+    // Answering asks for the microphone (and the camera for video) first; a refusal leaves the call ringing.
+    private val pendingPermission = arrayOfNulls<(Boolean) -> Unit>(1)
+    @android.annotation.SuppressLint("InvalidFragmentVersionForActivityResult") // an Activity, no Fragment is involved
+    private val permissionLauncher =registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val callback = pendingPermission[0]
+        pendingPermission[0] = null
+        callback?.invoke(ok)
+    }
+    private val blocked = mutableStateOf<CallAccessKind?>(null)
+    private val access = CallAccess(
+        isGranted = { holds(it) },
+        request = { kind, result ->
+            pendingPermission[0] = result
+            permissionLauncher.launch(if (kind == CallAccessKind.Microphone) Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA)
+        },
+        onBlocked = { blocked.value = it },
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -39,6 +60,7 @@ class LockScreenCallActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 IncomingCallContent(name = name, onDecline = ::decline, onAnswer = ::answer, colorKey = info.contact.id)
+                CallAccessDialog(CallAccessHolder(access, blocked))
             }
         }
         watchRinging()
@@ -46,7 +68,12 @@ class LockScreenCallActivity : ComponentActivity() {
 
     private fun answer() {
         val info = call ?: return
+        access.run(info.video, answering = true) { answerNow(info, cameraOn = it) }
+    }
+
+    private fun answerNow(info: CallInfo, cameraOn: Boolean) {
         CallsRuntime.engine?.answer(info.video)
+        if (!cameraOn) CallsRuntime.engine?.setVideo(false)
         startActivity(
             Intent(this, MainActivity::class.java)
                 .putExtra(CallExtras.CALL_ID, info.callId)

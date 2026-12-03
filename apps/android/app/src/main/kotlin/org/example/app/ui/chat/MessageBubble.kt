@@ -144,6 +144,8 @@ fun MessageBubble(
     liveChanges: Boolean = true,
     /** Applied to the bubble alone (not the row around it): the lift while its menu is open. */
     bubbleModifier: Modifier = Modifier,
+    /** How much of the available width a bubble may take. */
+    maxWidthFraction: Float = MAX_WIDTH_FRACTION,
 ) {
     val content = message.content
     if (content is MessageContent.System) {
@@ -191,7 +193,7 @@ fun MessageBubble(
             }
             Box(
                 bubbleModifier
-                    .capWidth(MAX_WIDTH_FRACTION, MAX_BUBBLE_WIDTH)
+                    .capWidth(maxWidthFraction, MAX_BUBBLE_WIDTH)
                     .drawBehind { if (runFirst) drawTail(fill, isOwn != rtl, TAIL_SIZE.toPx()) },
             ) {
                 // A text bubble changes size when it is edited or deleted: it moves to its new size, it does not jump.

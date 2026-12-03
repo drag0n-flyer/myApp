@@ -28,13 +28,14 @@ import org.example.app.core.account.DevicePlatform
 import org.example.app.core.account.LinkCode
 import org.example.app.core.account.LinkRequest
 import org.example.app.core.account.SampleAccountService
-import org.example.app.ui.onboarding.InviteCodeScreen
-import org.example.app.ui.onboarding.JoinServerScreen
+import org.example.app.ui.onboarding.EmailScreen
+import org.example.app.ui.onboarding.InviteScreen
+import org.example.app.ui.onboarding.NameScreen
+import org.example.app.ui.onboarding.SignUpDraft
 import org.example.app.ui.onboarding.LinkApprovalScreen
 import org.example.app.ui.onboarding.LinkDeviceScreen
 import org.example.app.ui.onboarding.LostDeviceScreen
 import org.example.app.ui.onboarding.PasskeyScreen
-import org.example.app.ui.onboarding.PermissionsScreen
 import org.example.app.ui.onboarding.VerifyEmailScreen
 import org.example.app.ui.settings.CallsAudioScreen
 import org.example.app.ui.settings.ChatFoldersScreen
@@ -78,7 +79,6 @@ import org.example.app.ui.contacts.ContactsScreen
 import org.example.app.ui.contacts.MessageRequestsScreen
 import org.example.app.ui.allLabels
 import org.example.app.ui.msg
-import org.example.app.ui.onboarding.CreateAccountScreen
 import org.example.app.ui.onboarding.WelcomeScreen
 import org.example.app.ui.settings.PrivacyScreen
 import org.example.app.ui.settings.SettingsScreen
@@ -187,9 +187,11 @@ class AccessibilityTest {
 
     @Test fun privacy() = screen { PrivacyScreen(SettingsStore(), SampleChatStore(), org.example.app.ui.lock.AppLock({ org.example.app.core.settings.UserSettings() }), org.example.app.ui.lock.SampleDeviceAuth(), saveFindByEmail = {}, loadFindByEmail = { null }, onBack = {}) }
 
-    @Test fun welcome() = screen { WelcomeScreen(canCreateAccount = true, onGetStarted = {}, onHaveAccount = {}) }
+    @Test fun welcome() = screen { WelcomeScreen(canCreateAccount = true, busy = false, error = null, onGetStarted = {}, onHaveAccount = {}, onOtherServer = {}) }
 
-    @Test fun createAccount() = screen { CreateAccountScreen("home.example.org", null, null, false, {}, { _, _, _ -> }) }
+    @Test fun name() = screen { NameScreen(SignUpDraft("Shimul", "shimul"), org.example.app.core.account.UsernameCheck.Available, null, {}, {}, {}) }
+
+    @Test fun email() = screen { EmailScreen("", null, false, {}, {}) }
 
     @Test fun callControls() {
         val engine = SimulatedCallEngine(server, CallSettings(), NetworkType.Wifi)
@@ -235,30 +237,32 @@ class AccessibilityTest {
 
     @Test fun callScreen() { val vm = callVm(); screen(withLifecycle { org.example.app.ui.call.CallScreen(vm, ticking = false) }) }
 
-    @Test fun welcomeWithoutAccountCreation() = screen { WelcomeScreen(canCreateAccount = false, onGetStarted = {}, onHaveAccount = {}) }
+    @Test fun welcomeWithoutAccountCreation() = screen { WelcomeScreen(canCreateAccount = false, busy = false, error = null, onGetStarted = {}, onHaveAccount = {}, onOtherServer = {}) }
 
-    @Test fun joinServer() = screen { JoinServerScreen(null, {}, { true }, {}, scanner = { Text("scanner") }) }
+    @Test fun invite() = screen { InviteScreen(null, false, null, false, false, {}, {}, {}, scanner = { Text("scanner") }) }
 
-    @Test fun inviteCode() = screen { InviteCodeScreen(null, false) {} }
+    @Test fun otherServer() = screen { InviteScreen(null, true, null, false, false, {}, {}, {}, scanner = { Text("scanner") }) }
 
-    @Test fun verifyEmail() = screen { VerifyEmailScreen(null, false) {} }
+    @Test fun otherServerWithChip() = screen { InviteScreen("chat.example.net", true, null, false, false, {}, {}, {}, scanner = { Text("scanner") }) }
+
+    @Test fun verifyEmail() = screen { VerifyEmailScreen("a@example.com", null, false) {} }
 
     @Test fun passkey() = screen { PasskeyScreen(true, null, false, {}, {}) }
 
     @Test fun passkeyWithoutSupport() = screen { PasskeyScreen(false, null, false, {}, {}) }
 
-    @Test fun permissions() = screen { PermissionsScreen(onRequest = {}, onDone = {}) }
+    @Test fun lostDevice() = screen { LostDeviceScreen(false, false, null, false, {}, {}, {}, {}, { _, _ -> }) }
 
-    @Test fun lostDevice() = screen { LostDeviceScreen(false, null, false, {}, {}, { _, _ -> }) }
+    @Test fun lostDeviceEmail() = screen { LostDeviceScreen(false, true, null, false, {}, {}, {}, {}, { _, _ -> }) }
 
-    @Test fun lostDeviceCodeSent() = screen { LostDeviceScreen(true, null, false, {}, {}, { _, _ -> }) }
+    @Test fun lostDeviceCodeSent() = screen { LostDeviceScreen(true, true, null, false, {}, {}, {}, {}, { _, _ -> }) }
 
     @Test fun linkDevice() = screen {
-        LinkDeviceScreen("home.example.org", LinkCode("https://home.example.org/link/a#b", Instant.now()), false, null, canCreateAccount = true, onNewCode = {}, onChangeServer = {}, onNoOldDevice = {})
+        LinkDeviceScreen("home.example.org", true, LinkCode("https://home.example.org/link/a#b", Instant.now()), false, null, canCreateAccount = true, onNewCode = {}, onChangeServer = {}, onNoOldDevice = {})
     }
 
     @Test fun linkDeviceExpired() = screen {
-        LinkDeviceScreen("home.example.org", LinkCode("https://home.example.org/link/a#b", Instant.now()), true, null, canCreateAccount = true, onNewCode = {}, onChangeServer = {}, onNoOldDevice = {})
+        LinkDeviceScreen("home.example.org", true, LinkCode("https://home.example.org/link/a#b", Instant.now()), true, null, canCreateAccount = true, onNewCode = {}, onChangeServer = {}, onNoOldDevice = {})
     }
 
     @Test fun linkApproval() = screen {

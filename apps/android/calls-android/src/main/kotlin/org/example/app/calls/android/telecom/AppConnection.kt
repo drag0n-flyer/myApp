@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 import org.example.app.calls.android.CallExtras
 import org.example.app.calls.android.CallInfo
 import org.example.app.calls.android.CallsRuntime
+import org.example.app.calls.android.IncomingCallActivity
 import org.example.app.core.calls.CallEndReason
 
 /**
@@ -31,12 +32,15 @@ class AppConnection(private val context: Context, val call: CallInfo) : Connecti
         AppConnections.showIncomingUi?.invoke(call)
     }
 
-    override fun onAnswer() {
-        CallsRuntime.engine?.answer(call.video)
-    }
+    override fun onAnswer() = answer(call.video)
 
-    override fun onAnswer(videoState: Int) {
-        CallsRuntime.engine?.answer(call.video && VideoProfile.isVideo(videoState))
+    override fun onAnswer(videoState: Int) = answer(call.video && VideoProfile.isVideo(videoState))
+
+    /** Without the microphone the call is not answered here: the app's call screen opens and asks first. */
+    private fun answer(video: Boolean) {
+        val mic = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (IncomingCallActivity.answersWithoutAsking(mic)) CallsRuntime.engine?.answer(video)
+        else context.startActivity(IncomingCallActivity.intent(context, IncomingCallActivity.ACTION_OPEN, call))
     }
 
     override fun onReject() {
