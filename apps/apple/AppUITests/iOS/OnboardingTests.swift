@@ -88,9 +88,16 @@ final class OnboardingTests: XCTestCase {
     func testUsernameTaken() {
         let app = XCUIApplication.launched(skipOnboarding: false)
         passInvite(app)
-        type(app, "account.name", "Riya")   // suggests "riya", which the sample server says is taken
+        type(app, "account.name", "Riya")   // the suggestion "riya" is taken, so the app moves on to digits
         XCTAssertTrue(app.element("name.chip").waitToExist())
         app.element("name.chip").tap()
+        let field = app.textFields["account.username"]
+        XCTAssertTrue(field.waitToExist())
+        field.tap()
+        if let current = field.value as? String, !current.isEmpty {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        }
+        field.typeText("riya")
         XCTAssertTrue(app.staticTexts["Taken"].waitToExist())
         XCTAssertFalse(app.element("name.continue").isEnabled)
     }

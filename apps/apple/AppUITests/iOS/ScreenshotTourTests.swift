@@ -95,17 +95,21 @@ final class ScreenshotTourTests: XCTestCase {
         }
         guard tourTap(app.element("welcome.start")), app.element("invite.field").waitForExistence(timeout: 8) else { return }
         shot("\(prefix)-invite")
+        app.textFields["invite.field"].tap()
         app.textFields["invite.field"].typeText("BETA-2026")
         guard tourTap(app.element("invite.submit")), app.textFields["account.name"].waitForExistence(timeout: 8) else { return }
         shot("\(prefix)-name-empty")
+        app.textFields["account.name"].tap()
         app.textFields["account.name"].typeText("Shimul")
         _ = app.element("name.chip").waitForExistence(timeout: 8)
         shot("\(prefix)-name")
         guard tourTap(app.element("name.continue")), app.textFields["account.email"].waitForExistence(timeout: 8) else { return }
         shot("\(prefix)-email")
+        app.textFields["account.email"].tap()
         app.textFields["account.email"].typeText("shimul@example.com")
         guard tourTap(app.element("email.continue")), app.textFields["verify.field"].waitForExistence(timeout: 8) else { return }
         shot("\(prefix)-code")
+        app.textFields["verify.field"].tap()
         app.textFields["verify.field"].typeText("123456")
         if app.element("passkey.create").waitForExistence(timeout: 8) { shot("\(prefix)-passkey") }
     }

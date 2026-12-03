@@ -7,8 +7,11 @@ import SwiftUI
 struct WelcomeChatView: View {
     /// Rounded bottom corners (the phone's welcome screen); the Mac pane is a plain rectangle.
     var roundedBottom = true
+    /// The phone repeats about every 10 seconds; the Mac pane plays once and holds (no loop beside a form).
+    var loops = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var shown = 0
     @State private var read = false
     @State private var hearted = false
@@ -39,7 +42,7 @@ struct WelcomeChatView: View {
         .clipped()
         .accessibilityHidden(true)
         .allowsHitTesting(false)
-        .task { await play() }
+        .task(id: scenePhase == .active) { await play() }
     }
 
     private var wallpaper: some View {
@@ -116,20 +119,24 @@ struct WelcomeChatView: View {
     // MARK: Animation
 
     private func play() async {
-        if reduceMotion {
+        // Under UI tests the picture is final and still: an endless animation would keep the app from settling.
+        let underTest = ProcessInfo.processInfo.arguments.contains("-uiTesting")
+        if reduceMotion || underTest {
             shown = 4
             read = true
             hearted = true
             return
         }
-        while !Task.isCancelled {
+        guard scenePhase == .active else { return }
+        repeat {
             await playRound()
-        }
+        } while loops && !Task.isCancelled
     }
 
     private func playRound() async {
         var elapsed = 0.0
         for (time, beat) in Self.schedule {
+            if !loops, case .callOut = beat { return }   // hold the finished conversation
             try? await Task.sleep(for: .seconds(time - elapsed))
             if Task.isCancelled { return }
             elapsed = time

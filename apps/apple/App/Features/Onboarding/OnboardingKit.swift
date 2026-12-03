@@ -94,7 +94,21 @@ struct OnboardingStepLayout<Content: View, Primary: View, Secondary: View>: View
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { phoneActions }
         .background(.background)
+        #if os(iOS)
+        .simultaneousGesture(edgeSwipeBack)
+        #endif
     }
+
+    #if os(iOS)
+    /// A swipe from the leading edge does what the Back button does on this screen.
+    private var edgeSwipeBack: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onEnded { value in
+                guard value.startLocation.x < 24, value.translation.width > 80 else { return }
+                back()
+            }
+    }
+    #endif
 
     private var phoneBody: some View {
         VStack(alignment: centered ? .center : .leading, spacing: 20) {
