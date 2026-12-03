@@ -11,6 +11,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 fun AppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalDarkTheme provides darkTheme,
+        LocalReduceMotion provides rememberReduceMotionSetting(),
         LocalAppColors provides if (darkTheme) AppColorsDefaults.Dark else AppColorsDefaults.Light,
     ) {
         MaterialTheme(

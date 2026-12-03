@@ -54,4 +54,17 @@ extension XCUIElement {
         }
         return waitToExist(2)
     }
+
+    /// Scrolls until the element is also clear of the tab bar. `scrollToExist` stops as soon as the element is in
+    /// the tree, which can be under the bar, and a tap there lands on the bar and leaves the screen.
+    func scrollToTap(in app: XCUIApplication, maxSwipes: Int = 4) -> Bool {
+        guard scrollToExist(in: app) else { return false }
+        let bar = app.tabBars.firstMatch
+        for _ in 0..<maxSwipes {
+            let limit = bar.exists ? bar.frame.minY : app.frame.maxY
+            if frame.maxY <= limit - 8 { return true }
+            app.swipeUp()
+        }
+        return exists
+    }
 }

@@ -1,5 +1,16 @@
 package org.example.app.ui.call
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalHapticFeedback
+import org.example.app.ui.theme.Haptics
+import org.example.app.ui.theme.Motion
+import org.example.app.ui.theme.pressScale
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,17 +75,17 @@ fun CallControls(
         if (call.isVideoCall && call.isVideoOn) {
             if (canFlip) CallControl(stringResource(R.string.call_ctrl_flip), R.drawable.ic_sync, onClick = onFlip, modifier = item())
         } else {
-            CallControl(stringResource(R.string.call_ctrl_speaker), R.drawable.ic_volume_up, isOn = call.isSpeakerOn, onClick = onSpeaker, modifier = item())
+            CallControl(stringResource(R.string.call_ctrl_speaker), R.drawable.ic_volume_up, isOn = call.isSpeakerOn, onClick = onSpeaker, modifier = item(), toggle = true)
         }
         CallControl(
             stringResource(if (call.isMuted) R.string.call_ctrl_unmute else R.string.call_ctrl_mute),
             if (call.isMuted) R.drawable.ic_mic_off else R.drawable.ic_mic,
-            isOn = call.isMuted, onClick = onMute, modifier = item(),
+            isOn = call.isMuted, onClick = onMute, modifier = item(), toggle = true,
         )
         CallControl(
             stringResource(R.string.call_ctrl_video),
             if (call.isVideoOn) R.drawable.ic_videocam else R.drawable.ic_videocam_off,
-            isOn = call.isVideoOn, onClick = onVideo, modifier = item(),
+            isOn = call.isVideoOn, onClick = onVideo, modifier = item(), toggle = true,
         )
         CallControl(stringResource(R.string.call_ctrl_data), R.drawable.ic_data_usage, onClick = onData, modifier = item())
         CallControl(stringResource(R.string.call_ctrl_end), R.drawable.ic_call_end, tint = EndRed, onClick = onEnd, modifier = item(), buttonSize = 64.dp)
@@ -107,25 +118,36 @@ fun CallControl(
     isOn: Boolean = false,
     tint: Color? = null,
     buttonSize: androidx.compose.ui.unit.Dp = 56.dp,
+    /** A button that switches something on or off (mute, speaker, camera): it gives a light tap, and its icon and fill change quickly. */
+    toggle: Boolean = false,
 ) {
-    val fill = tint ?: if (isOn) Color.White else Color.White.copy(alpha = 0.20f)
-    val content = if (tint == null && isOn) Color.Black else Color.White
+    val reduce = rememberReduceMotion()
+    val haptic = LocalHapticFeedback.current
+    val press = remember { MutableInteractionSource() }
+    val fillTarget = tint ?: if (isOn) Color.White else Color.White.copy(alpha = 0.20f)
+    val fill by animateColorAsState(fillTarget, Motion.quick(reduce), label = "callFill")
+    val content by animateColorAsState(if (tint == null && isOn) Color.Black else Color.White, Motion.quick(reduce), label = "callIcon")
+    val act = { if (toggle) Haptics.toggle(haptic, !isOn); onClick() }
     Column(
         modifier
             .defaultMinSize(minHeight = 48.dp)
+            .pressScale(press, 0.94f)
             .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = press, indication = LocalIndication.current, role = Role.Button, onClick = act)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
                 selected = isOn
-                onClick { onClick(); true }
+                onClick { act(); true }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(Modifier.size(buttonSize).background(fill, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = content)
+            // Mic and mic-off, camera and camera-off turn into each other with a quick cross-fade.
+            Crossfade(icon, animationSpec = Motion.quick(reduce), label = "callIconSwap") { res ->
+                Icon(painterResource(res), contentDescription = null, tint = content)
+            }
         }
         Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }

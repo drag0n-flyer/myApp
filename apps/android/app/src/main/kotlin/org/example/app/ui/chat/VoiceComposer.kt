@@ -1,5 +1,14 @@
 package org.example.app.ui.chat
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import org.example.app.ui.theme.rememberReduceMotion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -92,10 +101,17 @@ internal fun MicButton(enabled: Boolean, ui: VoiceUi, onActivate: () -> Unit, on
     val activate by rememberUpdatedState(onActivate)
     val across by rememberUpdatedState(onAcross)
     val willLock = (ui.state as? CaptureState.Recording)?.phase == VoiceGesture.State.willLock
+    // While the finger is down a soft ring pulses out from the button (drawn, so it neither moves nor catches touches).
+    val pulse = recordingPulse(ui.holding, 1000)
+    val ringColor = MaterialTheme.colorScheme.error
     Box(
         Modifier
             .size(48.dp)
             .alpha(if (enabled) 1f else 0.38f)
+            .drawBehind {
+                val p = pulse?.value ?: return@drawBehind
+                drawCircle(ringColor.copy(alpha = 0.35f * (1f - p)), radius = size.minDimension / 2f * (1f + 0.6f * p))
+            }
             .background(if (ui.holding) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, CircleShape)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
@@ -152,6 +168,27 @@ internal fun MicButton(enabled: Boolean, ui: VoiceUi, onActivate: () -> Unit, on
 
 private const val LOCK_GLYPH_OFFSET = 72
 
+/** A 0 to 1 value that repeats every [periodMs] while [active] (the recording pulse); null when idle or when motion is reduced. Read it while drawing. */
+@Composable
+internal fun recordingPulse(active: Boolean, periodMs: Int): androidx.compose.runtime.State<Float>? {
+    if (!active || rememberReduceMotion()) return null
+    return rememberInfiniteTransition(label = "recordingPulse").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(periodMs, easing = LinearEasing), RepeatMode.Restart), label = "recordingPulseValue",
+    )
+}
+
+/** The red dot of a recording, breathing while it records. */
+@Composable
+private fun RecordingDot() {
+    val pulse = recordingPulse(true, 1000)
+    Box(
+        Modifier.size(10.dp)
+            .graphicsLayer { alpha = 1f - 0.65f * (1f - kotlin.math.abs(2f * (pulse?.value ?: 0f) - 1f)) }
+            .background(MaterialTheme.colorScheme.error, CircleShape),
+    )
+}
+
 /** While the finger is down: a red dot, the time, the level meter and "Slide to cancel", which fades as the finger moves. */
 @Composable
 internal fun HoldBar(recording: CaptureState.Recording, across: Float, modifier: Modifier = Modifier) {
@@ -160,7 +197,7 @@ internal fun HoldBar(recording: CaptureState.Recording, across: Float, modifier:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.error, CircleShape))
+        RecordingDot()
         Text(voiceClock((recording.seconds * 1000).toInt()), style = MaterialTheme.typography.bodyMedium)
         LevelMeter(recording.levels, Modifier.weight(1f))
         Text(
@@ -201,7 +238,7 @@ internal fun LockedBar(recording: CaptureState.Recording, ui: VoiceUi, modifier:
         IconButton(onClick = ui.onDelete, enabled = !recording.stopping) {
             Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.voice_delete))
         }
-        Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.error, CircleShape))
+        RecordingDot()
         Text(voiceClock((recording.seconds * 1000).toInt()), style = MaterialTheme.typography.bodyMedium)
         LevelMeter(recording.levels, Modifier.weight(1f))
         Icon(

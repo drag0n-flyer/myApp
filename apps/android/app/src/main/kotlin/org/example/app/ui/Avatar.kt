@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +47,9 @@ fun Avatar(name: String, size: Dp = 40.dp, modifier: Modifier = Modifier, colorK
     val tile = AvatarTiles.tileFor(colorKey, isDarkTheme())
     val profiles = LocalProfilePhotos.current
     val photoBytes = if (profiles != null && colorKey != null) profiles.collectAsState().value[colorKey]?.photo else null
-    val photo: ImageBitmap? by produceState<ImageBitmap?>(null, photoBytes) {
+    // A photo that is already decoded (the chat header showed it a moment ago) is there on the first frame: no letter flash.
+    val warm = remember(photoBytes) { photoBytes?.let { ProfilePhotoCache.cached(it)?.asImageBitmap() } }
+    val photo: ImageBitmap? by produceState<ImageBitmap?>(warm, photoBytes) {
         value = if (photoBytes == null) null else withContext(Dispatchers.Default) { ProfilePhotoCache.get(photoBytes)?.asImageBitmap() }
     }
     val shown = photo
