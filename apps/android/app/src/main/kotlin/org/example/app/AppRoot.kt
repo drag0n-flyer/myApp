@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
@@ -149,6 +154,23 @@ private inline fun <reified T : ViewModel> factory(crossinline make: () -> T) = 
     override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
 }
 
+/**
+ * Asks for the notification permission (Android 13 and later) when the chat list first appears after sign-up. The system
+ * prompt shows once; [onAsked] clears the request so it is never repeated.
+ */
+@Composable
+private fun AskNotificationsOnce(ask: Boolean, onAsked: () -> Unit) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(ask) {
+        if (!ask) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        onAsked()
+    }
+}
+
 @Composable
 fun AppRoot(
     graph: AppGraph,
@@ -165,6 +187,8 @@ fun AppRoot(
         }
         // Onboarding is shown on its own, before anything reads the chat store (the live one needs a signed-in account).
         var onboarding by remember { mutableStateOf(startWithOnboarding ?: (accountState == AccountState.SignedOut)) }
+        // Set when sign-up ends: the chat list then asks for the notification permission, once.
+        var askNotifications by rememberSaveable { mutableStateOf(false) }
         val sessionEnds by graph.sessionEnds.collectAsStateWithLifecycle()
         var seenEnds by remember { mutableIntStateOf(sessionEnds) }
         if (sessionEnds != seenEnds) {
@@ -182,7 +206,7 @@ fun AppRoot(
             )
             val opening = rememberCoroutineScope()
             // The signed-in services open off the main thread before the chats show.
-            OnboardingHost(vm, onFinished = { opening.launch { graph.openSession(); onboarding = false } })
+            OnboardingHost(vm, onFinished = { askNotifications = true; opening.launch { graph.openSession(); onboarding = false } })
             return@AppTheme
         }
         var opened by remember(sessionEnds) { mutableStateOf(graph.sampleData || graph.liveSession != null) }
@@ -192,6 +216,7 @@ fun AppRoot(
             Box(Modifier.fillMaxSize())
             return@AppTheme
         }
+        AskNotificationsOnce(askNotifications) { askNotifications = false }
         // Disappearing messages: swept at start, on foreground and at each next expiry; notifications of swept chats go.
         val sweepContext = LocalContext.current
         // With mixed lines (some expire, some stay) nothing times the notification out, so a line that expired stays

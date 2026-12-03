@@ -43,7 +43,9 @@ class MainActivity : FragmentActivity() {
         chatIdFrom(intent)?.let { graph.requestedChat.value = it }
         // A recreation (rotation) gets the same intent again: that link was already taken.
         if (savedInstanceState == null) contactLinkFrom(intent)?.let { graph.pendingLink.offer(it) }
-        setContent { AppRoot(graph) }
+        // UI tests and screenshots on sample data can start at the welcome screen instead of the chats.
+        val onboarding = graph.sampleData && intent.getBooleanExtra(EXTRA_ONBOARDING, false)
+        setContent { AppRoot(graph, startWithOnboarding = if (onboarding) true else null) }
     }
 
     /** Recents and screenshots show nothing while app lock is on: FLAG_SECURE, set before the first frame and kept in step. */
@@ -86,6 +88,9 @@ class MainActivity : FragmentActivity() {
 
         /** With sample data: start with app lock on (UI tests). */
         const val EXTRA_APP_LOCK = "appLock"
+
+        /** With sample data: start with onboarding (UI tests, screenshots). */
+        const val EXTRA_ONBOARDING = "onboarding"
 
         /** The live services unless the launch asks for sample data (UI tests). */
         fun usesSampleData(intent: android.content.Intent): Boolean = intent.getBooleanExtra(EXTRA_SAMPLE_DATA, false)

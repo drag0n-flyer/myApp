@@ -7,7 +7,7 @@ sealed interface ServerChoice {
 }
 
 enum class OnboardingStep {
-    Welcome, Invite, Name, Email, VerifyEmail, CreatePasskey, Done, LinkDevice, LostDevice
+    Welcome, Invite, OtherServer, Name, Email, VerifyEmail, CreatePasskey, Done, LinkDevice, LostDevice
 }
 
 /** Where a sign-up step sits on this person's path: [index] of [total], both counted from 1. */
@@ -16,7 +16,7 @@ data class SignUpProgress(val index: Int, val total: Int) {
 }
 
 /**
- * Welcome and sign-up steps: Welcome, Invite (only when needed), Name, Email, VerifyEmail, CreatePasskey (only when passkeys
+ * Welcome and sign-up steps: Welcome, Invite (only when the server needs one) or OtherServer (a typed address), Name, Email, VerifyEmail, CreatePasskey (only when passkeys
  * work), Done. iPhone and Android create accounts; the Mac only links.
  */
 class OnboardingFlow(val platform: DevicePlatform) {
@@ -28,6 +28,9 @@ class OnboardingFlow(val platform: DevicePlatform) {
 
     val canCreateAccount: Boolean get() = platform != DevicePlatform.Mac
 
+    /** How many steps lie behind this one; falls when the person goes back. */
+    val depth: Int get() = history.size
+
     /**
      * "Get started". The invite step is skipped when an invite link already named the server and code, or when the default
      * server needs no invite ([requiresInvite] false).
@@ -35,6 +38,11 @@ class OnboardingFlow(val platform: DevicePlatform) {
     fun getStarted(requiresInvite: Boolean = false) {
         if (step != OnboardingStep.Welcome || !canCreateAccount) return
         go(if (server is ServerChoice.Invite || !requiresInvite) OnboardingStep.Name else OnboardingStep.Invite)
+    }
+
+    /** "Other server" on Welcome: the Invite screen in address mode. */
+    fun otherServer() {
+        if (step == OnboardingStep.Welcome && canCreateAccount) go(OnboardingStep.OtherServer)
     }
 
     fun alreadyHaveAccount() {
@@ -49,7 +57,7 @@ class OnboardingFlow(val platform: DevicePlatform) {
     fun inviteLinkOpened(link: InviteLink) {
         when (step) {
             OnboardingStep.Welcome -> server = ServerChoice.Invite(link)
-            OnboardingStep.Invite -> { server = ServerChoice.Invite(link); go(OnboardingStep.Name) }
+            OnboardingStep.Invite, OnboardingStep.OtherServer -> { server = ServerChoice.Invite(link); go(OnboardingStep.Name) }
             else -> {}
         }
     }
@@ -59,17 +67,20 @@ class OnboardingFlow(val platform: DevicePlatform) {
      * for that server's code.
      */
     fun serverChosen(host: String, requiresInvite: Boolean) {
-        if (step != OnboardingStep.Invite) return
+        if (step != OnboardingStep.Invite && step != OnboardingStep.OtherServer) return
         server = ServerChoice.Address(host)
         if (!requiresInvite) go(OnboardingStep.Name)
     }
 
     /** The server chip on Invite was removed: back to the default server. */
     fun serverCleared() {
-        if (step == OnboardingStep.Invite) server = null
+        if (step == OnboardingStep.Invite || step == OnboardingStep.OtherServer) server = null
     }
 
-    fun inviteAccepted() = advance(OnboardingStep.Invite, OnboardingStep.Name)
+    fun inviteAccepted() {
+        advance(OnboardingStep.Invite, OnboardingStep.Name)
+        advance(OnboardingStep.OtherServer, OnboardingStep.Name)
+    }
     fun nameEntered() = advance(OnboardingStep.Name, OnboardingStep.Email)
     fun accountSubmitted() = advance(OnboardingStep.Email, OnboardingStep.VerifyEmail)
     fun emailVerified() = advance(OnboardingStep.VerifyEmail, OnboardingStep.CreatePasskey)
@@ -105,13 +116,15 @@ class OnboardingFlow(val platform: DevicePlatform) {
 
     /** The bar beside Back on a sign-up step, or null elsewhere. [passkeyAvailable] says whether the last step is on the path. */
     fun progress(passkeyAvailable: Boolean): SignUpProgress? {
-        val withInvite = step == OnboardingStep.Invite || OnboardingStep.Invite in history
+        // Invite and Other server are the same slot on the path.
+        val at0 = if (step == OnboardingStep.OtherServer) OnboardingStep.Invite else step
+        val withInvite = at0 == OnboardingStep.Invite || OnboardingStep.Invite in history || OnboardingStep.OtherServer in history
         val path = buildList {
             if (withInvite) add(OnboardingStep.Invite)
             add(OnboardingStep.Name); add(OnboardingStep.Email); add(OnboardingStep.VerifyEmail)
             if (passkeyAvailable) add(OnboardingStep.CreatePasskey)
         }
-        val at = path.indexOf(step)
+        val at = path.indexOf(at0)
         return if (at < 0) null else SignUpProgress(at + 1, path.size)
     }
 

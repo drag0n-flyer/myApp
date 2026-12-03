@@ -71,6 +71,53 @@ class OnboardingFlowTest {
         assertEquals(OnboardingStep.Invite, flow.step)
     }
 
+    @Test fun defaultServerWithoutInvitesNeverReachesTheInviteStep() {
+        val flow = OnboardingFlow(DevicePlatform.Android)
+        flow.getStarted(requiresInvite = false)
+        flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified(); flow.passkeyCreated()
+        assertEquals(OnboardingStep.Done, flow.step)
+        val steps = mutableListOf<OnboardingStep>()
+        val again = OnboardingFlow(DevicePlatform.Android)
+        again.getStarted(false); steps += again.step
+        again.nameEntered(); steps += again.step
+        again.accountSubmitted(); steps += again.step
+        again.emailVerified(); steps += again.step
+        assertFalse(steps.contains(OnboardingStep.Invite) || steps.contains(OnboardingStep.OtherServer))
+    }
+
+    @Test fun otherServerThatNeedsAnInviteStaysThenGoesOn() {
+        val flow = OnboardingFlow(DevicePlatform.Android)
+        flow.otherServer()
+        assertEquals(OnboardingStep.OtherServer, flow.step)
+        flow.serverChosen("chat.example.net", requiresInvite = true)
+        assertEquals(OnboardingStep.OtherServer, flow.step)
+        assertEquals(SignUpProgress(1, 5), flow.progress(true))
+        flow.inviteAccepted()
+        assertEquals(OnboardingStep.Name, flow.step)
+        assertEquals(SignUpProgress(2, 5), flow.progress(true))
+        flow.back()
+        assertEquals(OnboardingStep.OtherServer, flow.step)
+        flow.back()
+        assertEquals(OnboardingStep.Welcome, flow.step)
+    }
+
+    @Test fun otherServerWithoutInviteGoesStraightToName() {
+        val flow = OnboardingFlow(DevicePlatform.Android)
+        flow.otherServer()
+        flow.serverChosen("chat.example.net", requiresInvite = false)
+        assertEquals(OnboardingStep.Name, flow.step)
+        assertEquals(ServerChoice.Address("chat.example.net"), flow.server)
+    }
+
+    @Test fun otherServerOnlyFromWelcomeAndNotOnTheMac() {
+        val flow = started()
+        flow.otherServer()
+        assertEquals(OnboardingStep.Name, flow.step)
+        val mac = OnboardingFlow(DevicePlatform.Mac)
+        mac.otherServer()
+        assertEquals(OnboardingStep.Welcome, mac.step)
+    }
+
     @Test fun passkeySkippedEndsTheSignUp() {
         val flow = started()
         flow.nameEntered(); flow.accountSubmitted(); flow.emailVerified()
