@@ -1,6 +1,16 @@
 package org.example.app.ui.chat
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import org.example.app.ui.theme.appColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -98,27 +108,7 @@ fun Composer(
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
     Column(modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
-        if (bar != null) {
-            val label = when (bar) {
-                is ComposerBar.Replying -> stringResource(R.string.chat_replying_to, bar.author)
-                ComposerBar.Editing -> stringResource(R.string.chat_editing)
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    if (bar is ComposerBar.Replying) {
-                        Text(bar.preview, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                IconButton(onClick = onCloseBar, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.chat_bar_close))
-                }
-            }
-        }
+        if (bar != null) ReplyEditBar(bar, onCloseBar)
         if (preview != null) {
             LinkPreviewCardView(preview, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), onRemove = onRemovePreview)
         }
@@ -129,36 +119,49 @@ fun Composer(
         } else if (locked != null && !voice.holding) {
             LockedBar(locked, voice)
         } else Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (locked != null) {
                 HoldBar(locked, across, Modifier.weight(1f))
             } else {
-                IconButton(onClick = { sheet = true }, enabled = enabled) {
-                    Icon(painterResource(R.drawable.ic_attach), contentDescription = stringResource(R.string.attach))
+                // The field is one rounded pill: attach at its start, the camera at its end while it is empty.
+                Surface(shape = RoundedCornerShape(24.dp), color = appColors().bubbleIn, shadowElevation = 1.dp, modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        IconButton(onClick = { sheet = true }, enabled = enabled) {
+                            Icon(painterResource(R.drawable.ic_attach), contentDescription = stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextField(
+                            value = field,
+                            onValueChange = { value ->
+                                val cut = TextLimit.truncate(value.text)
+                                field = if (cut == value.text) value else TextFieldValue(cut, TextRange(cut.length))
+                                onTextChange(cut)
+                            },
+                            enabled = enabled,
+                            placeholder = { Text(stringResource(if (enabled) R.string.message_hint else R.string.sending_paused_hint)) },
+                            maxLines = 6,
+                            textStyle = MaterialTheme.typography.bodyLarge,
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (text.isBlank() && showCamera) {
+                            IconButton(onClick = { onAttach(AttachChoice.Camera) }, enabled = enabled) {
+                                Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.attach_camera), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
-                TextField(
-                    value = field,
-                    onValueChange = { value ->
-                        val cut = TextLimit.truncate(value.text)
-                        field = if (cut == value.text) value else TextFieldValue(cut, TextRange(cut.length))
-                        onTextChange(cut)
-                    },
-                    enabled = enabled,
-                    placeholder = { Text(stringResource(if (enabled) R.string.message_hint else R.string.sending_paused_hint)) },
-                    maxLines = 5,
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.weight(1f),
-                )
             }
             if (text.isNotBlank() || allowBlankSend) {
-                FilledIconButton(onClick = { onSend(text) }, enabled = enabled) {
+                FilledIconButton(
+                    onClick = { onSend(text) }, enabled = enabled, modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                ) {
                     Icon(painterResource(R.drawable.ic_send), contentDescription = stringResource(R.string.send))
                 }
             } else {
@@ -168,21 +171,52 @@ fun Composer(
     }
     if (sheet) {
         ModalBottomSheet(onDismissRequest = { sheet = false }) {
-            Column(Modifier.padding(bottom = 16.dp)) {
-                AttachRow(R.string.attach_photo, R.drawable.ic_image) { sheet = false; onAttach(AttachChoice.Photo) }
-                if (showCamera) AttachRow(R.string.attach_camera, R.drawable.ic_camera) { sheet = false; onAttach(AttachChoice.Camera) }
-                AttachRow(R.string.attach_file, R.drawable.ic_file) { sheet = false; onAttach(AttachChoice.File) }
-                AttachRow(R.string.attach_poll, R.drawable.ic_poll) { sheet = false; onAttach(AttachChoice.Poll) }
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 24.dp, top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                AttachTile(R.string.attach_photo, R.drawable.ic_image, Modifier.weight(1f)) { sheet = false; onAttach(AttachChoice.Photo) }
+                if (showCamera) AttachTile(R.string.attach_camera, R.drawable.ic_camera, Modifier.weight(1f)) { sheet = false; onAttach(AttachChoice.Camera) }
+                AttachTile(R.string.attach_file, R.drawable.ic_file, Modifier.weight(1f)) { sheet = false; onAttach(AttachChoice.File) }
+                AttachTile(R.string.attach_poll, R.drawable.ic_poll, Modifier.weight(1f)) { sheet = false; onAttach(AttachChoice.Poll) }
             }
         }
     }
 }
 
+/** The reply or edit bar above the field: an accent bar, who is answered and what they said, and Close. */
 @Composable
-private fun AttachRow(label: Int, icon: Int, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
-        headlineContent = { Text(stringResource(label)) },
-    )
+private fun ReplyEditBar(bar: ComposerBar, onClose: () -> Unit) {
+    val label = when (bar) {
+        is ComposerBar.Replying -> stringResource(R.string.chat_replying_to, bar.author)
+        ComposerBar.Editing -> stringResource(R.string.chat_editing)
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = appColors().bubbleIn, shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 6.dp),
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp).width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                if (bar is ComposerBar.Replying) {
+                    Text(bar.preview, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.chat_bar_close))
+            }
+        }
+    }
+}
+
+/** One entry of the attach sheet: a round accent tile with the icon, and its name under it. */
+@Composable
+private fun AttachTile(label: Int, icon: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+    }
 }

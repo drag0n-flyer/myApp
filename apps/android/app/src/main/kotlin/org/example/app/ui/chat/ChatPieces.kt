@@ -49,20 +49,19 @@ internal fun DateChip(day: LocalDate, today: LocalDate = LocalDate.now(), modifi
         DayLabel.Yesterday -> stringResource(R.string.chat_yesterday)
         DayLabel.Date -> DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]).format(day)
     }
-    Box(modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Text(label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
-        }
-    }
+    SystemLine(label, modifier.padding(vertical = 2.dp))
 }
 
-/** The line above the first message that was unread when the chat opened. */
+/** The line above the first message that was unread when the chat opened: a centred pill in the accent colour. */
 @Composable
 internal fun UnreadLine(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        HorizontalDivider(Modifier.weight(1f))
-        Text(stringResource(R.string.chat_unread_messages), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        HorizontalDivider(Modifier.weight(1f))
+    Box(modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Text(
+                stringResource(R.string.chat_unread_messages), Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
     }
 }
 

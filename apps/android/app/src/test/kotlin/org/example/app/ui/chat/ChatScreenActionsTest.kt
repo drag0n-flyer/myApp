@@ -162,7 +162,7 @@ class ChatScreenActionsTest {
         rule.waitForIdle()
         assertEquals(MessageContent.Text("typo!"), store.chat("chat-riya")!!.messages.single().content)
         rule.onNodeWithText("Editing").assertDoesNotExist()
-        rule.onNodeWithText("edited").assertIsDisplayed()
+        rule.onNode(hasText("Edited", substring = true)).assertIsDisplayed()
     }
 
     @Test
@@ -421,7 +421,8 @@ class ChatScreenActionsTest {
         }
         launch(store)
         rule.onNodeWithText("message 180").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Search in chat").performClick()
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search in chat").performClick()
         rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("message")
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("1 of 1")).fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("message 20")).fetchSemanticsNodes().isNotEmpty() }

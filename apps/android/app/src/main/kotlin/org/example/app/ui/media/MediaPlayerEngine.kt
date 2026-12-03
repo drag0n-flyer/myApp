@@ -35,8 +35,22 @@ class MediaPlayerEngine : VoiceEngine {
         }
     }
 
+    private var speed = 1f
+
+    override fun setSpeed(speed: Float) {
+        this.speed = speed
+        // Only while it plays: setting the rate of a paused player would start it.
+        if (!released && runCatching { player.isPlaying }.getOrDefault(false)) applySpeed()
+    }
+
+    private fun applySpeed() {
+        runCatching { player.playbackParams = player.playbackParams.setSpeed(speed) }
+    }
+
     override fun start() {
-        if (!released) runCatching { player.start() }
+        if (released) return
+        runCatching { player.start() }
+        if (speed != 1f) applySpeed()
     }
 
     override fun pause() {

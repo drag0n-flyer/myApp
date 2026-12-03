@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -85,6 +87,8 @@ fun MediaViewerScreen(
     onDismiss: () -> Unit,
     onShare: (messageId: String) -> Unit,
     onSave: suspend (ViewerItem) -> Boolean,
+    /** Who sent the picture and when, for the top bar: (name, time); null shows no title. */
+    titleOf: (messageId: String) -> Pair<String, String>? = { null },
 ) {
     if (items.isEmpty()) return
     val messageIds = items.map { it.id }
@@ -104,21 +108,31 @@ fun MediaViewerScreen(
                 ViewerPage(items[page], opener, active = pager.currentPage == page)
             }
             val current = messageIds[pager.currentPage.coerceIn(0, messageIds.lastIndex)]
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                val colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f), contentColor = Color.White)
-                IconButton(onClick = onDismiss, colors = colors) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close))
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                    .statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
+                IconButton(onClick = onDismiss, colors = tint) {
+                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.close))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(
-                        onClick = { scope.launch { saveResult = if (onSave(items[pager.currentPage.coerceIn(0, items.lastIndex)])) R.string.media_saved else R.string.media_save_failed } },
-                        colors = colors,
-                    ) {
-                        Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.media_save))
+                val title = titleOf(current)
+                Column(Modifier.weight(1f)) {
+                    if (title != null) {
+                        Text(title.first, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(title.second, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
-                    IconButton(onClick = { onShare(current) }, colors = colors) {
-                        Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.media_share))
-                    }
+                }
+                IconButton(
+                    onClick = { scope.launch { saveResult = if (onSave(items[pager.currentPage.coerceIn(0, items.lastIndex)])) R.string.media_saved else R.string.media_save_failed } },
+                    colors = tint,
+                ) {
+                    Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.media_save))
+                }
+                IconButton(onClick = { onShare(current) }, colors = tint) {
+                    Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.media_share))
                 }
             }
             saveResult?.let {

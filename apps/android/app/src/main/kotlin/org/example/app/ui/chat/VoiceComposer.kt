@@ -96,6 +96,7 @@ internal fun MicButton(enabled: Boolean, ui: VoiceUi, onActivate: () -> Unit, on
         Modifier
             .size(48.dp)
             .alpha(if (enabled) 1f else 0.38f)
+            .background(if (ui.holding) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, CircleShape)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 role = Role.Button
@@ -136,7 +137,7 @@ internal fun MicButton(enabled: Boolean, ui: VoiceUi, onActivate: () -> Unit, on
     ) {
         Icon(
             painterResource(R.drawable.ic_mic), contentDescription = null,
-            tint = if (ui.holding) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (ui.holding) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
         )
         if (ui.holding) {
             // The target of the slide up: a lock above the button, lit when the finger is far enough.

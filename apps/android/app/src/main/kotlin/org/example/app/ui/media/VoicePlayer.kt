@@ -20,6 +20,8 @@ data class VoiceState(
     val durationMs: Int = 0,
     /** The message whose playback failed; its bubble says "Couldn't download" and a tap tries again. */
     val failedId: String? = null,
+    /** Playback speed of the message that plays: 1, 1.5 or 2 times. */
+    val speed: Float = 1f,
 )
 
 /** The sound side of [VoicePlayer], so the rules above it can be tested without a phone. Called on the main thread. */
@@ -28,6 +30,8 @@ interface VoiceEngine {
     fun prepare(file: File, listener: Listener)
     fun start()
     fun pause()
+    /** Playback speed from now on (1.0 is normal); engines that cannot change it ignore the call. */
+    fun setSpeed(speed: Float) {}
     val positionMs: Int
     /** Frees the player. Safe to call twice. */
     fun release()
@@ -82,6 +86,19 @@ class VoicePlayer(
     private var ticker: Job? = null
     private var active: Active? = null
     private var released = false
+    private var speed = 1f
+
+    /** Next playback speed: 1x, 1.5x, 2x, back to 1x. Kept for the next message as well. */
+    fun cycleSpeed() {
+        if (released) return
+        speed = when {
+            speed < 1.25f -> 1.5f
+            speed < 1.75f -> 2f
+            else -> 1f
+        }
+        active?.takeIf { it.prepared }?.engine?.setSpeed(speed)
+        _state.update { it.copy(speed = speed) }
+    }
 
     fun toggle(messageId: String) {
         if (released) return
@@ -101,7 +118,7 @@ class VoicePlayer(
     /** Stops what plays, frees the player and deletes the plaintext. */
     fun stop() {
         teardown()
-        _state.value = VoiceState()
+        _state.value = VoiceState(speed = speed)
     }
 
     /** [stop], and the player is finished: later taps do nothing. */
@@ -113,7 +130,7 @@ class VoicePlayer(
     private fun begin(messageId: String) {
         teardown()
         val mine = token
-        _state.value = VoiceState(messageId = messageId)
+        _state.value = VoiceState(messageId = messageId, speed = speed)
         loading = scope.launch {
             val opened = opener?.openOrNull(messageId, io)
             if (mine != token) {
@@ -135,6 +152,7 @@ class VoicePlayer(
                         stop()
                         return
                     }
+                    engine.setSpeed(speed)
                     engine.start()
                     _state.update { it.copy(playing = true, durationMs = durationMs) }
                     startTicker(a)
@@ -185,7 +203,7 @@ class VoicePlayer(
 
     private fun fail(messageId: String) {
         teardown()
-        _state.value = VoiceState(failedId = messageId)
+        _state.value = VoiceState(failedId = messageId, speed = speed)
     }
 
     /** Cancels loading and ticking, frees the player, deletes the plaintext, and outdates everything still on its way. */

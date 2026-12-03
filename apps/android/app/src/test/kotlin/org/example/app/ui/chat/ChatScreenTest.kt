@@ -53,7 +53,7 @@ class ChatScreenTest {
     @Test
     fun photoOnMobileDataIsBlurredWithSizeAndDownloadButton() {
         launch(storeWith(photoAndVoice), NetworkType.Mobile)
-        rule.onNodeWithText("Photo · 240 KB").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Photo · 240 KB").assertIsDisplayed()
         rule.onNodeWithContentDescription("Download").assertIsDisplayed()
     }
 
@@ -67,7 +67,7 @@ class ChatScreenTest {
     @Test
     fun photoOnWifiShowsNoDownloadButton() {
         launch(storeWith(photoAndVoice), NetworkType.Wifi)
-        rule.onNodeWithText("Photo · 240 KB").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Photo · 240 KB").assertIsDisplayed()
         rule.onNodeWithContentDescription("Download").assertDoesNotExist()
     }
 
@@ -81,7 +81,7 @@ class ChatScreenTest {
         val store = RecordingStore(storeWith(photoAndVoice))
         launch(store, NetworkType.Wifi)
         rule.waitForIdle()
-        rule.onNodeWithText("Photo · 240 KB").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Photo · 240 KB").assertIsDisplayed()
         // The voice message ("1") downloads by itself too, so that it can be played.
         assertEquals(listOf("1", "2"), store.downloads.sorted())
     }
